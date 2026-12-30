@@ -194,6 +194,7 @@ def main():
         root.mkdir()
         download(root, sdk)
     elif sys.argv[1:] == ['test']:
+        os.environ['PATH'] = str(sdk / 'platform-tools') + os.pathsep + os.environ['PATH']
         if invoke('adb', 'devices').splitlines()[1:]:
             sys.exit('Expected a fresh runner with no connected devices')
         emulator = sp.Popen([sdk / 'emulator/emulator', '@fossedit', '-port', '5554', '-no-window', '-no-audio',
