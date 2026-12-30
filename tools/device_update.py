@@ -74,6 +74,8 @@ def boot():
         raise RuntimeError('Only the disposable Android 15 emulator may be used')
     shell('input', 'keyevent', 'KEYCODE_WAKEUP')
     shell('wm', 'dismiss-keyguard')
+    # UI Automator loses its active window when Android turns the test display off between taps.
+    shell('settings', 'put', 'system', 'screen_off_timeout', '1800000')
     for setting in ['animator_duration_scale', 'transition_animation_scale', 'window_animation_scale']:
         shell('settings', 'put', 'global', setting, '0')
     shell('wm', 'size', '1080x2400')
@@ -99,6 +101,14 @@ def failure_category():
     except sp.CalledProcessError:
         alive = False
     print('FossEdit process still present:', alive)
+    print('Emulator awake:', 'mWakefulness=Awake' in shell('dumpsys', 'power'))
+    windows = shell('dumpsys', 'window', 'windows')
+    print('Editor window focused:', any('mCurrentFocus=' in line and PACKAGE in line for line in windows.splitlines()))
+    events = shell('logcat', '-b', 'main', '-d', '-t', '400', 'ExoPlayerImplInternal:E', 'MediaCodec:E', '*:S')
+    for kind in ['Playback error', 'Renderer error', 'Source error', 'DecoderInitializationException',
+                 'VideoFrameProcessingException', 'IllegalClippingException', 'CodecException', 'OutOfMemoryError']:
+        if kind in events:
+            print('Decoder category:', kind)
     reasons = shell('dumpsys', 'activity', 'exit-info', PACKAGE)
     codes = re.findall(r'\breason=(\d{1,3})\b', reasons)
     if codes:
@@ -158,7 +168,10 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'Free up space', 'Linked video unavailable', 'Save', 'SAVE', 'Cancel', 'Duplicate project', 'Original',
                    'Use low-resolution proxies', 'Pause proxy creation', 'Resume proxy creation', 'Pause',
                    'Proxy settings', 'Export settings', 'Make proxies', 'Reset to Original', 'Apply', 'H.264',
-                   'Suggested: 360 px', 'Suggested: 15 fps', 'Suggested: 1000 kb/s'}
+                   'Suggested: 360 px', 'Suggested: 15 fps', 'Suggested: 1000 kb/s', 'Making a smaller preview video',
+                   'Checking the preview copy', 'Checking original video bytes', 'Checking linked videos', 'Exporting MP4',
+                   'Checking MP4', 'Saving new file', 'Stopping safely', 'Finishing save', 'Allow', 'Wait'}
+        print('Number of UI nodes:', len(rows))
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
     return False
@@ -526,6 +539,8 @@ def check_quality(root, number):
     locate('Estimated proxy storage: [0-9].*')
     print('PASS: selected custom proxy settings and displayed storage estimate')
     tap('Make proxies')
+    locate('Making a smaller preview video|Checking the preview copy|Proxy preview · 640 × 360', timeout=50)
+    print('PASS: observed proxy processing or completed preview')
     locate('Proxy preview · 640 × 360', timeout=150)
     locate('Audio peaks near the playhead')
     export_summary(r'Export: Original · H\.264 .*')

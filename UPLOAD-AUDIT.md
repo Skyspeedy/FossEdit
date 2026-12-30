@@ -16,6 +16,7 @@
 
 ## Android 15 update check
 
+- Checked the emulator-only screen timeout, task-step assertion and allowlisted diagnosis of an empty UI tree. Limit additional output to awake/focused booleans, a node count and fixed labels. No screenshots or raw logs, no workflow or app rebuild.
 - The #8 diagnostic pass uses the same APKs, manual standard hosted runner and synthetic project. On failure only, classify emulator process status and extract only numeric exit codes, hardcoded error categories and numeric source locations for known classes. No raw crash text, screen contents, paths, project data or log artifacts. Verified the filter with synthetic unrelated text.
 - Quality follow-up: use the verified 5A repair build in the existing stage 4 update path. Check optional HEVC only if offered. Use a synthetic chart with a verified PQ transfer tag for HDR rejection. No camera footage or device logs are required. The test generator, exported files and frame hashes stay on the disposable runner.
 - The `quality` check installs the verified stage 4 and 5A test APKs on the disposable Android 15 emulator. Generated 720p video and silence only. Check a shortened MP4 with edit lists ignored, compare decoded frames with the expected original prefix, and check a separate capped export. The comparison uses local frame hashes, never logging frames, hashes, filenames or UI data. No added permissions or uploads.
