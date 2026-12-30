@@ -61,6 +61,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -134,7 +135,13 @@ fun EditorScreen(
                             contentDescription = description
                         } }, modifier = Modifier.aspectRatio(canvas.width.toFloat() / canvas.height),
                             onReset = null, onRelease = { it.player = null },
-                            update = { if (it.player !== player) it.player = player })
+                            update = {
+                                // Compose sizes the edited canvas and the shader fits each picture. Fitting
+                                // again to the decoder's source ratio shrinks rotated and square previews.
+                                it.resizeMode = if (state.playback?.framed == true) AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                    else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                if (it.player !== player) it.player = player
+                            })
                     }
                     PreviewControls(state, onAction)
                     PreviewStrip(state)
