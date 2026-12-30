@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.fossedit.app
+
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.zip.CRC32
+import org.fossedit.app.actions.Edge
+import org.fossedit.app.actions.EditorAction
+import org.fossedit.app.domain.IncompatibleProject
+import org.fossedit.app.domain.Project
+import org.fossedit.app.domain.ProjectStore
+import org.fossedit.app.domain.Span
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ProjectStoreTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val store get() = ProjectStore(temp.root)
+    private val a = source(1)
+    private val b = source(2, 4000, audio = false)
+
+    @Test fun reopeningAfterEveryCommitRetainsCutsOrderUndoAndRedo() {
+        var current = Project("Test فيلم 🎞")
+        assertTrue(store.commit(null, current))
+        fun save(next: Project) {
+            assertTrue(store.commit(current, next))
+            current = store.open(next.id)
+            assertEquals(next, current)
+        }
+        save(current.append(a))
+        save(current.append(b))
+        save(current.edit(EditorAction.Trim(current.clips.first().id, Edge.START, 200)))
+        save(current.edit(EditorAction.Split(current.clips.first().id, 800)))
+        save(current.edit(EditorAction.Move(current.clips.last().id, 1)))
+        save(current.edit(EditorAction.Join(current.clips.first().id)))
+        val edited = current.clips
+        assertEquals(listOf(Span(a, 200, 1000), Span(b), Span(a, 1000, 5000)), current.timeline.spans)
+        save(current.edit(EditorAction.Delete(current.clips.first().id)))
+        repeat(7) { save(current.edit(EditorAction.Undo)) }
+        assertTrue(current.clips.isEmpty())
+        repeat(6) { save(current.edit(EditorAction.Redo)) }
+        assertEquals(edited, current.clips)
+        save(current.copy(title = "Renamed", revision = current.revision + 1))
+        assertTrue(current.canRedo)
+        assertEquals("Renamed", store.list().single().title)
+    }
+
+    @Test fun failedWriteBeforeIndexSwitchPreservesBothHistoryBranches() {
+        val saved = Project("Existing").append(a).append(b).edit(EditorAction.Undo)
+        store.commit(null, saved)
+        val interrupted = ProjectStore(temp.root) { throw IOException("simulated full volume") }
+        val next = saved.edit(EditorAction.Split(saved.clips.single().id, 2500))
+        assertThrows(IOException::class.java) { interrupted.commit(saved, next) }
+        val restored = store.open(saved.id)
+        assertEquals(saved, restored)
+        assertEquals(2, restored.edit(EditorAction.Redo).clips.size)
+        assertTrue(restored.edit(EditorAction.Undo).clips.isEmpty())
+        val redone = restored.edit(EditorAction.Redo)
+        store.commit(restored, redone)
+        assertEquals(redone, store.open(saved.id))
+        assertFalse(File(temp.root, saved.id).resolve("clip-${next.clips.first().id}").exists())
+    }
+
+    @Test fun postSwitchSyncFailureLeavesThePreviousRecordsAndReportsUnconfirmedDurability() {
+        val initial = Project("Sync").append(a).edit(EditorAction.Undo)
+        store.commit(null, initial)
+        val priorFiles = File(temp.root, initial.id).list()!!.toSet()
+        var calls = 0
+        val unsynced = ProjectStore(temp.root) { if (++calls == 2) throw IOException() }
+        val cleared = initial.edit(EditorAction.ClearHistory)
+        assertFalse(unsynced.commit(initial, cleared))
+        assertEquals(cleared, store.open(initial.id))
+        assertTrue(File(temp.root, initial.id).list()!!.toSet().containsAll(priorFiles))
+    }
+
+    @Test fun staleEditorsCannotOverwriteANewerHistoryCursor() {
+        val start = Project("One").append(a)
+        store.commit(null, start)
+        val other = store.open(start.id)
+        val next = start.edit(EditorAction.Undo)
+        store.commit(start, next)
+        assertThrows(IOException::class.java) { store.commit(other, other.append(b)) }
+        assertEquals(next, store.open(start.id))
+    }
+
+    @Test fun moveReferencesExistingRecordsAndClearPreservesOnlyLiveCuts() {
+        val initial = Project("Order").append(a).append(b)
+        store.commit(null, initial)
+        val dir = File(temp.root, initial.id)
+        val originalFiles = dir.list()!!.toSet()
+        val next = initial.edit(EditorAction.Move(initial.clips.first().id, 1))
+        store.commit(initial, next)
+        assertEquals(setOf("delta-${next.history.last().id}"), dir.list()!!.toSet() - originalFiles)
+        val deleted = next.edit(EditorAction.Delete(next.clips.first().id))
+        store.commit(next, deleted)
+        val cleared = deleted.edit(EditorAction.ClearHistory)
+        store.commit(deleted, cleared)
+        assertEquals(cleared, store.open(initial.id))
+        assertEquals(setOf("project.index", "clip-${cleared.clips.single().id}"), dir.list()!!.toSet())
+    }
+
+    @Test fun sharedReadGrantsStayWhileAnyProjectHasAnUndoOrRedoReference() {
+        val one = Project("One").append(a).edit(EditorAction.Undo)
+        val second = Project("Two").append(a)
+        val two = second.edit(EditorAction.Delete(second.clips.single().id))
+        store.commit(null, one)
+        store.commit(null, two)
+        val both = setOf(a.source, b.source)
+        assertEquals(setOf(b.source), store.unused(both))
+        store.commit(two, two.edit(EditorAction.ClearHistory))
+        assertEquals(setOf(b.source), store.unused(both))
+        store.commit(one, one.edit(EditorAction.ClearHistory))
+        assertEquals(both, store.unused(both))
+    }
+
+    @Test fun corruptIndexOrMissingDeltaCannotBeLoadedAsAnEmptyProject() {
+        val valid = Project("Good").append(b)
+        val damaged = Project("Bad").append(a)
+        store.commit(null, valid)
+        store.commit(null, damaged)
+        val folder = File(temp.root, damaged.id)
+        val delta = folder.resolve("delta-${damaged.history.single().id}")
+        assertTrue(delta.delete())
+        assertThrows(IOException::class.java) { store.open(damaged.id) }
+        assertThrows(IOException::class.java) { store.commit(damaged, damaged.append(b)) }
+        val head = folder.resolve("project.index")
+        head.writeBytes(head.readBytes().dropLast(1).toByteArray())
+        assertFalse(store.list().single { it.id == damaged.id }.readable)
+        assertTrue(store.unused(setOf(a.source)).isEmpty())
+        assertEquals(valid, store.open(valid.id))
+    }
+
+    @Test fun unknownFormatIsLeftIntactEvenIfAnOldEditorTriesToSave() {
+        val old = Project("Older editor", id = projectId, revision = 2)
+        fixture(99)
+        val head = File(temp.root, projectId).resolve("project.index")
+        val before = head.readBytes()
+        assertThrows(IncompatibleProject::class.java) { store.open(projectId) }
+        assertThrows(IncompatibleProject::class.java) { store.commit(old, old.append(a)) }
+        assertArrayEquals(before, head.readBytes())
+        assertTrue(store.unused(setOf(b.source)).isEmpty())
+    }
+
+    @Test fun v1IsReadWithoutMutationThenMigratedWithRedoIntact() {
+        fixture(1)
+        val head = File(temp.root, projectId).resolve("project.index")
+        val before = head.readBytes()
+        val old = store.open(projectId)
+        assertArrayEquals(before, head.readBytes())
+        assertEquals(50, old.limit)
+        val resized = old.edit(EditorAction.LimitHistory(12))
+        store.commit(old, resized)
+        assertFalse(before.contentEquals(head.readBytes()))
+        val reopened = store.open(projectId)
+        assertEquals(12, reopened.limit)
+        assertEquals(Span(a, 100, 4100), reopened.edit(EditorAction.Redo).clips.single().first)
+    }
+
+    @Test fun frozen2AIndexClipAndDeltaSurviveAnUpdateAndAnotherSave() {
+        fixture(2)
+        val old = store.open(projectId)
+        assertEquals("Frozen 2A", old.title)
+        assertEquals(20, old.limit)
+        val next = old.edit(EditorAction.Redo)
+        assertEquals(Span(a, 100, 4100), next.clips.single().first)
+        store.commit(old, next)
+        assertEquals(old.clips, store.open(projectId).edit(EditorAction.Undo).clips)
+    }
+
+    // Frozen layout independent of ProjectStore's writer. Keep these fixtures across upgrades.
+    private val projectId = "00000000-0000-4000-8000-000000000001"
+    private val clipId = "00000000-0000-4000-8000-000000000002"
+    private val deltaId = "00000000-0000-4000-8000-000000000003"
+
+    private fun fixture(version: Int) {
+        val dir = temp.newFolder(projectId)
+        fun record(name: String, write: DataOutputStream.() -> Unit) {
+            val bytes = ByteArrayOutputStream()
+            DataOutputStream(bytes).use { out ->
+                out.write()
+                out.writeLong(CRC32().apply { update(bytes.toByteArray()) }.value)
+            }
+            dir.resolve(name).writeBytes(bytes.toByteArray())
+        }
+        record("project.index") {
+            writeBytes("FEIX"); writeInt(version); writeUTF("Frozen 2A"); writeLong(2); writeInt(0)
+            writeInt(0); writeInt(1); writeUTF(deltaId)
+            if (version != 1) writeInt(20)
+        }
+        record("clip-$clipId") {
+            writeBytes("FECL"); writeInt(1); writeInt(1)
+            writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
+            writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90)
+            writeLong(1234567); writeLong(100); writeLong(4100)
+        }
+        record("delta-$deltaId") {
+            writeBytes("FEDL"); writeInt(1); writeUTF("media.import"); writeInt(0); writeInt(0)
+            writeInt(0); writeInt(1); writeUTF(clipId)
+        }
+    }
+}

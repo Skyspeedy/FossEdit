@@ -31,9 +31,32 @@ sealed interface EditorAction {
         override val name = "preview.seek"
     }
 
-    data class ExportMp4(val source: LocalContentUri) : EditorAction {
+    data class ExportMp4(val projectId: String, val revision: Long) : EditorAction {
         override val name = "export.mp4"
     }
+
+    data class NewProject(val title: String) : EditorAction { override val name = "project.new" }
+    data class SaveProject(val title: String) : EditorAction { override val name = "project.save" }
+    data class OpenProject(val id: String) : EditorAction { override val name = "project.open" }
+    data object CheckSources : EditorAction { override val name = "project.check_sources" }
+    data class SelectClip(val id: String) : EditorAction { override val name = "timeline.select" }
+    data class PreviewTrim(val id: String, val edge: Edge, val sourceMs: Long) : EditorAction {
+        override val name = "timeline.preview_trim"
+    }
+    data object CancelTrim : EditorAction { override val name = "timeline.cancel_trim" }
+
+    sealed interface Edit : EditorAction
+    data class Trim(val id: String, val edge: Edge, val sourceMs: Long) : Edit {
+        override val name = "timeline.trim"
+    }
+    data class Split(val id: String, val offsetMs: Long) : Edit { override val name = "timeline.split" }
+    data class Join(val id: String) : Edit { override val name = "timeline.join_next" }
+    data class Move(val id: String, val to: Int) : Edit { override val name = "timeline.move" }
+    data class Delete(val id: String) : Edit { override val name = "timeline.delete" }
+    data object Undo : Edit { override val name = "history.undo" }
+    data object Redo : Edit { override val name = "history.redo" }
+    data object ClearHistory : Edit { override val name = "history.clear" }
+    data class LimitHistory(val count: Int) : Edit { override val name = "history.limit" }
 
     data object CancelTask : EditorAction {
         override val name = "task.cancel"
@@ -43,3 +66,5 @@ sealed interface EditorAction {
         override val name = "message.dismiss"
     }
 }
+
+enum class Edge { START, END }

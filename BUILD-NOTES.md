@@ -1,4 +1,4 @@
-# Stage-1 build choices and checked official references
+# Android test build choices and checked official references
 
 Checked on **2026-12-30**. Published metadata is not proof of a successful build; use `PROGRESS.md` for executed results.
 
@@ -12,11 +12,11 @@ Checked on **2026-12-30**. Published metadata is not proof of a successful build
 | Compose BOM | 2026.03.00 | Compatible pinned UI generation; the newest 2026.12 BOM requires API 37 / AGP 9. Do not mix BOM versions. |
 | Activity Compose / KTX | 1.12.4 | Published AAR metadata: compile API 36, AGP 8.9.1+. |
 | Lifecycle runtime Compose / ViewModel KTX | 2.10.0 | Published AAR metadata compatible with this stack. |
-| Media3 ExoPlayer/UI/Transformer | 1.11.2 | Current stable bug-fix release; all modules kept aligned. AAR metadata requires compile API 36. |
+| Media3 ExoPlayer/UI/Transformer/Effect | 1.11.2 | All modules kept aligned. AAR metadata requires compile API 36. 2A uses Effect directly to fit clips to the first canvas. |
 | Coroutines Android | 1.10.2 | Pinned Android/main-thread dispatch + I/O/cancellation. |
 | Unit-test JUnit | 4.13.2 | Test only; no media fixtures or test videos. |
 
-Google Maven artifact metadata and Kotlin's Maven Central POM were read to check version existence. AAR metadata for the platform/UI dependencies was inspected for compileSdk/AGP requirements. [CI run #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293) subsequently compiled this pinned stack and passed unit tests, Android lint, APK packaging and package/signature verification. This establishes a successful debug build, not device behavior or a full dependency/security/release audit. Gradle 8.13's out-of-date notice and remaining lint warnings are disclosed in [PROGRESS.md](PROGRESS.md); reassess the build stack before a production release rather than silently removing the warnings.
+Google Maven metadata and Kotlin's Maven Central POM were checked. [Stage-1 CI run #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293) compiled the stage-1 configuration and passed unit tests, Android lint, APK packaging and package/signature verification. See [PROGRESS.md](PROGRESS.md) for the separate 2A evidence, the Gradle 8.13 currency notice and remaining stage-1 lint warnings.
 
 ## References
 
@@ -28,13 +28,16 @@ Google Maven artifact metadata and Kotlin's Maven Central POM were read to check
 - [Transformer source at the pinned tag](https://github.com/androidx/media/tree/1.11.2/libraries/transformer)
 - [Supported formats and HDR restrictions](https://developer.android.com/media/media3/transformer/supported-formats)
 - [Android document access](https://developer.android.com/training/data-storage/shared/documents-files)
+- [Media3 multiple assets](https://developer.android.com/media/media3/transformer/multi-asset) and [trim and edit-list behavior](https://developer.android.com/media/media3/transformer/transformations)
+- [Android app signing](https://developer.android.com/studio/publish/app-signing) and [apksigner](https://developer.android.com/tools/apksigner)
+- [Environment restrictions](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) and [Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
 - [Shared media / app-owned MediaStore output](https://developer.android.com/training/data-storage/shared/media)
 - [GitHub artifact downloads](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
 - [F-Droid inclusion policy](https://f-droid.org/docs/Inclusion_Policy/)
 
 ## CI / supply-chain boundaries
 
-Action refs are full commits resolved from official release tags: checkout v7.0.1, setup-java v6.3.0, gradle/actions v6.5.0, upload-artifact v7.0.2. The annotated Gradle-actions tag was dereferenced to its commit. Only `ubuntu-24.04` standard GitHub-hosted runners are allowed. No self-hosted runner, proprietary SDK, Firebase/Play Services or supplied CI secret is configured.
+Action refs are full commits resolved from official release tags: checkout v7.0.1, setup-java v6.3.0, gradle/actions v6.5.0, upload-artifact v7.0.2. The annotated Gradle-actions tag was dereferenced to its commit. Only `ubuntu-24.04` standard GitHub-hosted runners are allowed. The `fossedit-test` environment restricts the two signing secrets to `main`; the workflow references them only in the post-build signing step. See [TEST-SIGNING.md](TEST-SIGNING.md). The test ID must be `org.fossedit.app.debug`, with version code 20,000 plus the continuing workflow run number. Changing that workflow must preserve an increasing version code.
 
 The code uses Media3's unstable Transformer APIs deliberately, with explicit opt-in. API/behavior changes need regression tests before a version bump. Encoder fallback is disabled and any reported transformation fallback aborts instead of silently lowering quality/tone-mapping HDR.
 

@@ -3,12 +3,12 @@
 ## Current checkpoint
 
 - **Approval:** stable test signing, then local **2A only**, per [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Main-only test secret provisioning was explicitly authorized. Ask separately before a push or Actions run.
-- **Phase:** **Stage 1 APK #3 passed CI and the user reported that the core phone checks passed** on RMX3834 / Android 15. The revised stage split is recorded; signing setup precedes 2A implementation.
+- **Phase:** **2A implemented and checked locally; awaiting post-audit permission to push and run the manual workflow.** No 2A APK, Android lint, GitHub signing or phone-test result yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
-- **Upload gate:** **approved after the audit** by the user's explicit “approve” response on 2026-12-30. This covers new public `Skyspeedy/FossEdit`, the reviewed stage-1 source, standard GitHub-hosted CI, necessary audited stage-1 build fixes and debug-APK/test-report artifacts. Never upload keys, passwords or the user's videos. Stages 2+ remain unapproved.
+- **Upload gate:** the previous stage-1 upload approval was limited to that stage. For 2A, the only remote operation authorized so far is private provisioning of the two test signing secrets in the main-only environment. Source push, CI runs and artifact upload require separate approval after the [audit](UPLOAD-AUDIT.md).
 - **Destination:** [public `Skyspeedy/FossEdit`](https://github.com/Skyspeedy/FossEdit), created after confirming the account and target availability. CI uses **only standard GitHub-hosted `ubuntu-24.04`**. No existing repository was overwritten.
-- **Git:** local `main` uses the approved GitHub identity (`Skyspeedy`) and no-reply email. The successful APK's exact source is **`288d1531cca2eaebb66d291d60d0d3683dc82079`**, uploaded to `origin/main` after rechecking the approved stage-1 fixes. This success-evidence update changes documentation only; it does not change or rebuild that APK.
+- **Git:** local `main` uses the approved GitHub identity (`Skyspeedy`) and no-reply email. Stage 1 #3 source: **`288d1531cca2eaebb66d291d60d0d3683dc82079`**. Last pushed stage-1 docs: `18030d0`. Local phone-test record: `bc179d0`; signing setup and revised split: `12d8876`.
 
 ## Approved docs-first changes
 
@@ -27,7 +27,7 @@
 | Stage | Scope | Status |
 | --- | --- | --- |
 | 1 | Import, preview, new MP4; named actions; progress/cancel/errors | **CI passed; user confirmed core phone checks on build #3** |
-| 2A | Stable test signer; projects, durable links, basic cuts and saved history | Approved locally; audit and ask before pushing or running Actions |
+| 2A | Stable test signer; projects, durable links, basic cuts and saved history | Local implementation and checks complete; push, CI and phone test pending |
 | 2B | Duplicate, zoom, snapping, rolling cuts | Wait for 2A phone test and approval |
 | 2C | Search, sorting, preview controls, caching | Wait for 2B phone test and approval; pre-render deferred until justified by measurements |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
@@ -67,7 +67,7 @@ All implementation stages require actual test/build records, a commit when Git a
 | Undo before full projects | Resolved by approval: basic saving in stage 2, full autosave/project management in stage 3. |
 | Recovery before proxies | Resolved: stage 4 proxies must work first; recovery copies and every protection move to stage 5. |
 | Stage-1 size/background work | Narrow scope approved. Stage 1 has progress/cancel and safe visible interruption; long background export/notifications arrive in stage 5. |
-| Search on system pickers | Search/sort starts stage 2, in app-owned UI. Android/provider UI cannot be controlled by FossEdit. |
+| Search on system pickers | Search/sort starts in 2C, in app-owned UI. Android/provider UI cannot be controlled by FossEdit. |
 | Stage-14 M4A/WAV | Resolved: caption preparation only is approved there; no general audio-export menu. |
 | Word timing | Resolved: persist word timestamps/provenance in projects; plain-SRT-derived timing is labeled estimated. Precision still needs correction/review for auto-bleep. |
 | Early release compliance | Resolved: licensing/privacy/signing basics are mandatory before stage 10 publication. Stage 20 audits them again. |
@@ -79,11 +79,11 @@ Other continuing risks: this is a long-term, large project; one phone cannot est
 
 ## Permissions and blockers
 
-- Stage-1 implementation and the **post-audit source/CI upload are approved**. The user approved the public destination/context, standard-runner policy and no-reply identity after seeing the audit. Recheck files before every push and stay within this stage-1 source/build-fix/artifact scope.
+- 2A implementation, local checks and commits are approved. Recheck files before every push. The stage-1 approval does not authorize a 2A push or run.
 - Local Git configuration/commit is permitted with the approved GitHub identity and no-reply address. Never expose a saved credential or invent an author.
-- Java/Javac, Git and GitHub CLI are available locally; Gradle/Kotlin CLI are not installed and no Android SDK is configured. The APK was built on the approved standard GitHub-hosted runner, not an assumed local Android build.
+- Java/Javac, Git, GitHub CLI and AAPT2 are available locally. The standalone compiler/API classes used below are outside Git. The full Android Gradle build and lint require the approved hosted workflow.
 - No user video is needed for automated CI. Phone media testing stays on the RMX3834.
-- Release keys/passwords stay outside Git/Actions uploads. Ephemeral CI debug keys may require uninstalling an older test APK before installing a later one; this is not a release-signing plan.
+- Release keys/passwords stay outside Git/Actions uploads. Only the old disposable stage-1 signature requires a one-time switch. Never uninstall a project-bearing build to resolve a signature conflict. See [test signing and phone backup](TEST-SIGNING.md).
 
 ## Evidence log
 
@@ -161,3 +161,18 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - Established a private owner-side test identity outside Git. Verified local permissions and [public certificate fingerprint](tools/test-certificate.sha256). Provisioned only the approved two encrypted environment secrets, verified their names and the GitHub `fossedit-test` branch policy (only `main`). No push or Actions run for this step.
 - Prepared the manual `android-test.yml` workflow with per-step secret scope and no disposable signing fallback. Signing runs after Gradle; publication requires exactly the pinned signer. Kept the existing test package ID and added a rising test build number. The release key remains separate and unset.
 - Local workflow lint, synthetic backup encryption/decryption and certificate-checker tests passed. See [phone backup and restore instructions](TEST-SIGNING.md). The owner must choose the private passphrase and make an off-phone backup. No real backup, CI signing, APK update or 2A phone result is claimed here.
+
+### 2A — local implementation and checks, 2026-12-30
+
+- Basic new/save/open, private versioned project index, immutable clip records, transactional delta history and saved Undo/Redo. History can be inspected, bounded and cleared. The [compatibility contract](PROJECT-FORMAT.md) covers migration, retaining grants through undo/redo and refusing to overwrite unsupported formats.
+- System document picker with verified persistent read grants. Check all active originals on open, restoration of undo/redo cuts and before export. Missing or mismatched links keep the project editable and block incomplete output. Retry or reauthorize the same document, without guessing replacement files by name.
+- Bracket trim handles with time readout and source frame seeking, split, join, long-press reorder and accessible move buttons, delete. Typed actions drive edits. Preview and export share the flattened cuts; other aspect ratios fit inside the first canvas. Keep the foreground export pipeline and original-file protections from stage 1. This describes code, not a device result.
+
+| Executed locally | Result |
+| --- | --- |
+| Kotlin 2.3.21 / JDK 17 JVM tests | **34 passed**: 16 earlier tests and 18 timeline/storage tests. Includes exact cut/seek boundaries, changes without filling gaps, lost or changed links, branch/limit behavior, reopening after each edit, shared grant retention, stale writer rejection, simulated failed saves before/after index replacement, damaged data, frozen v1 migration, 2A compatibility and unsupported formats. No real media or Android runtime. |
+| Android source check | **Passed**: AAPT2 compiled and linked app resources against the API 36 reference JAR with a temporary unmerged manifest package. Kotlin and Compose compiler 2.3.21 compiled all app Kotlin against Android/AndroidX/Media3 libraries; all 109 string references resolved. The standalone classpath initially lacked NavigationEvent, and a non-public directory-open flag was replaced with the public Android API before this pass. The optional native terminal-color library still warns on Termux; compilation exited 0. This is not a Gradle APK build or lint run. |
+| Signing and backup | **Passed locally**: SDK 35.0.0 `apksigner` rejected the prior identity against the new pin, then signed and verified an isolated temporary copy of stage 1 #3 twice with the stable test identity. No copy distributed. Synthetic GPG backup, verification, overwrite refusal and restore passed without using the real key for that backup test. Owner-controlled encrypted backup is still pending. |
+| Workflow and distribution | **Passed**: 8 Python checks, `actionlint` 1.7.12 (`-shellcheck=`), parsed YAML and exact signing-step/artifact allowlists, synthetic packaging/inventory/checksum/source-link trial. Only the manual workflow for `main` uses the two approved test secrets, after package validation. |
+
+**Still untested:** Gradle/lint and hosted signing for 2A, real install/update, provider grants across reboot, missing and returning storage, process death, actual preview/trim gestures, multi-clip export order/duration/rotation/A/V sync, cancellation, low space, accessibility/RTL and device performance. Test these on the phone with [PHONE-ONLY.md](PHONE-ONLY.md). A later in-place update needs two signed builds. Do not claim future upgrades are guaranteed. Stop for the user's 2A test and a separate decision before 2B. No 2B, 2C or pre-render work is included.

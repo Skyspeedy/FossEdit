@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.fossedit.app.media
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.fossedit.app.actions.LocalContentUri
+import org.fossedit.app.domain.IncompatibleProject
+import org.fossedit.app.domain.Project
+import org.fossedit.app.domain.ProjectStore
+import org.fossedit.app.model.MediaFailure
+import org.fossedit.app.model.Problem
+import org.fossedit.app.model.VideoInfo
+
+/** All methods run on Dispatchers.IO. Persist only the read grant from ACTION_OPEN_DOCUMENT. */
+class ProjectLibrary(private val context: Context) {
+    private val resolver = context.contentResolver
+    private val inspector = VideoInspector(context)
+    private val store by lazy {
+        ProjectStore(File(context.noBackupFilesDir, "projects")) { directory ->
+            check(directory.isDirectory)
+            val fd = Os.open(directory.path, OsConstants.O_RDONLY, 0)
+            try { Os.fsync(fd) } finally { Os.close(fd) }
+        }
+    }
+
+    fun list() = store.list()
+
+    fun open(id: String): Project = try {
+        store.open(id)
+    } catch (_: IncompatibleProject) {
+        throw MediaFailure(Problem.UNSUPPORTED_PROJECT)
+    } catch (_: Exception) {
+        throw MediaFailure(Problem.PROJECT_READ)
+    }
+
+    suspend fun invalidLinks(project: Project, progress: (Float) -> Unit): Set<LocalContentUri> {
+        val sources = project.timeline.sources
+        val inspected = mutableMapOf<LocalContentUri, VideoInfo>()
+        val granted = readGrants()
+        sources.forEachIndexed { index, source ->
+            currentCoroutineContext().ensureActive()
+            if (source in granted) try {
+                inspected[source] = inspector.inspect(source)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // A failed read is an unavailable source, not an empty or shortened project.
+            }
+            progress((index + 1f) / sources.size)
+        }
+        return project.timeline.unavailable(granted, inspected)
+    }
+
+    private fun readGrants() = resolver.persistedUriPermissions.filter { it.isReadPermission }
+        .mapNotNull { runCatching { LocalContentUri(it.uri.toString()) }.getOrNull() }.toSet()
+
+    fun persist(media: VideoInfo) = synchronized(grantLock) {
+        val grants = readGrants()
+        if (media.source in grants) return@synchronized
+        // Android evicts old grants when the per-app quota is exceeded. Protect older projects.
+        val maximum = if (Build.VERSION.SDK_INT >= 30) 512 else 128
+        if (grants.size >= maximum) {
+            releaseUnused(grants)
+            if (readGrants().size >= maximum) throw MediaFailure(Problem.GRANT_LIMIT)
+        }
+        try {
+            resolver.takePersistableUriPermission(Uri.parse(media.source.value), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (media.source !in readGrants()) throw MediaFailure(Problem.PERSIST_ACCESS)
+        } catch (_: SecurityException) {
+            throw MediaFailure(Problem.PERSIST_ACCESS)
+        }
+    }
+
+    private fun links(project: Project) = project.allClips().flatMap { it.spans.asSequence() }
+        .map { it.media.source }.toSet()
+
+    fun commit(old: Project?, next: Project, imported: VideoInfo? = null): Boolean = synchronized(grantLock) {
+        imported?.let(::persist)
+        val synced = try {
+            store.commit(old, next)
+        } catch (e: Exception) {
+            if (imported != null) releaseUnused(setOf(imported.source))
+            if (e is IncompatibleProject) throw MediaFailure(Problem.UNSUPPORTED_PROJECT)
+            if (e is IOException && context.noBackupFilesDir.usableSpace < 16L * 1024 * 1024) {
+                throw MediaFailure(Problem.LOW_SPACE)
+            }
+            throw MediaFailure(Problem.PROJECT_WRITE)
+        }
+        if (synced && old != null) releaseUnused(links(old) - links(next))
+        synced
+    }
+
+    private fun releaseUnused(candidates: Set<LocalContentUri>) {
+        // Keep the grant if any other project/history cannot be checked safely.
+        val unused = runCatching { store.unused(candidates) }.getOrNull() ?: return
+        for (source in unused) runCatching {
+            resolver.releasePersistableUriPermission(Uri.parse(source.value), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    private companion object { val grantLock = Any() }
+}

@@ -13,6 +13,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.ExportPolicy
+import org.fossedit.app.domain.Timeline
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
 import org.fossedit.app.model.VideoInfo
@@ -22,6 +23,7 @@ class VideoInspector(private val context: Context) {
     private data class Tracks(
         val videos: Int, val audios: Int, val durationMs: Long, val width: Int, val height: Int,
         val hdrOrProtected: Boolean, val videoMime: String?, val audioMime: String?,
+        val rotation: Int,
     )
 
     suspend fun inspect(source: LocalContentUri): VideoInfo {
@@ -46,28 +48,34 @@ class VideoInspector(private val context: Context) {
                 tracks.hdrOrProtected,
             )) throw MediaFailure(Problem.UNSUPPORTED_VIDEO)
 
-        val name = runCatching {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-        }.getOrNull().orEmpty()
+        val details = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0).orEmpty().take(256) to
+                        (if (cursor.isNull(1)) null else cursor.getLong(1).takeIf { it >= 0 }) else null
+                }
+        }.getOrNull()
         currentCoroutineContext().ensureActive()
-        return VideoInfo(source, name, tracks.durationMs, tracks.width, tracks.height, tracks.audios == 1)
+        return VideoInfo(source, details?.first.orEmpty(), tracks.durationMs, tracks.width, tracks.height,
+            tracks.audios == 1, tracks.rotation, details?.second)
     }
 
-    suspend fun checkOutput(file: File, original: VideoInfo) {
+    suspend fun checkOutput(file: File, timeline: Timeline) {
         currentCoroutineContext().ensureActive()
         if (!file.isFile || file.length() == 0L) throw MediaFailure(Problem.OUTPUT_CHECK)
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(file.absolutePath)
             val result = readTracks(extractor)
-            val dimensionsMatch = (result.width == original.width && result.height == original.height) ||
-                (result.width == original.height && result.height == original.width)
-            val durationTolerance = max(1000L, original.durationMs / 100)
+            val canvas = timeline.spans.first().media
+            val rotated = result.rotation % 180 != 0
+            val dimensionsMatch = (if (rotated) result.height else result.width) == canvas.displayWidth &&
+                (if (rotated) result.width else result.height) == canvas.displayHeight
+            val durationTolerance = max(120L, timeline.spans.size * 40L).coerceAtMost(1000L)
             if (result.videos != 1 || result.videoMime != "video/avc" || !dimensionsMatch ||
-                result.hdrOrProtected || abs(result.durationMs - original.durationMs) > durationTolerance ||
-                result.audios != (if (original.hasAudio) 1 else 0) ||
-                (original.hasAudio && result.audioMime != "audio/mp4a-latm")
+                result.hdrOrProtected || result.durationMs <= 0 || abs(result.durationMs - timeline.durationMs) > durationTolerance ||
+                result.audios != (if (timeline.hasAudio) 1 else 0) ||
+                (timeline.hasAudio && result.audioMime != "audio/mp4a-latm")
             ) throw MediaFailure(Problem.OUTPUT_CHECK)
             currentCoroutineContext().ensureActive()
         } catch (error: MediaFailure) {
@@ -87,6 +95,7 @@ class VideoInspector(private val context: Context) {
         var duration = 0L
         var width = 0
         var height = 0
+        var rotation = 0
         var hdr = !extractor.psshInfo.isNullOrEmpty()
         var videoMime: String? = null
         var audioMime: String? = null
@@ -99,6 +108,7 @@ class VideoInspector(private val context: Context) {
                     videoMime = mime
                     width = format.intOrZero(MediaFormat.KEY_WIDTH)
                     height = format.intOrZero(MediaFormat.KEY_HEIGHT)
+                    rotation = format.intOrZero(MediaFormat.KEY_ROTATION)
                     duration = if (format.containsKey(MediaFormat.KEY_DURATION)) {
                         format.getLong(MediaFormat.KEY_DURATION) / 1000L
                     } else 0L
@@ -111,7 +121,7 @@ class VideoInspector(private val context: Context) {
             }
             hdr = hdr || format.intOrZero("is-encrypted") != 0
         }
-        return Tracks(videos, audios, duration, width, height, hdr, videoMime, audioMime)
+        return Tracks(videos, audios, duration, width, height, hdr, videoMime, audioMime, rotation)
     }
 
     private fun MediaFormat.intOrZero(key: String): Int = if (containsKey(key)) getInteger(key) else 0

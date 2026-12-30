@@ -3,12 +3,10 @@ package org.fossedit.app.media
 
 import android.content.Context
 import androidx.annotation.OptIn
-import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
-import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -28,11 +26,11 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.fossedit.app.domain.ExportPolicy
 import org.fossedit.app.domain.TaskControl
+import org.fossedit.app.domain.Timeline
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
 import org.fossedit.app.model.TaskProgress
 import org.fossedit.app.model.TaskStep
-import org.fossedit.app.model.VideoInfo
 
 @OptIn(UnstableApi::class)
 class Mp4Exporter(private val context: Context) {
@@ -50,7 +48,7 @@ class Mp4Exporter(private val context: Context) {
         outputs.cleanInterruptedOutputs() || cleaned
     }
 
-    suspend fun export(video: VideoInfo, control: TaskControl, progress: (TaskProgress) -> Unit): String {
+    suspend fun export(timeline: Timeline, control: TaskControl, progress: (TaskProgress) -> Unit): String {
         var temp: File? = null
         try {
             progress(TaskProgress(TaskStep.PREPARING))
@@ -63,9 +61,10 @@ class Mp4Exporter(private val context: Context) {
                 }
             }
             temp = outputFile
-            transform(video, outputFile, progress)
+            val composition = withContext(Dispatchers.Default) { MediaPlan(timeline).composition() }
+            transform(composition, outputFile, progress)
             progress(TaskProgress(TaskStep.CHECKING))
-            withContext(Dispatchers.IO) { inspector.checkOutput(outputFile, video) }
+            withContext(Dispatchers.IO) { inspector.checkOutput(outputFile, timeline) }
             return outputs.save(outputFile, control, progress)
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
@@ -75,7 +74,7 @@ class Mp4Exporter(private val context: Context) {
     }
 
     /** Transformer API calls stay on Main; Media3 performs encoding on its own worker threads. */
-    private suspend fun transform(video: VideoInfo, file: File, progress: (TaskProgress) -> Unit) =
+    private suspend fun transform(plan: Composition, file: File, progress: (TaskProgress) -> Unit) =
         withContext(Dispatchers.Main.immediate) {
             coroutineScope {
                 var transformer: Transformer? = null
@@ -110,7 +109,8 @@ class Mp4Exporter(private val context: Context) {
                             .build()
                         transformer = active
                         progress(TaskProgress(TaskStep.EXPORTING))
-                        active.start(EditedMediaItem.Builder(MediaItem.fromUri(video.source.value)).build(), file.absolutePath)
+                        // Do not enable MP4 edit-list trimming: it can retain hidden, cut footage.
+                        active.start(plan, file.absolutePath)
                         monitor = launch {
                             val holder = ProgressHolder()
                             while (isActive && completion.isActive) {

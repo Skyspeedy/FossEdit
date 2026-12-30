@@ -12,12 +12,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,9 +28,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.fossedit.app.actions.EditorAction
+import org.fossedit.app.actions.Edge
+import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.ExportPolicy
+import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.TaskControl
+import org.fossedit.app.media.MediaPlan
 import org.fossedit.app.media.Mp4Exporter
+import org.fossedit.app.media.ProjectLibrary
 import org.fossedit.app.media.VideoInspector
 import org.fossedit.app.model.EditorState
 import org.fossedit.app.model.MediaFailure
@@ -43,6 +50,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val mutableState = MutableStateFlow(EditorState())
     val state = mutableState.asStateFlow()
     private val inspector = VideoInspector(application)
+    private val library = ProjectLibrary(application)
     private val exporter = Mp4Exporter(application)
     private var taskJob: Job? = null
     private var taskControl: TaskControl? = null
@@ -50,8 +58,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private var visible = true
     private var cleared = false
     private var needsPrepare = false
+    private var trimSource: LocalContentUri? = null
 
-    val player: ExoPlayer = ExoPlayer.Builder(application)
+    val player: ExoPlayer = ExoPlayer.Builder(application,
+        DefaultRenderersFactory(application).setEnableDecoderFallback(true))
+        .setUseLazyPreparation(true)
         .setUsePlatformDiagnostics(false)
         .build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
@@ -64,8 +75,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     mutableState.update {
-                        it.copy(previewReady = playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED)
+                        it.copy(previewReady = !it.trimming && (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED))
                     }
+                    if (playbackState == Player.STATE_ENDED) updatePlayhead()
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -77,61 +89,195 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         runTask(TaskStep.CLEANING, cancellable = false) {
+            val projects = withContext(Dispatchers.IO) { library.list() }
+            mutableState.update { it.copy(projects = projects) }
             if (exporter.cleanInterrupted()) UserMessage(cleaned = true) else null
         }
         viewModelScope.launch {
             while (isActive) {
-                if (visible && mutableState.value.task == null && mutableState.value.video != null) {
-                    mutableState.update { it.copy(positionMs = player.currentPosition.coerceAtLeast(0)) }
-                }
-                delay(300)
+                if (visible && player.isPlaying) updatePlayhead()
+                delay(100)
             }
         }
     }
 
-    /** UI and future callers use the same typed dispatch path; no AI/provider exists in stage 1. */
+    /** Buttons, gestures and future callers use the same typed dispatch path. */
     fun submit(action: EditorAction) {
+        if (cleared) return
+        val current = state.value
+        if (current.task != null && action != EditorAction.CancelTask && action != EditorAction.DismissMessage) return
+        if (current.trimming && action !is EditorAction.PreviewTrim && action !is EditorAction.Trim &&
+            action != EditorAction.CancelTrim) return
         when (action) {
-            is EditorAction.ImportVideo -> runTask(TaskStep.READING) {
-                player.pause()
-                val video = withContext(Dispatchers.IO) { inspector.inspect(action.source) }
-                mutableState.update { it.copy(video = video, positionMs = 0, previewReady = false) }
-                if (visible) preparePreview(video, 0) else needsPrepare = true
-                UserMessage(imported = true)
+            is EditorAction.NewProject -> runTask(TaskStep.WRITING_EDIT, false) {
+                val next = Project(action.title.trim())
+                save(null, next)
+                load(next, emptySet(), 0)
+                null
             }
-            is EditorAction.SetPreviewPlaying -> {
-                if (mutableState.value.task != null || !mutableState.value.previewReady) return
-                if (action.playing && player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-                player.playWhenReady = action.playing
+            is EditorAction.SaveProject -> runTask(TaskStep.WRITING_EDIT, false) {
+                val project = requireNotNull(current.project)
+                val next = project.copy(title = action.title.trim(), revision = project.revision + 1)
+                save(project, next)
+                mutableState.update { it.copy(project = next) }
+                UserMessage(projectSaved = true)
             }
-            is EditorAction.SeekPreview -> {
-                val video = mutableState.value.video ?: return
-                if (mutableState.value.task == null) {
-                    player.seekTo(action.positionMs.coerceIn(0, video.durationMs))
-                    mutableState.update { it.copy(positionMs = player.currentPosition.coerceAtLeast(0)) }
+            is EditorAction.OpenProject -> runTask(TaskStep.OPENING) {
+                val project = withContext(Dispatchers.IO) { library.open(action.id) }
+                val missing = checkSources(project)
+                load(project, missing, 0)
+                null
+            }
+            EditorAction.CheckSources -> runTask(TaskStep.CHECKING_LINKS) {
+                val project = requireNotNull(current.project)
+                val missing = checkSources(project)
+                load(project, missing, current.positionMs)
+                if (missing.isEmpty()) UserMessage(sourcesRestored = true) else null
+            }
+            is EditorAction.ImportVideo -> runTask(TaskStep.READING) { control ->
+                val media = withContext(Dispatchers.IO) { inspector.inspect(action.source) }
+                val old = current.project
+                if (old != null && current.unavailable.isNotEmpty()) {
+                    // Reauthorize the exact document, never replace a missing original with a look-alike.
+                    if (action.source !in current.unavailable || !old.timeline.matchesSource(media)) {
+                        throw MediaFailure(Problem.WRONG_SOURCE)
+                    }
+                    withContext(Dispatchers.IO) { library.persist(media) }
+                    val missing = checkSources(old)
+                    load(old, missing, current.positionMs)
+                    if (missing.isEmpty()) UserMessage(sourcesRestored = true) else null
+                } else {
+                    val project = old ?: Project(media.displayName.take(80).trim().ifBlank {
+                        getApplication<Application>().getString(R.string.untitled)
+                    })
+                    if (action.source in project.timeline.sources && !project.timeline.matchesSource(media)) {
+                        load(project, setOf(action.source), current.positionMs)
+                        return@runTask UserMessage(problem = Problem.WRONG_SOURCE)
+                    }
+                    val next = project.append(media)
+                    control.beginCommit()
+                    updateProgress(TaskProgress(TaskStep.WRITING_EDIT, cancellable = false))
+                    save(old, next, media)
+                    load(next, emptySet(), project.timeline.durationMs)
+                    null
                 }
             }
+            is EditorAction.Edit -> applyEdit(action, current)
+            is EditorAction.SelectClip -> {
+                val project = current.project ?: return
+                val index = project.clips.indexOfFirst { it.id == action.id }
+                if (index < 0) return
+                player.pause()
+                seek(project, project.timeline.startMs(index))
+            }
+            is EditorAction.PreviewTrim -> previewTrim(action, current)
+            EditorAction.CancelTrim -> if (current.trimming) preparePreview()
+            is EditorAction.SetPreviewPlaying -> {
+                if (!current.previewReady) return
+                if (action.playing && player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)
+                player.playWhenReady = action.playing
+                if (!action.playing) updatePlayhead()
+            }
+            is EditorAction.SeekPreview -> current.project?.let { seek(it, action.positionMs) }
             is EditorAction.ExportMp4 -> {
-                val video = mutableState.value.video
-                if (video == null || video.source != action.source) { report(Problem.SELECT_VIDEO); return }
-                val position = mutableState.value.positionMs
-                runTask(TaskStep.PREPARING) { control ->
-                    player.pause()
+                val project = current.project
+                if (project == null || project.clips.isEmpty() || project.id != action.projectId ||
+                    project.revision != action.revision) { report(Problem.SELECT_VIDEO); return }
+                runTask(TaskStep.CHECKING_LINKS) { control ->
+                    val missing = checkSources(project)
+                    if (missing.isNotEmpty()) {
+                        load(project, missing, current.positionMs)
+                        return@runTask null
+                    }
+                    needsPrepare = true
                     player.stop()
                     player.clearMediaItems()
-                    try {
-                        val name = exporter.export(video, control, ::updateProgress)
-                        UserMessage(savedName = name)
-                    } finally {
-                        if (!cleared) {
-                            if (visible) preparePreview(video, position) else needsPrepare = true
-                        }
-                    }
+                    val name = exporter.export(project.timeline, control, ::updateProgress)
+                    UserMessage(savedName = name)
                 }
             }
             EditorAction.CancelTask -> cancelTask(hidden = false)
             EditorAction.DismissMessage -> mutableState.update { it.copy(message = null) }
         }
+    }
+
+    private suspend fun checkSources(project: Project): Set<LocalContentUri> = withContext(Dispatchers.IO) {
+        updateProgress(TaskProgress(TaskStep.CHECKING_LINKS))
+        library.invalidLinks(project) { fraction -> updateProgress(TaskProgress(TaskStep.CHECKING_LINKS, fraction)) }
+    }
+
+    private suspend fun save(old: Project?, next: Project, media: VideoInfo? = null) {
+        val synced = withContext(NonCancellable + Dispatchers.IO) { library.commit(old, next, media) }
+        if (!synced) report(Problem.PROJECT_SYNC)
+        mutableState.update { state -> state.copy(projects = listOf(next.entry) + state.projects.filterNot { it.id == next.id }) }
+    }
+
+    private fun applyEdit(action: EditorAction.Edit, current: EditorState) {
+        val old = current.project ?: return
+        if (current.trimming) needsPrepare = true
+        runTask(TaskStep.WRITING_EDIT, false) {
+            val next = old.edit(action)
+            if (next === old) return@runTask null
+            save(old, next)
+            if (old.clips == next.clips) {
+                mutableState.update { it.copy(project = next) }
+                return@runTask null
+            }
+            val index = when (action) {
+                EditorAction.Undo -> old.history[old.cursor - 1].from
+                is EditorAction.Split -> next.history[next.cursor - 1].to + 1
+                else -> next.history[next.cursor - 1].to
+            }.coerceAtMost(next.clips.lastIndex)
+            val position = next.timeline.startMs(index.coerceAtLeast(0))
+            load(next, current.unavailable.intersect(next.timeline.sources), position)
+            // Undo or redo can bring a previously deleted, now missing source back into scope.
+            if (action == EditorAction.Undo || action == EditorAction.Redo) {
+                val missing = withContext(Dispatchers.IO) {
+                    library.invalidLinks(next) { updateProgress(TaskProgress(TaskStep.CHECKING_LINKS, it, false)) }
+                }
+                mutableState.update { it.copy(unavailable = missing) }
+            }
+            null
+        }
+    }
+
+    private fun load(project: Project, missing: Set<LocalContentUri>, timeMs: Long) {
+        needsPrepare = true
+        mutableState.update { it.copy(project = project, unavailable = missing, previewReady = false,
+            positionMs = timeMs, selectedId = project.timeline.clipAt(timeMs)?.id, trimming = false) }
+    }
+
+    private fun updatePlayhead() {
+        val current = state.value
+        val project = current.project ?: return
+        if (current.task != null || current.trimming || current.unavailable.isNotEmpty() || player.mediaItemCount == 0) return
+        val time = if (player.playbackState == Player.STATE_ENDED) project.timeline.durationMs
+            else project.timeline.globalMs(player.currentMediaItemIndex, player.currentPosition)
+        mutableState.update { it.copy(positionMs = time, selectedId = project.timeline.clipAt(time)?.id) }
+    }
+
+    private fun seek(project: Project, timeMs: Long) {
+        val time = timeMs.coerceIn(0, project.timeline.durationMs)
+        val point = project.timeline.position(time)
+        if (point.index in 0 until player.mediaItemCount && state.value.unavailable.isEmpty()) {
+            player.seekTo(point.index, point.localMs)
+        }
+        mutableState.update { it.copy(positionMs = time, selectedId = project.timeline.clipAt(time)?.id) }
+    }
+
+    private fun previewTrim(action: EditorAction.PreviewTrim, current: EditorState) {
+        val clip = current.selected ?: return
+        if (clip.id != action.id || current.unavailable.isNotEmpty()) return
+        val span = if (action.edge == Edge.START) clip.first else clip.last
+        val source = span.media.source
+        val time = (action.sourceMs - if (action.edge == Edge.END) 1 else 0).coerceIn(0, span.media.durationMs - 1)
+        if (trimSource != source) {
+            player.pause()
+            trimSource = source
+            mutableState.update { it.copy(trimming = true, previewReady = false) }
+            player.setMediaItem(MediaItem.fromUri(source.value), time)
+            player.prepare()
+        } else player.seekTo(time)
     }
 
     fun report(problem: Problem) {
@@ -141,27 +287,34 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     fun onEditorHidden() {
         visible = false
         player.pause()
-        if (mutableState.value.task == null) {
-            mutableState.update { it.copy(positionMs = player.currentPosition.coerceAtLeast(0)) }
-        }
+        updatePlayhead()
         player.stop()
-        needsPrepare = mutableState.value.video != null
+        needsPrepare = state.value.project != null
         cancelTask(hidden = true)
     }
 
     fun onEditorVisible() {
         visible = true
-        val current = mutableState.value
-        if (needsPrepare && current.task == null && current.video != null) {
-            preparePreview(current.video, current.positionMs)
-        }
+        if (needsPrepare && state.value.task == null) preparePreview()
     }
 
-    private fun preparePreview(video: VideoInfo, position: Long) {
+    private fun preparePreview() {
         needsPrepare = false
-        player.setMediaItem(MediaItem.fromUri(video.source.value), position.coerceIn(0, video.durationMs))
-        player.playWhenReady = false
-        player.prepare()
+        trimSource = null
+        mutableState.update { it.copy(trimming = false, previewReady = false) }
+        player.pause()
+        player.stop()
+        player.clearMediaItems()
+        val current = state.value
+        val timeline = current.project?.timeline ?: return
+        if (timeline.spans.isEmpty() || current.unavailable.isNotEmpty() || !visible) return
+        val position = timeline.position(current.positionMs)
+        try {
+            player.setMediaItems(MediaPlan(timeline).items, position.index, position.localMs)
+            player.prepare()
+        } catch (_: Exception) {
+            report(Problem.READ_VIDEO)
+        }
     }
 
     private fun updateProgress(progress: TaskProgress) {
@@ -184,6 +337,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         block: suspend (TaskControl) -> UserMessage?,
     ) {
         if (mutableState.value.task != null) { report(Problem.BUSY); return }
+        player.pause()
         interrupted = false
         val control = TaskControl(cancellable)
         taskControl = control
@@ -192,13 +346,17 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val execution = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 val message = block(control)
-                mutableState.update { it.copy(message = message) }
+                mutableState.update {
+                    if (it.message?.problem == Problem.PROJECT_SYNC) it else it.copy(message = message ?: it.message)
+                }
             } catch (_: CancellationException) {
                 mutableState.update { it.copy(message = control.savedName?.let { name -> UserMessage(savedName = name) }
                     ?: UserMessage(cancelled = !interrupted, interrupted = interrupted)) }
             } catch (failure: MediaFailure) {
                 mutableState.update { it.copy(message = UserMessage(problem = failure.problem,
                     code = failure.safeCode, savedName = control.savedName)) }
+            } catch (_: IllegalArgumentException) {
+                report(if (step == TaskStep.READING || step == TaskStep.WRITING_EDIT) Problem.INVALID_EDIT else Problem.GENERIC)
             } catch (_: SecurityException) {
                 mutableState.update { it.copy(message = UserMessage(savedName = control.savedName,
                     problem = if (step == TaskStep.READING) Problem.READ_VIDEO else Problem.PERMISSION)) }
@@ -214,9 +372,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 taskJob = null
                 taskControl = null
                 mutableState.update { it.copy(task = null, taskStartedMs = 0) }
-                if (!cleared && visible && needsPrepare) {
-                    mutableState.value.video?.let { preparePreview(it, mutableState.value.positionMs) }
-                }
+                if (!cleared && visible && needsPrepare) preparePreview()
             }
         }
         taskJob = execution

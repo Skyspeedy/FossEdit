@@ -3,6 +3,7 @@ package org.fossedit.app.ui
 
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -49,8 +53,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -76,77 +84,128 @@ fun EditorScreen(
     onImport: () -> Unit,
     onExport: () -> Unit,
 ) {
-    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8AD4C3), background = Color(0xFF101418))) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8AD4C3), onPrimary = Color(0xFF00382F),
+        primaryContainer = Color(0xFF205044), onPrimaryContainer = Color(0xFFB2F4DE),
+        background = Color(0xFF101418), surface = Color(0xFF101418), surfaceVariant = Color(0xFF222C32))) {
+        val project = state.project
+        val editable = state.task == null && !state.trimming
+        val canvas = project?.timeline?.spans?.firstOrNull()?.media
+        val linked = state.unavailable.isEmpty()
         val scroll = rememberScrollState()
-        LaunchedEffect(state.task != null) {
-            if (state.task != null) scroll.scrollTo(0)
-        }
+        LaunchedEffect(project?.id, linked) { scroll.scrollTo(0) }
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(scroll).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.title), style = MaterialTheme.typography.headlineLarge)
-                Text(stringResource(R.string.stage_label), color = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.intro))
-                state.task?.let { progress -> TaskPanel(progress, state.taskStartedMs) { onAction(EditorAction.CancelTask) } }
-                state.message?.let { message -> MessagePanel(message) { onAction(EditorAction.DismissMessage) } }
-                Button(onClick = onImport, enabled = state.task == null,
-                    modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp)) { Text(stringResource(R.string.import_video)) }
-
-                val video = state.video
-                Box(Modifier.fillMaxWidth().height(240.dp).background(Color.Black), contentAlignment = Alignment.Center) {
-                    if (video == null) Text(stringResource(R.string.empty_preview))
-                    else {
-                        val description = stringResource(R.string.preview_description)
-                        AndroidView(
-                            factory = { context -> PlayerView(context).apply {
-                                useController = false
-                                this.player = player
-                                contentDescription = description
-                            } },
-                            modifier = Modifier.fillMaxSize(),
-                            onReset = null,
-                            onRelease = { it.player = null },
-                            update = { if (it.player !== player) it.player = player },
-                        )
+                .verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.stage_label), style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary)
+                        Text(project?.title ?: stringResource(R.string.title), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
+                    }
+                    ProjectMenu(state, editable, onAction)
+                }
+                if (canvas == null) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(if (project == null) R.string.intro else R.string.empty_preview),
+                        style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = onImport, enabled = editable, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.import_video))
+                    }
+                    if (project == null) OpenProjects(state.projects, editable, onAction)
+                } else if (linked) {
+                    val description = stringResource(R.string.preview_description)
+                    Box(Modifier.fillMaxWidth().height(204.dp).background(Color.Black), contentAlignment = Alignment.Center) {
+                        AndroidView(factory = { context -> PlayerView(context).apply {
+                            useController = false
+                            this.player = player
+                            contentDescription = description
+                        } }, modifier = Modifier.aspectRatio(canvas.displayWidth.toFloat() / canvas.displayHeight),
+                            onReset = null, onRelease = { it.player = null },
+                            update = { if (it.player !== player) it.player = player })
+                    }
+                    PreviewControls(state, onAction)
+                } else {
+                    MissingSources(state, editable, onImport, onAction)
+                }
+                if (project != null) {
+                    TimelinePanel(state, project, onAction, onImport)
+                    if (canvas != null) {
+                        Button(onClick = onExport, enabled = editable && linked && state.previewReady,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.export_mp4)) }
+                        Text(stringResource(R.string.output_hint), style = MaterialTheme.typography.bodySmall)
+                        if (linked) OutlinedButton(onClick = { onAction(EditorAction.CheckSources) }, enabled = editable) {
+                            Text(stringResource(R.string.check_links))
+                        }
                     }
                 }
-                if (video != null) {
-                    Text(stringResource(R.string.selected_video, video.displayName.ifBlank { stringResource(R.string.unnamed_video) }))
-                    PreviewControls(state, onAction)
-                }
-                Button(onClick = onExport, enabled = video != null && state.task == null && state.previewReady,
-                    modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp)) { Text(stringResource(R.string.export_mp4)) }
-                Text(stringResource(R.string.output_hint), style = MaterialTheme.typography.bodySmall)
-
+                Text(stringResource(R.string.project_note), style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.privacy_warning), style = MaterialTheme.typography.bodySmall)
                 LegalNotice()
                 Spacer(Modifier.height(8.dp))
             }
+        }
+        val task = state.task
+        if (task != null) {
+            // Avoid moving the timeline or flashing a modal on every short journal commit.
+            var show by remember(state.taskStartedMs) { mutableStateOf(false) }
+            LaunchedEffect(state.taskStartedMs) { delay(250); show = true }
+            if (show || task.cancellable) Dialog(onDismissRequest = {},
+                properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+                TaskPanel(task, state.taskStartedMs) { onAction(EditorAction.CancelTask) }
+            }
+        } else if (!state.trimming) state.message?.let { message ->
+            val dismiss = { onAction(EditorAction.DismissMessage) }
+            Dialog(onDismissRequest = dismiss) { MessagePanel(message, dismiss) }
         }
     }
 }
 
 @Composable
 private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit) {
-    val duration = state.video?.durationMs ?: 1L
-    var dragging by remember(state.video?.source) { mutableStateOf(false) }
-    var fraction by remember(state.video?.source) { mutableFloatStateOf(0f) }
+    val project = state.project ?: return
+    val duration = project.timeline.durationMs
+    var dragging by remember(project.id, project.revision) { mutableStateOf(false) }
+    var fraction by remember(project.id, project.revision) { mutableFloatStateOf(0f) }
+    val position = if (dragging) (duration * fraction.toDouble()).toLong() else state.positionMs
     val positionLabel = stringResource(R.string.position_description,
-        ExportPolicy.formatTime(state.positionMs), ExportPolicy.formatTime(duration))
+        preciseTime(position), preciseTime(duration))
     val seekLabel = stringResource(R.string.seek_description)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         OutlinedButton(onClick = { onAction(EditorAction.SetPreviewPlaying(!state.playing)) },
             enabled = state.task == null && state.previewReady, modifier = Modifier.sizeIn(minHeight = 48.dp)) {
             Text(stringResource(if (state.playing) R.string.pause else R.string.play))
         }
-        Text(stringResource(R.string.position_text, ExportPolicy.formatTime(state.positionMs), ExportPolicy.formatTime(duration)),
+        Text(stringResource(R.string.position_text, preciseTime(position), preciseTime(duration)),
             modifier = Modifier.weight(1f))
+    }
+    if (project.clips.size > 1) {
+        val selected = MaterialTheme.colorScheme.primary
+        val other = MaterialTheme.colorScheme.outline
+        Canvas(Modifier.fillMaxWidth().height(10.dp).padding(horizontal = 8.dp)) {
+            fun x(time: Long) = (size.width * (time.toDouble() / duration)).toFloat().let {
+                if (layoutDirection == LayoutDirection.Rtl) size.width - it else it
+            }
+            project.clips.forEachIndexed { i, clip ->
+                val a = x(project.timeline.startMs(i))
+                val b = x(project.timeline.startMs(i + 1))
+                drawRect(if (clip.id == state.selectedId) selected else other, Offset(minOf(a, b), 0f),
+                    Size((kotlin.math.abs(b - a) - 2.dp.toPx()).coerceAtLeast(1f), size.height))
+            }
+            drawLine(Color.White, Offset(x(position), 0f), Offset(x(position), size.height), 2.dp.toPx())
+        }
     }
     Slider(
         value = if (dragging) fraction else (state.positionMs.toDouble() / duration.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f),
-        onValueChange = { dragging = true; fraction = it },
-        onValueChangeFinished = { onAction(EditorAction.SeekPreview((duration * fraction).toLong())); dragging = false },
-        enabled = state.task == null && state.previewReady,
+        onValueChange = {
+            if (!dragging && state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+            dragging = true
+            fraction = it
+            onAction(EditorAction.SeekPreview((duration * it.toDouble()).toLong()))
+        },
+        onValueChangeFinished = { dragging = false },
+        enabled = state.task == null && !state.trimming && (state.previewReady || dragging),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekLabel; stateDescription = positionLabel },
     )
 }
@@ -158,7 +217,7 @@ private fun TaskPanel(task: TaskProgress, startedMs: Long, cancel: () -> Unit) {
         while (isActive) { elapsed = (SystemClock.elapsedRealtime() - startedMs).coerceAtLeast(0); delay(1000) }
     }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(when (task.step) {
                 TaskStep.READING -> R.string.step_reading
                 TaskStep.PREPARING -> R.string.step_preparing
@@ -168,6 +227,9 @@ private fun TaskPanel(task: TaskProgress, startedMs: Long, cancel: () -> Unit) {
                 TaskStep.FINISHING -> R.string.step_finishing
                 TaskStep.CLEANING -> R.string.step_cleaning
                 TaskStep.CANCELLING -> R.string.step_cancelling
+                TaskStep.OPENING -> R.string.step_opening
+                TaskStep.WRITING_EDIT -> R.string.step_writing_edit
+                TaskStep.CHECKING_LINKS -> R.string.step_checking_links
             }), style = MaterialTheme.typography.titleMedium)
             val fraction = task.fraction
             if (fraction == null) {
@@ -187,7 +249,7 @@ private fun TaskPanel(task: TaskProgress, startedMs: Long, cancel: () -> Unit) {
 @Composable
 private fun MessagePanel(message: UserMessage, dismiss: () -> Unit) {
     Card(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (message.problem != null) Text(stringResource(R.string.error_title),
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
             if (message.problem != null && message.savedName != null) {
@@ -216,13 +278,23 @@ private fun messageText(message: UserMessage): String {
             Problem.OUTPUT_CHECK -> R.string.error_output_check
             Problem.PERMISSION -> R.string.error_permission
             Problem.CLEANUP -> R.string.error_cleanup
+            Problem.PERSIST_ACCESS -> R.string.error_persist_access
+            Problem.GRANT_LIMIT -> R.string.error_grant_limit
+            Problem.PROJECT_READ -> R.string.error_project_read
+            Problem.PROJECT_WRITE -> R.string.error_project_write
+            Problem.PROJECT_SYNC -> R.string.error_project_sync
+            Problem.UNSUPPORTED_PROJECT -> R.string.error_project_version
+            Problem.INVALID_EDIT -> R.string.error_edit
+            Problem.WRONG_SOURCE -> R.string.error_wrong_source
             else -> R.string.error_generic
         })
         message.savedName != null -> stringResource(R.string.export_saved, message.savedName)
         message.interrupted -> stringResource(R.string.task_interrupted)
         message.cancelled -> stringResource(R.string.task_cancelled)
         message.cleaned -> stringResource(R.string.legacy_cleanup_notice)
-        else -> stringResource(R.string.video_ready)
+        message.projectSaved -> stringResource(R.string.project_saved)
+        message.sourcesRestored -> stringResource(R.string.links_ok)
+        else -> stringResource(R.string.error_generic)
     }
 }
 

@@ -27,11 +27,11 @@ class Stage1PolicyTest {
         val source = LocalContentUri("content://media/video/1")
         val actions = listOf(
             EditorAction.ImportVideo(source), EditorAction.SetPreviewPlaying(true),
-            EditorAction.SeekPreview(100), EditorAction.ExportMp4(source),
+            EditorAction.SeekPreview(100), EditorAction.ExportMp4("project", 1),
             EditorAction.CancelTask, EditorAction.DismissMessage,
         )
         assertEquals(actions.size, actions.map { it.name }.toSet().size)
-        assertEquals(source, (actions[3] as EditorAction.ExportMp4).source)
+        assertEquals(source, (actions[0] as EditorAction.ImportVideo).source)
         assertThrows(IllegalArgumentException::class.java) { EditorAction.SeekPreview(-1) }
     }
 

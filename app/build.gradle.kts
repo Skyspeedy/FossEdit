@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val testBuildNumber = providers.environmentVariable("FOSSEDIT_TEST_BUILD").orElse("0").get().toInt()
+
 android {
     namespace = "org.fossedit.app"
     compileSdk = 36
@@ -15,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // Keep this workflow and applicationId stable across test updates.
-        versionCode = 20_000 + providers.environmentVariable("FOSSEDIT_TEST_BUILD").orNull.orEmpty().ifEmpty { "0" }.toInt()
+        versionCode = 20_000 + testBuildNumber
         versionName = "0.2.0-2a"
     }
 
@@ -76,6 +78,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-transformer:$media3")
+    implementation("androidx.media3:media3-effect:$media3")
 
     testImplementation("junit:junit:4.13.2")
 }

@@ -12,6 +12,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import warnings
 
 REPO = 'Skyspeedy/FossEdit'
 ENVIRONMENT = 'fossedit-test'
@@ -124,6 +125,8 @@ def restore(path, check_only):
 
 if __name__ == '__main__':
     os.umask(0o077)
+    # Refuse a terminal that cannot turn echo off instead of falling back to visible input.
+    warnings.filterwarnings('error', category=getpass.GetPassWarning)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['create', 'provision', 'check', 'backup', 'verify-backup', 'restore'])
     parser.add_argument('file', nargs='?', type=Path)
@@ -144,5 +147,5 @@ if __name__ == '__main__':
             backup(args.file)
         else:
             restore(args.file, args.action == 'verify-backup')
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError, EOFError):
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError, EOFError, getpass.GetPassWarning):
         sys.exit('Signing setup failed. Check tool access, login, backup and permissions. No private values displayed.')

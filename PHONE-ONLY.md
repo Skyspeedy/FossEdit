@@ -1,62 +1,32 @@
-# Get and install FossEdit using only your Android phone
+# FossEdit 2A — phone-only installation and test
 
-**Stage 1 APK #3 passed CI and the user reported that the core checks passed on RMX3834 / Android 15.** See [PROGRESS.md](PROGRESS.md) for the remaining checks. Never send your videos, passwords, tokens or signing keys to GitHub or to a chat.
+Check [PROGRESS.md](PROGRESS.md) for the latest **2A** run. The green stage-1 run #3 is the earlier single-video app. The user reported that its core checks passed on RMX3834 / Android 15. Its disposable signature differs from the new stable test signer.
 
-## Download the already-built test APK
+## Install a successful 2A build
 
-1. Sign in to GitHub in your phone browser and open [FossEdit-stage1-debug-3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293/artifacts/18246110937). This downloads a ZIP, not a directly installable APK.
-2. If that link does not start a download, open [successful build #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293), scroll to **Artifacts**, and tap **FossEdit-stage1-debug-3**. Do not choose `stage1-test-reports-3`. Try the browser's **Desktop site** option if GitHub hides the controls.
-3. In your file manager, open the ZIP and choose **Extract**. Tap **FossEdit-stage1-debug.apk**, then follow section 4 below. You do **not** need to run another build first.
+1. Sign in to GitHub in your phone browser. Open the successful **Stage 2A test APK** run. If needed, go to [Actions](https://github.com/Skyspeedy/FossEdit/actions) and choose a green run for the reviewed `main` commit. Try the browser’s **Desktop site** option if a control is hidden.
+2. Under **Artifacts**, tap **FossEdit-2A-test-…**, not `stage2a-test-reports-…`. Open the ZIP in Files → Downloads and choose **Extract**. Artifacts expire after 14 days. `SOURCE.txt` identifies the exact source; `SHA256SUMS.txt` is for the extracted APK.
+3. Tap **FossEdit-2A-test.apk**. If asked, allow **Install unknown apps → Allow from this source** for the file manager opening this APK. You can turn that permission off afterward. Leave Play Protect on. Installing does not require a signing key, password or computer.
+4. **Only for the change from stage 1 #3 to 2A:** Android may refuse the new signature. If you know you still have the old *stage-1* FossEdit (test), uninstall that old test app once, then tap the new APK again. Stage 1 had no projects. **Once you have 2A, install future builds as updates.** If an update fails, stop and report the message. Uninstalling or clearing app storage erases projects, history and file grants.
+5. Open **FossEdit (test)**. Look for **FossEdit · 2A test**. Android 15 should not request library-wide storage, microphone or camera access. Android 8–9 alone need the legacy storage permission to export.
 
-The ZIP is about **14.2 MB** and expires **2027-01-13 13:43 UTC**. The APK checksum, exact source commit, passed checks and remaining warnings/untested cases are in [PROGRESS.md](PROGRESS.md). It is debug-signed; no key or password is needed to install it.
+## Test 2A on the RMX3834
 
-## 1. Source upload approval comes first
+Use two short local SDR videos you can edit. Use throwaway copies for the missing-file test. Keep all videos on the phone.
 
-The requested target is a **new public `FossEdit` repository** under the authenticated GitHub account, using **only standard GitHub-hosted runners**. Before creating/pushing it, the assistant must:
+1. **Project:** tap **Projects → New project**, name it, then **Import video**. Tap **Add video** to append another clip. Use **Projects → Save project** to change its name. Each completed edit also saves automatically. Try canceling the file picker.
+2. **Cuts:** select the first clip. Drag the **Start** and **End** brackets inward, check the readout and frame preview, then drag back to restore footage. Pause, seek inside a clip, and tap **Split**. Tap the left half, then **Join next**. Try joining two different videos. Join keeps their order; it does not restore deleted gaps.
+3. **Order and history:** hold a clip, drag to a new position, then release. Try **Move earlier/later** as well. **Delete clip** removes only a timeline entry. Tap **Undo**, **Redo**, then **Undo** again. Look at **History** and remember the count of redo steps. Use a throwaway project to test changing the limit or clearing history; removed steps cannot be restored.
+4. **Restart:** close FossEdit and reopen the named project. Confirm the cut order and redo count. Restart the phone, unlock it and reopen the same project. Check that the original videos play without selecting them again and that **Redo** and **Undo** still work. If comfortable, force-stop after a completed edit and reopen too. Do not clear data.
+5. **Export:** seek to the beginning and play across the cuts. Tap **Export a new MP4** and keep FossEdit visible. Open the new file in **Movies/FossEdit**. Compare cut order, duration, picture, orientation, sound and sync with preview. Check that the originals are unchanged. Repeat and tap **Cancel** before **Finishing save**. Check that it does not claim success. The short final save cannot be canceled. Test exports may retain identifying metadata.
+6. **Missing file:** in a spare project use a disposable copy on removable storage if available. Close the app, safely disconnect the storage, reopen the project and check that cuts remain and preview/export cannot silently skip the file. Reconnect and tap **Check videos**. For revoked access, tap **Select original** and choose the same document. A moved or replaced file can get a different identifier; general relinking comes later. Skip this test if it would risk an original.
+7. **Future 2A update:** when another signed test build is available, keep a project with a redo step, update over the existing app, reopen and repeat the restart and export checks. Record “not tested” until two compatible versions are available.
 
-1. Check the exact source file list for secrets and personal data.
-2. Show the target and what will be uploaded. Public code/docs and build logs/artifacts will be visible to others; deleting them later cannot recall copies.
-3. Ask for the owner's final upload approval. Earlier approval to prepare code/CI is not this final approval.
+Report **pass / fail / not tested** for each step and any safe error code. No personal media, filenames, device logs or secrets are needed. Stop for this phone test before 2B.
 
-Only source, documentation, licenses and workflow/scripts belong in that upload. No videos or private signing material. Do not create the repository with a conflicting existing project or overwrite existing work. Use the account's approved GitHub no-reply email for commits, not a private email.
+## Owner: building from the phone
 
-## 2. Start a new build in your phone browser (optional; not needed for APK #3)
-
-After the approved source upload:
-
-1. Open [github.com/Skyspeedy/FossEdit](https://github.com/Skyspeedy/FossEdit) in your browser and sign in to GitHub. The public repository was created after the explicit post-audit approval; use `PROGRESS.md` for actual build/run results.
-2. Tap **Actions**. If tabs are hidden, scroll the repository tab bar sideways or use the browser's **Desktop site** option.
-3. Tap **Stage 1 APK** → **Run workflow**.
-4. Select the `main` branch. Tick the confirmation approving this source-only build and debug-APK/test-report storage, then tap **Run workflow**.
-5. Open the new run. Wait for a **green check**. Standard GitHub-hosted public-repository builds are normally available without a paid runner; check your account's current Actions policy/limits. No self-hosted or larger paid runner is configured.
-
-If the run fails, do **not** install an APK from an unrelated or failed run. Share the failed step name and redacted error text, not a video or credentials. Test reports can help diagnose it. A successful build is not yet a phone test.
-
-## 3. Download and extract
-
-1. At the bottom of the successful run, find **Artifacts**.
-2. Tap **FossEdit-stage1-debug-…**, not `stage1-test-reports-…`. You must be signed in to download artifacts.
-3. Open the downloaded ZIP with your phone's file manager and choose **Extract**. The APK is **FossEdit-stage1-debug.apk**. A ZIP itself is not installable.
-4. The folder also contains a checksum, license notices and `SOURCE.txt`, which points to the exact source commit. Artifacts expire after **14 days**; rerun the workflow if needed.
-
-## 4. Install on the RMX3834 / Android 15
-
-1. Tap the extracted APK.
-2. If Android blocks it, allow **Install unknown apps / Allow from this source** for the browser or file manager opening the APK. Wording varies by Realme software version. You can switch that permission off again afterward.
-3. Install and open **FossEdit (test)**. It needs no account, Internet or key. On Android 15 it should not request storage-library, microphone or camera permissions; import uses Android's picker for one file.
-4. If Android says the signature conflicts with an older test, uninstall **only the old FossEdit (test)** and retry. Do not uninstall unrelated apps or disable Play Protect globally. Do not ignore a warning about an APK from an unknown source/repository.
-
-## 5. Stage-1 phone test — keep everything on-device
-
-Use a short SDR camera clip you are permitted to edit, downloaded locally. There is no need to upload it.
-
-- Open **Import video** and choose the clip. Try canceling the picker too.
-- Play, pause and seek. Check portrait/landscape orientation and audible A/V sync.
-- Tap **Export a new MP4** and keep FossEdit visible until it says saved.
-- Open your phone's **Movies/FossEdit** folder (some file managers show it under Internal storage). Play the **new** `FossEdit-test-….mp4` in a video player. Compare length, orientation, visible content and A/V sync with preview; confirm your original still exists unchanged.
-- Try another export and tap **Cancel**. It must not report success or leave an ordinary completed export. If cleanup fails, the app should warn you.
-- Try leaving the editor during an export: stage 1 should stop unfinished cancellable work and explain the interruption, not promise background encoding. The short **Finishing save** step cannot be canceled and may complete if already started; in that case it must truthfully report the saved file. Reopen and retry.
-- Test a bad/unsupported file and low-storage behavior only if safe. Do not fill your phone deliberately or delete originals for a test. Note any cases you could not test.
-- Try larger system text/screen-reader labels and rotating the phone. Do not claim success for untested cases.
-
-Tell the assistant which checks passed/failed and any safe numeric error code. Do not send passwords, tokens, private paths or your videos. **Stop at stage 1**: the next stage needs your phone-test result and separate approval.
+- First follow [TEST-SIGNING.md](TEST-SIGNING.md) to make and verify an encrypted off-phone backup of the stable test identity. This is separate from project data. Keep the passphrase private.
+- Source, commit metadata, run logs and artifacts are public. Review the [upload audit](UPLOAD-AUDIT.md) and approve the exact source push and manual build before either happens. Keep personal media, private project data, credentials and signing material out of Git, logs and artifacts.
+- After the approved push, sign in to [Skyspeedy/FossEdit](https://github.com/Skyspeedy/FossEdit), open **Actions → Stage 2A test APK → Run workflow**, select **main**, tick the confirmation for the test signing/build and artifact storage, and tap **Run workflow**. The manual workflow uses the standard GitHub-hosted Ubuntu runner. No new build is needed to download an existing green artifact.
+- If the run fails, report only the step name and safe error text. A failed or skipped signing check is not an installable build. Do not replace the signer to fix a failure.

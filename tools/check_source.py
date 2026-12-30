@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKIP = {".git", ".gradle", ".kotlin", ".idea", "build", "__pycache__", "dist", "out"}
 FORBIDDEN_EXTENSIONS = {
     ".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".asc", ".gpg", ".kdbx",
-    ".apk", ".aab", ".apks", ".zip", ".password", ".pass", ".sqlite", ".db", ".fossedit",
+    ".apk", ".aab", ".apks", ".zip", ".password", ".pass", ".sqlite", ".db", ".fossedit", ".pending",
     ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".3gp", ".wav", ".m4a", ".mp3",
     ".aac", ".flac", ".ogg", ".srt", ".vtt", ".jpg", ".jpeg", ".png", ".gif", ".heic",
 }
@@ -71,11 +71,16 @@ def main() -> int:
         if path.is_symlink():
             problems.append(f"{relative}: symlink not allowed in source upload")
             continue
-        if path.suffix.lower() in FORBIDDEN_EXTENSIONS or path.name.startswith((".env", "credentials", "secrets")) or path.name in {"local.properties", "keystore.properties", "signing.properties"}:
+        if (path.suffix.lower() in FORBIDDEN_EXTENSIONS or path.name.startswith((".env", "credentials", "secrets"))
+                or path.name in {"local.properties", "keystore.properties", "signing.properties", "project.index"}
+                or re.fullmatch(r"(?:clip|delta)-[0-9a-f-]{36}", path.name)):
             problems.append(f"{relative}: private/generated/media file must not be uploaded")
             continue
         try:
             text = path.read_text(encoding="utf-8")
+            if "\x00" in text:
+                problems.append(f"{relative}: unexpected binary content")
+                continue
         except (UnicodeError, OSError):
             problems.append(f"{relative}: unexpected binary/unreadable file")
             continue

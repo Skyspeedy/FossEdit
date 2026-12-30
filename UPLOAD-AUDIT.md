@@ -1,4 +1,16 @@
-# Stage-1 prospective public upload audit
+# FossEdit public upload audit
+
+## Stage 2A — 2026-12-30 · local review, waiting for authorization
+
+The requested destination is the existing public **`Skyspeedy/FossEdit` → `main`**. The earlier stage-1 authorization does not cover a 2A push or run. The owner separately approved provisioning the private test-only environment. This is an upload of reviewed code, tests, documentation, licenses and configuration only. GitHub source history, commit metadata, logs, signed test downloads and test reports are public and can be copied.
+
+- **Prospective inventory: 78 text files** (35 Markdown, 21 Kotlin, 7 Python, 6 XML, 3 Gradle Kotlin scripts, one workflow, one properties file, Apache text, public certificate fingerprint, `.gitignore` and GPL license). Compared with the last public stage-1 docs, this includes the stage-1 phone result, signing setup, project/timeline/storage/media changes, compatibility tests and phone instructions. The new manual `android-test.yml` replaces `android-stage1.yml`. `git ls-files` lists the exact inventory after staging; `python tools/check_source.py` fingerprints its names and contents. Recheck the committed tree, intermediate unpublished commits and working tree before upload.
+- The review covers hidden files, Git author metadata, new and modified sources, output destinations, the signing path and the workflow. No detected private key, password, token, private email/path, personal video, project data, real media fixture, generated output or binary. Intentional public information includes `Skyspeedy`, its GitHub no-reply author address, RMX3834 / Android 15, user-reported stage-1 core result, test environment/secret **names** and the public certificate SHA-256. Synthetic document references in JVM tests are not private device data. The scanner is heuristic.
+- The owner-side private signer is outside Git. The two authorized encrypted environment secrets are restricted to `main`. Never copy either value, the private directory or a backup into source, logs or artifacts. No release key is configured. [Test signing and phone-only backup](TEST-SIGNING.md) and [project upgrade rules](PROJECT-FORMAT.md) describe how to keep future updates compatible.
+- Manual **Stage 2A test APK** requires explicit confirmation on the owner’s `main`, `contents: read`, only standard GitHub-hosted `ubuntu-24.04`, pinned actions, no persisted checkout credentials or Gradle cache upload. The workflow checks the test package/version, permissions and legal assets before using the two secrets in the signing step. A signature mismatch stops distribution. The workflow allowlist is `FossEdit-2A-test.apk`, `SHA256SUMS.txt`, `SOURCE.txt`, `LICENSE`, `NOTICE.md`, `APACHE-2.0.txt` plus separate debug unit-test and lint reports. Retention is 14 days.
+- See [PROGRESS.md](PROGRESS.md) for executed local checks and unverified device/CI behavior. Ask the owner **before pushing or running Actions**. Stop for a separate 2A phone test before 2B.
+
+## Stage 1 — historical audit
 
 **2026-12-30 · post-audit upload approval received · stage-1 source/build scope only**
 

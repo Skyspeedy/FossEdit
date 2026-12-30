@@ -2,6 +2,8 @@
 package org.fossedit.app.model
 
 import org.fossedit.app.actions.LocalContentUri
+import org.fossedit.app.domain.Project
+import org.fossedit.app.domain.ProjectEntry
 
 data class VideoInfo(
     val source: LocalContentUri,
@@ -10,10 +12,24 @@ data class VideoInfo(
     val width: Int,
     val height: Int,
     val hasAudio: Boolean,
-)
+    val rotation: Int = 0,
+    val sizeBytes: Long? = null,
+) {
+    init {
+        require(durationMs in 1..Long.MAX_VALUE / 1000 && width > 0 && height > 0)
+        require(rotation in listOf(0, 90, 180, 270))
+    }
+    val displayWidth get() = if (rotation % 180 == 0) width else height
+    val displayHeight get() = if (rotation % 180 == 0) height else width
+
+    fun sameMedia(other: VideoInfo): Boolean = source == other.source && durationMs == other.durationMs &&
+        width == other.width && height == other.height && rotation == other.rotation && hasAudio == other.hasAudio &&
+        (sizeBytes == null || other.sizeBytes == null || sizeBytes == other.sizeBytes)
+}
 
 enum class TaskStep {
     READING, PREPARING, EXPORTING, CHECKING, SAVING, FINISHING, CLEANING, CANCELLING,
+    OPENING, WRITING_EDIT, CHECKING_LINKS,
 }
 
 data class TaskProgress(
@@ -27,6 +43,7 @@ data class TaskProgress(
 enum class Problem {
     BUSY, SELECT_VIDEO, LOCAL_VIDEO, READ_VIDEO, UNSUPPORTED_VIDEO, PREVIEW, ENCODE,
     LOW_SPACE, SAVE, OUTPUT_CHECK, PERMISSION, CLEANUP, GENERIC,
+    PERSIST_ACCESS, GRANT_LIMIT, PROJECT_READ, PROJECT_WRITE, PROJECT_SYNC, UNSUPPORTED_PROJECT, INVALID_EDIT, WRONG_SOURCE,
 }
 
 /** Contains safe codes only, never raw exceptions, credentials or personal paths. */
@@ -36,18 +53,25 @@ data class UserMessage(
     val savedName: String? = null,
     val cancelled: Boolean = false,
     val interrupted: Boolean = false,
-    val imported: Boolean = false,
     val cleaned: Boolean = false,
+    val projectSaved: Boolean = false,
+    val sourcesRestored: Boolean = false,
 )
 
 data class EditorState(
-    val video: VideoInfo? = null,
+    val project: Project? = null,
+    val projects: List<ProjectEntry> = emptyList(),
+    val selectedId: String? = null,
+    val unavailable: Set<LocalContentUri> = emptySet(),
+    val trimming: Boolean = false,
     val task: TaskProgress? = null,
     val taskStartedMs: Long = 0,
     val playing: Boolean = false,
     val positionMs: Long = 0,
     val previewReady: Boolean = false,
     val message: UserMessage? = null,
-)
+) {
+    val selected get() = project?.clips?.firstOrNull { it.id == selectedId }
+}
 
 class MediaFailure(val problem: Problem, val safeCode: String = "") : Exception(problem.name)

@@ -8,6 +8,6 @@ class CertificateChecks(unittest.TestCase):
         pin = 'a0' * 32
         line = 'Signer #1 certificate SHA-256 digest: ' + pin.upper() + '\n'
         check_certificate('Signer #1 certificate DN: CN=Test\n' + line + 'Signer #1 public key SHA-256 digest: ignored\n', pin)
-        for wrong in ['', line.replace('A', 'B'), line + line.replace('#1', '#2'), line.replace('certificate', 'public key')]:
+        for wrong in ['', line.replace(pin.upper(), 'bf' * 32), line + line.replace('#1', '#2'), line.replace('certificate', 'public key')]:
             with self.assertRaises(ValueError):
                 check_certificate(wrong, pin)
