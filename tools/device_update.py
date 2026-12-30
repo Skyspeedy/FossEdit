@@ -46,7 +46,15 @@ def download(root, sdk):
 
 
 def adb(*args, timeout=60):
-    return invoke('adb', '-s', SERIAL, *args, timeout=timeout)
+    try:
+        return invoke('adb', '-s', SERIAL, *args, timeout=timeout)
+    except sp.CalledProcessError as error:
+        # Classify command failures without emitting file names or any captured device contents.
+        for cause in ['Permission denied', 'No such file', 'No space left', 'Read-only file system',
+                      'device offline', 'device not found', 'INSTALL_FAILED', 'not mounted', 'closed']:
+            if cause.lower() in (error.stdout + error.stderr).lower():
+                print('ADB error category:', cause)
+        raise
 
 
 def shell(*args):
@@ -93,6 +101,10 @@ def locate(pattern, *, tap=False, timeout=32, required=True):
         if any(n.get('text') == 'Could not complete this action' for n in rows):
             raise RuntimeError('FossEdit displayed an error during ' + pattern)
     if required:
+        markers = {'Import video', 'Projects', 'Play', 'Recent', 'Downloads', 'Open', 'Close', 'Find',
+                   'Undo', 'Redo', 'Duplicate', 'Start', 'End', 'Preview', 'History', 'Check videos',
+                   'Audio peaks unavailable', 'No audio track', 'Export a new MP4', 'Dismiss', 'Select original'}
+        print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
     return False
 
@@ -118,9 +130,13 @@ def check_updates(root):
     invoke('ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24',
            '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '8', '-threads', '2', '-c:v', 'libx264',
            '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', source)
-    adb('push', source, DEVICE_MOVIE)
-    shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + DEVICE_MOVIE)
     install(root, 1)
+    # The launcher can be ready before shared storage is mounted on the first boot.
+    adb('shell', 'until [ -d /sdcard/Android ]; do sleep 1; done', timeout=90)
+    shell('mkdir', '-p', '/sdcard/Download')
+    adb('push', source, '/data/local/tmp/' + MOVIE)
+    shell('cp', '/data/local/tmp/' + MOVIE, DEVICE_MOVIE)
+    shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + DEVICE_MOVIE)
     tap('Import video')
     if not tap('FossEditChart(?:\\.mp4)?', timeout=12, required=False):
         tap('Show roots|Show navigation drawer|Open navigation drawer')
