@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""One disposable Actions emulator. No signing, input media, screenshots or artifact uploads."""
+from pathlib import Path
+import hashlib
+import os
+import re
+import subprocess as sp
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+from sign_test_apk import PIN, check_certificate
+
+BUILDS = [
+    (1, '2A', 52791727886, '11e64199a7b539df18b8ef9201eebe3d0c70ba6e6968278a2b462ffc3114ee59'),
+    (2, '2A', 52797989613, '43940a2aa27d3304b4d735f9f44d464523d2b6e12a355ff39eec55573f8ddc7b'),
+    (3, '2B', 52801387248, 'f3bd79b38a16152f6d5026cc78da4aed507c5f70a3aec2a8521725bf4d83fc70'),
+    (4, '2C', 52806027797, 'ab6f8f77e5d02cdea251cedde8f0081920c9e70a2604647e480a5c55a2b1a400'),
+]
+PACKAGE = 'org.fossedit.app.debug'
+REPO = 'Skyspeedy/FossEdit'
+SERIAL = 'emulator-5554'
+MOVIE = 'FossEditChart.mp4'
+DEVICE_MOVIE = '/sdcard/Download/' + MOVIE
+
+
+def invoke(*args, timeout=60):
+    return sp.run([str(x) for x in args], check=True, capture_output=True, text=True,
+                  timeout=timeout).stdout.strip()
+
+
+def download(root, sdk):
+    for number, stage, run, expected in BUILDS:
+        directory = root / str(number)
+        invoke('gh', 'run', 'download', run, '--repo', REPO, '--name', f'FossEdit-{stage}-test-{number}',
+               '--dir', directory, timeout=120)
+        apk = directory / f'FossEdit-{stage}-test.apk'
+        if hashlib.sha256(apk.read_bytes()).hexdigest() != expected:
+            raise ValueError('Unexpected test APK')
+        certs = invoke(sdk / 'build-tools/35.0.0/apksigner', 'verify', '--print-certs', apk)
+        check_certificate(certs, PIN.read_text().strip())
+        apk.replace(root / f'{number}.apk')
+        print(f'PASS: verified pinned APK #{number} and signer')
+
+
+def adb(*args, timeout=60):
+    return invoke('adb', '-s', SERIAL, *args, timeout=timeout)
+
+
+def shell(*args):
+    return adb('shell', *args)
+
+
+def boot():
+    adb('wait-for-device', timeout=120)
+    adb('shell', 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done', timeout=240)
+    if shell('getprop', 'ro.build.version.sdk') != '35' or not any(
+            shell('getprop', name) == '1' for name in ['ro.boot.qemu', 'ro.kernel.qemu']):
+        raise RuntimeError('Only the disposable Android 15 emulator may be used')
+    shell('input', 'keyevent', 'KEYCODE_WAKEUP')
+    shell('wm', 'dismiss-keyguard')
+    for setting in ['animator_duration_scale', 'transition_animation_scale', 'window_animation_scale']:
+        shell('settings', 'put', 'global', setting, '0')
+    shell('wm', 'size', '1080x2400')
+    shell('wm', 'density', '280')
+
+
+def ui():
+    # Keep XML on the disposable device/in memory only. Never log screen contents or project records.
+    path = '/data/local/tmp/fossedit-ui.xml'
+    if 'dumped to' not in shell('uiautomator', 'dump', path).lower():
+        return []
+    tree = ET.fromstring(adb('exec-out', 'cat', path))
+    return list(tree.iter('node'))
+
+
+def locate(pattern, *, tap=False, timeout=32, required=True):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        rows = ui()
+        for node in rows:
+            if not any(re.fullmatch(pattern, node.get(attr, ''), re.I) for attr in ('text', 'content-desc')):
+                continue
+            bounds = [int(n) for n in re.findall(r'-?\d+', node.get('bounds', ''))]
+            if len(bounds) != 4 or bounds[3] <= bounds[1] or bounds[2] <= bounds[0]:
+                continue
+            if tap:
+                x, y = (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
+                shell('input', 'tap', x, y)
+            return True
+        if any(n.get('text') == 'Could not complete this action' for n in rows):
+            raise RuntimeError('FossEdit displayed an error during ' + pattern)
+    if required:
+        raise RuntimeError('Expected UI control did not appear: ' + pattern)
+    return False
+
+
+def tap(pattern, **kwargs):
+    return locate(pattern, tap=True, **kwargs)
+
+
+def launch(number):
+    shell('am', 'start', '-W', '-n', PACKAGE + '/org.fossedit.app.MainActivity')
+    locate('FossEdit .*' + (str(20000 + number) if number > 1 else '2A test'))
+
+
+def install(root, number):
+    if 'Success' not in adb('install', '-r', root / f'{number}.apk', timeout=120):
+        raise RuntimeError('In-place installation failed')
+    launch(number)
+    print(f'PASS: installed and opened #{number} (version {20000 + number})')
+
+
+def check_updates(root):
+    source = root / MOVIE
+    invoke('ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24',
+           '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '8', '-threads', '2', '-c:v', 'libx264',
+           '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', source)
+    adb('push', source, DEVICE_MOVIE)
+    shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + DEVICE_MOVIE)
+    install(root, 1)
+    tap('Import video')
+    if not tap('FossEditChart(?:\\.mp4)?', timeout=12, required=False):
+        tap('Show roots|Show navigation drawer|Open navigation drawer')
+        tap('Downloads')
+        tap('FossEditChart(?:\\.mp4)?')
+    locate('Clip 1 of 1')
+    tap('Undo')
+    locate('Add a video to the timeline')
+    print('PASS: imported synthetic SDR footage through the system picker and saved a redo branch')
+    install(root, 2)
+    tap('FossEditChart.*')
+    locate('Add a video to the timeline')
+    tap('Redo')
+    locate('Clip 1 of 1')
+    tap('History')
+    locate('Applied: 1 .*Redo: 0 .*')
+    tap('Close')
+    print('PASS: project and Redo survived the 2A update')
+    adb('reboot')
+    adb('wait-for-disconnect')
+    boot()
+    launch(2)
+    tap('FossEditChart.*')
+    locate('Play')
+    locate('Clip 1 of 1')
+    print('PASS: reopened linked timeline after emulator reboot without reselecting the video')
+    install(root, 3)
+    tap('FossEditChart.*')
+    tap('Duplicate')
+    locate('Clip 2 of 2')
+    tap('Undo')
+    locate('Clip 1 of 1')
+    print('PASS: project opened in 2B; duplicate and undo succeeded')
+    install(root, 4)
+    tap('Projects')
+    tap('FossEditChart.*')
+    locate('Clip 1 of 1')
+    tap('Redo')
+    locate('Clip 2 of 2')
+    locate('Audio peaks near the playhead')
+    tap('Find')
+    tap('Search here')
+    shell('input', 'text', 'splti')
+    tap('Split')
+    locate('Clip 2 of 2')
+    print('PASS: 2C restored the duplicate, generated audio peaks and found Split without applying it')
+    tap('Export a new MP4')
+    locate('Saved .* in Movies/FossEdit\\.', timeout=120)
+    outputs = shell('ls', '/sdcard/Movies/FossEdit').splitlines()
+    if len(outputs) != 1 or not re.fullmatch(r'FossEdit-test-[0-9-]+[a-f0-9]{12}\.mp4', outputs[0]):
+        raise RuntimeError('Expected exactly one separate MP4')
+    exported = root / 'result.mp4'
+    adb('pull', '/sdcard/Movies/FossEdit/' + outputs[0], exported)
+    duration = float(invoke('ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                            '-of', 'default=noprint_wrappers=1:nokey=1', exported))
+    if abs(duration - 16) > 0.25:
+        raise RuntimeError('Export does not contain both copies')
+    invoke('ffmpeg', '-v', 'error', '-xerror', '-i', exported, '-map', '0:v:0', '-map', '0:a:0', '-f', 'null', '-')
+    print('PASS: separate 16-second export has decodable video and audio')
+    if shell('sha256sum', DEVICE_MOVIE).split()[0] != hashlib.sha256(source.read_bytes()).hexdigest():
+        raise RuntimeError('Input file changed')
+    print('PASS: original synthetic file bytes unchanged')
+
+
+def main():
+    if (os.getenv('GITHUB_ACTIONS'), os.getenv('GITHUB_REPOSITORY'), os.getenv('GITHUB_REF'),
+            os.getenv('GITHUB_EVENT_NAME')) != ('true', REPO, 'refs/heads/main', 'workflow_dispatch'):
+        sys.exit('Only for manual owner-branch Actions checks')
+    root = Path(os.environ['RUNNER_TEMP']) / 'fossedit-update'
+    sdk = Path(os.environ['ANDROID_HOME'])
+    if sys.argv[1:] == ['download']:
+        root.mkdir()
+        download(root, sdk)
+    elif sys.argv[1:] == ['test']:
+        if invoke('adb', 'devices').splitlines()[1:]:
+            sys.exit('Expected a fresh runner with no connected devices')
+        emulator = sp.Popen([sdk / 'emulator/emulator', '@fossedit', '-port', '5554', '-no-window', '-no-audio',
+                             '-no-boot-anim', '-no-snapshot', '-gpu', 'swiftshader', '-accel', 'on', '-cores', '2',
+                             '-memory', '3072', '-no-metrics'], stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+        try:
+            boot()
+            check_updates(root)
+        finally:
+            emulator.terminate()
+            try:
+                emulator.wait(timeout=15)
+            except sp.TimeoutExpired:
+                emulator.kill()
+    else:
+        sys.exit('Expected download or test')
+
+
+if __name__ == '__main__':
+    main()

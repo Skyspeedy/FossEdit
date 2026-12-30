@@ -117,18 +117,29 @@ def main() -> int:
         section = rules.find(mode)
         if section is None or {node.get("domain") for node in section.findall("exclude") if node.get("path") == "."} != domains:
             problems.append("All app-data domains must be excluded from backup/transfer")
-    workflow = (ROOT / ".github/workflows/android-test.yml").read_text()
-    if "workflow_dispatch:" not in workflow or re.search(r"^\s*(push|pull_request|pull_request_target|schedule):", workflow, re.M):
-        problems.append("Workflow must be manual-only")
-    if re.findall(r"runs-on: (.*)", workflow) != ['ubuntu-24.04'] or 'self-hosted' in workflow:
-        problems.append("Workflow must use only the standard GitHub runner")
+    workflows = ROOT / '.github/workflows'
+    if {p.name for p in workflows.iterdir()} != {'android-test.yml', 'android-device.yml'}:
+        problems.append('Unexpected workflow inventory')
+    workflow = (workflows / 'android-test.yml').read_text()
+    device = (workflows / 'android-device.yml').read_text()
+    for recipe in [workflow, device]:
+        if 'workflow_dispatch:' not in recipe or re.search(r'^\s*(push|pull_request|pull_request_target|schedule):', recipe, re.M):
+            problems.append('Workflow must be manual-only')
+        if re.findall(r'runs-on: (.*)', recipe) != ['ubuntu-24.04'] or 'self-hosted' in recipe:
+            problems.append('Workflow must use only the standard GitHub runner')
+        if "github.ref == 'refs/heads/main'" not in recipe or "github.repository == 'Skyspeedy/FossEdit'" not in recipe:
+            problems.append('Workflow limited to owner main branch')
+    if (any(x in device for x in ('secrets.', 'environment:', 'upload-artifact', ': write', 'sign_test_apk.py'))
+            or 'actions: read' not in device or 'contents: read' not in device
+            or device.count('github.token') != 1 or 'inputs.confirm_device_test' not in device):
+        problems.append('Device checks must only read existing artifacts, without signing or uploads')
     signing_steps = [step for step in workflow.split('      - name: ') if 'secrets.' in step]
     if ('environment: fossedit-test' not in workflow or "github.ref == 'refs/heads/main'" not in workflow
             or len(signing_steps) != 1 or 'run: python3 tools/sign_test_apk.py' not in signing_steps[0]
             or sorted(re.findall(r'secrets\.(\w+)', workflow)) != ['FOSSEDIT_TEST_PASSWORD', 'FOSSEDIT_TEST_STORE_B64']
             or not re.fullmatch(r'[0-9a-f]{64}', (ROOT / 'tools/test-certificate.sha256').read_text().strip())):
         problems.append('Test secrets must be confined to the main-only pinned signing step')
-    for pin in re.findall(r"uses:\s*([^\s#]+)", workflow):
+    for pin in re.findall(r"uses:\s*([^\s#]+)", workflow + '\n' + device):
         if not re.fullmatch(r"[^@]+@[a-f0-9]{40}", pin):
             problems.append("A workflow action is not pinned to a full commit")
     if problems:
@@ -137,7 +148,7 @@ def main() -> int:
         return 1
     print(f"PASS: {len(files)} source files checked; no detected credentials, personal paths/contact data, media or binaries.")
     print("PASS: XML, local links, historical spec hash, stage inventory and manual standard-runner workflow checks.")
-    print("Heuristic scan only: review the exact Git upload file list before asking for final upload approval.")
+    print("Heuristic scan only: review the exact Git upload file list before pushing.")
     tree = hashlib.sha256()
     for path in files:
         tree.update(path.relative_to(ROOT).as_posix().encode() + b"\0")

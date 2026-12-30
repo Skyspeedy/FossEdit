@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Android 15 update check
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_device_test:
+        description: "Install the verified test APKs on a temporary Android 15 emulator"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  update:
+    if: ${{ inputs.confirm_device_test && github.ref == 'refs/heads/main' && github.repository == 'Skyspeedy/FossEdit' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out the test harness without retaining credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check reviewed sources
+        run: python3 tools/check_source.py
+      - name: Fetch and verify the pinned test APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/device_update.py download
+      - name: Install emulator tools and synthetic media generator
+        run: |
+          sudo chown "$(id -u)" /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-35;default;x86_64"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n fossedit -k "system-images;android-35;default;x86_64" -d pixel_5
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Check in-place updates, Undo and Redo with synthetic footage
+        run: python3 -u tools/device_update.py test

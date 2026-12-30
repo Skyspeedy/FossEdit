@@ -1,5 +1,10 @@
 # FossEdit public upload audit
 
+## Android 15 update check
+
+- Added a separate manual owner-branch-only `android-device.yml` and `tools/device_update.py`. Its only action is the same pinned checkout without persistent credentials. Read-only contents and Actions permissions; the automatic GitHub token is scoped to retrieving previously signed public test artifacts. No signing environment, secret references, release actions, uploads or persistent cache. The standard hosted runner temporarily enables KVM for its user and installs the Android SDK emulator image and distribution FFmpeg. All APKs, generated video, UI dumps and emulator data stay on the ephemeral runner. The log is limited to test milestones and failures, never raw UI dumps, screenshots or data files.
+- The source preflight now checks both workflows and rejects unreviewed workflow filenames. Test the downloaded APK hash and sole pinned signer before installing. This workflow is limited to temporary emulator data.
+
 ## Stage 2 follow-ups — 2026-12-30
 
 - 2A update `1a7f144` (78 files) and 2B `8ffc7e6` (80 files) passed the source preflight and upload review. Only audience-facing labels/filenames changed in the 2B workflow and packaging; same runner, signer step and distribution/report allowlists. See [PROGRESS.md](PROGRESS.md) for verified run results.

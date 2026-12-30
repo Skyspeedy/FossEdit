@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** 2A builds #1 and #2 and 2B build #3 passed CI and downloaded APK verification. 2C local implementation and checks underway. No stage-2 phone results yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
+- **Phase:** 2A #1 and #2, 2B #3 and 2C #4 passed CI and downloaded APK verification. Android 15 update check next, followed by stage 3. No stage-2 phone results yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -29,7 +29,7 @@
 | 1 | Import, preview, new MP4; named actions; progress/cancel/errors | **CI passed; user confirmed core phone checks on build #3** |
 | 2A | Stable test signer; projects, durable links, basic cuts and saved history | Signed builds #1 and #2 verified; phone update test pending |
 | 2B | Duplicate, zoom, snapping, rolling cuts | Signed build #3 verified; phone checks pending |
-| 2C | Search, sorting, preview controls, caching | Local checks in progress; pre-render deferred until justified by measurements |
+| 2C | Search, sorting, preview controls, caching | Signed build #4 verified; phone checks/measurements pending. Pre-render deferred. |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
 | 4 | Proxies; normal exports from originals | Not started |
 | 5 | Export controls/background tasks; recovery only after proxies | Not started |
@@ -212,3 +212,9 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - Local **47 JVM tests** and **8 Python tests** passed. Additional JVM coverage: local/whole-app matching, typo and accent handling, usage clearing, manual override/Auto signals and before/after readings, slice and PCM boundaries, stale and damaged tiles, low storage and preservation of project data on cache cleanup. Workflow lint passed. Phone measurements and actual media behavior remain pending; use [PHONE-ONLY.md](PHONE-ONLY.md).
 - Preview settings stay out of Transformer. A failed hardware video encoder setup may make a single same-format software attempt when the platform provides one; the user can still cancel and any format fallback remains an error. No conclusion about speed, encoder support or thermal behavior on RMX3834 yet.
 - Standalone API 36 AAPT2 link, Kotlin/Compose compilation and 185 Kotlin string references passed, including the encoder retry. The optional Termux terminal-color library warning was nonfatal. The hosted Gradle build and Android lint are the next checks.
+
+### 2C build #4 — 2026-12-30
+
+- [Manual run #4](https://github.com/Skyspeedy/FossEdit/actions/runs/52806027797), source `5167054fb5f4159cf60674bff205c2f1023c02da`, [download 2C #4](https://github.com/Skyspeedy/FossEdit/actions/runs/52806027797/artifacts/18262633780) (expires 2027-01-13 17:51 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52806027797/artifacts/18264830096): **47 tests passed**, none failed or ignored. Android lint 0 errors and 22 warnings (6 SDK/dependency, 7 storage estimates, 9 KTX suggestions).
+- Verified the six distribution files, source pointer, license assets, integrity, checksum and same pinned sole v2/v3 signer on `org.fossedit.app.debug`, version **20004**. APK **15,235,434 bytes**, SHA-256 `ab6f8f77e5d02cdea251cedde8f0081920c9e70a2604647e480a5c55a2b1a400`.
+- Prepared a separate [manual update check](.github/workflows/android-device.yml) to install the exact four signed APKs in order and exercise a synthetic project. The Android emulator and RMX3834 results are separate. See [build notes](BUILD-NOTES.md).
