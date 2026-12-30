@@ -18,6 +18,7 @@ BUILDS = [
     (2, '2A', 52797989613, '43940a2aa27d3304b4d735f9f44d464523d2b6e12a355ff39eec55573f8ddc7b'),
     (3, '2B', 52801387248, 'f3bd79b38a16152f6d5026cc78da4aed507c5f70a3aec2a8521725bf4d83fc70'),
     (4, '2C', 52806027797, 'ab6f8f77e5d02cdea251cedde8f0081920c9e70a2604647e480a5c55a2b1a400'),
+    (5, '3', 52816793222, 'f0b3a395828e6c90763d3088467364a50fbc60df8de6469dd7851ca4eae153ec'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -31,8 +32,8 @@ def invoke(*args, timeout=60):
                   timeout=timeout).stdout.strip()
 
 
-def download(root, sdk):
-    for number, stage, run, expected in BUILDS:
+def download(root, sdk, builds):
+    for number, stage, run, expected in builds:
         directory = root / str(number)
         invoke('gh', 'run', 'download', run, '--repo', REPO, '--name', f'FossEdit-{stage}-test-{number}',
                '--dir', directory, timeout=120)
@@ -84,11 +85,16 @@ def ui():
     return list(tree.iter('node'))
 
 
-def locate(pattern, *, tap=False, timeout=32, required=True):
+def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, checkable=False):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         rows = ui()
-        for node in rows:
+        for node in sorted(rows, key=lambda n: int(re.findall(r'-?\d+', n.get('bounds', '[0,0]'))[1]),
+                           reverse=True) if bottom else rows:
+            if checkable and node.get('checkable') != 'true':
+                continue
+            if tap and node.get('enabled') == 'false':
+                continue
             if not any(re.fullmatch(pattern, node.get(attr, ''), re.I) for attr in ('text', 'content-desc')):
                 continue
             bounds = [int(n) for n in re.findall(r'-?\d+', node.get('bounds', ''))]
@@ -99,11 +105,18 @@ def locate(pattern, *, tap=False, timeout=32, required=True):
                 shell('input', 'tap', x, y)
             return True
         if any(n.get('text') == 'Could not complete this action' for n in rows):
+            for reason in ['Could not make this backup', 'Could not restore this backup', 'The selected video',
+                           'This file does not match', 'Could not copy', 'The cache size changed', 'Not enough local storage',
+                           'Preview stopped', 'This phone could not export', 'The temporary MP4', 'Could not save the change']:
+                if any(n.get('text', '').startswith(reason) for n in rows):
+                    print('Error category:', reason)
             raise RuntimeError('FossEdit displayed an error during ' + pattern)
     if required:
         markers = {'Import video', 'Projects', 'Play', 'Recent', 'Downloads', 'Open', 'Close', 'Find',
                    'Undo', 'Redo', 'Duplicate', 'Start', 'End', 'Preview', 'History', 'Check videos',
-                   'Audio peaks unavailable', 'No audio track', 'Export a new MP4', 'Dismiss', 'Select original'}
+                   'Audio peaks unavailable', 'No audio track', 'Export a new MP4', 'Dismiss', 'Select original',
+                   'Relink video', 'Restore backup', 'Back up project', 'Include full videos', 'Include undo and redo',
+                   'Free up space', 'Linked video unavailable', 'Save', 'SAVE', 'Cancel', 'Duplicate project'}
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
     return False
@@ -125,12 +138,19 @@ def install(root, number):
     print(f'PASS: installed and opened #{number} (version {20000 + number})')
 
 
-def check_updates(root):
+def select_file(name):
+    if not tap(name, timeout=10, required=False):
+        tap('Show roots|Show navigation drawer|Open navigation drawer')
+        tap('Downloads')
+        tap(name)
+
+
+def import_chart(root, number, size='640x360'):
     source = root / MOVIE
-    invoke('ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24',
+    invoke('ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', f'testsrc2=size={size}:rate=24',
            '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '8', '-threads', '2', '-c:v', 'libx264',
            '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', source)
-    install(root, 1)
+    install(root, number)
     # The launcher can be ready before shared storage is mounted on the first boot.
     adb('shell', 'until [ -d /sdcard/Android ]; do sleep 1; done', timeout=90)
     shell('mkdir', '-p', '/sdcard/Download')
@@ -138,11 +158,13 @@ def check_updates(root):
     shell('cp', '/data/local/tmp/' + MOVIE, DEVICE_MOVIE)
     shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + DEVICE_MOVIE)
     tap('Import video')
-    if not tap('FossEditChart(?:\\.mp4)?', timeout=12, required=False):
-        tap('Show roots|Show navigation drawer|Open navigation drawer')
-        tap('Downloads')
-        tap('FossEditChart(?:\\.mp4)?')
+    select_file(r'FossEditChart(?:\.mp4)?')
     locate('Clip 1 of 1')
+    return source
+
+
+def check_updates(root):
+    source = import_chart(root, 1)
     tap('Undo')
     locate('Add a video to the timeline')
     print('PASS: imported synthetic SDR footage through the system picker and saved a redo branch')
@@ -183,6 +205,10 @@ def check_updates(root):
     tap('Split')
     locate('Clip 2 of 2')
     print('PASS: 2C restored the duplicate, generated audio peaks and found Split without applying it')
+    check_export(root, source, DEVICE_MOVIE)
+
+
+def check_export(root, source, original, size='640x360'):
     tap('Export a new MP4')
     locate('Saved .* in Movies/FossEdit\\.', timeout=120)
     outputs = shell('ls', '/sdcard/Movies/FossEdit').splitlines()
@@ -194,11 +220,94 @@ def check_updates(root):
                             '-of', 'default=noprint_wrappers=1:nokey=1', exported))
     if abs(duration - 16) > 0.25:
         raise RuntimeError('Export does not contain both copies')
+    dimensions = invoke('ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                        '-of', 'csv=s=x:p=0', exported)
+    if dimensions != size:
+        raise RuntimeError('Unexpected exported dimensions')
     invoke('ffmpeg', '-v', 'error', '-xerror', '-i', exported, '-map', '0:v:0', '-map', '0:a:0', '-f', 'null', '-')
-    print('PASS: separate 16-second export has decodable video and audio')
-    if shell('sha256sum', DEVICE_MOVIE).split()[0] != hashlib.sha256(source.read_bytes()).hexdigest():
+    print('PASS: separate 16-second export has decodable video and audio at', size)
+    if shell('sha256sum', original).split()[0] != hashlib.sha256(source.read_bytes()).hexdigest():
         raise RuntimeError('Input file changed')
     print('PASS: original synthetic file bytes unchanged')
+
+
+def project_action(title):
+    tap('Projects')
+    tap(title)
+
+
+def restore_backup():
+    project_action('Restore backup')
+    tap('Restore backup', bottom=True)
+    select_file(r'FossEdit-\d+(?:\.fossedit)?(?:\.bin)?')
+    locate('Restored as a separate project.*')
+    tap('Dismiss')
+
+
+def check_storage(root, number):
+    source = import_chart(root, 4)
+    tap('Duplicate')
+    locate('Clip 2 of 2')
+    tap('Undo')
+    locate('Clip 1 of 1')
+    install(root, number)
+    project_action('FossEditChart.*')
+    locate('Clip 1 of 1')
+    tap('Redo')
+    locate('Clip 2 of 2')
+    tap('Undo')
+    locate('Clip 1 of 1')
+    # A fresh process must resume the saved v3 project with its redo branch.
+    shell('am', 'force-stop', PACKAGE)
+    launch(number)
+    locate('Clip 1 of 1')
+    tap('Redo')
+    locate('Clip 2 of 2')
+    tap('Undo')
+    locate('Clip 1 of 1')
+    print('PASS: migrated 2C project and resumed after force-stop with Redo')
+    project_action('Back up project')
+    tap('Include full videos', checkable=True)
+    tap('Include undo and redo', checkable=True)
+    locate('History can include deleted clips.*')
+    tap('Back up project', bottom=True)
+    tap('Save')
+    locate('Project backup saved.*')
+    tap('Dismiss')
+    print('PASS: wrote a full local backup through the Android document picker')
+    moved = '/sdcard/Download/Relocated.mp4'
+    shell('mv', DEVICE_MOVIE, moved)
+    shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + moved)
+    restore_backup()
+    locate('Clip 1 of 1')
+    locate('Audio peaks near the playhead')
+    project_action('Free up space')
+    locate('Rebuildable cache: .*')
+    tap('Free up space', bottom=True)
+    locate('Removed .* of rebuildable preview data\\.')
+    tap('Dismiss')
+    tap('Redo')
+    locate('Clip 2 of 2')
+    print('PASS: restored private footage and saved history survived cache clearing with the source moved')
+    check_export(root, source, moved)
+    tap('Dismiss')
+    project_action('Delete project')
+    tap('Delete project', bottom=True)
+    locate('Import video')
+    project_action('FossEditChart.*')
+    # Some document IDs survive a same-volume rename; both cases still allow explicit relinking.
+    if not tap('Relink video', timeout=6, required=False):
+        project_action('Relink video')
+    tap('FossEditChart.*')
+    tap('Relink video', bottom=True)
+    select_file(r'Relocated(?:\.mp4)?')
+    locate('Clip 1 of 1')
+    tap('Redo')
+    locate('Clip 2 of 2')
+    locate('Audio peaks near the playhead')
+    if shell('sha256sum', moved).split()[0] != hashlib.sha256(source.read_bytes()).hexdigest():
+        raise RuntimeError('Source changed after relink')
+    print('PASS: deleted only the restored project, relinked the original project and redid the duplicate')
 
 
 def main():
@@ -207,9 +316,13 @@ def main():
         sys.exit('Only for manual owner-branch Actions checks')
     root = Path(os.environ['RUNNER_TEMP']) / 'fossedit-update'
     sdk = Path(os.environ['ANDROID_HOME'])
+    suite = os.environ['FOSSEDIT_SUITE']
+    builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5]}[suite]
+    if len(builds) != (4 if suite == 'timeline' else 2):
+        sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:
         root.mkdir()
-        download(root, sdk)
+        download(root, sdk, builds)
     elif sys.argv[1:] == ['test']:
         os.environ['PATH'] = str(sdk / 'platform-tools') + os.pathsep + os.environ['PATH']
         os.environ['ANDROID_AVD_HOME'] = str(root.parent / 'fossedit-avd')
@@ -233,7 +346,10 @@ def main():
                     if re.search(r'ERROR|PANIC|FATAL|failed|unknown option|not found|not enough|cannot|invalid', line, re.I):
                         print('Startup:', re.sub(r'(?:/[^ ]+|[A-Za-z0-9_-]{36,})', '[redacted]', line)[:200])
                 raise
-            check_updates(root)
+            if suite == 'timeline':
+                check_updates(root)
+            else:
+                check_storage(root, builds[-1][0])
         finally:
             emulator.terminate()
             try:

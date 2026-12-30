@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** The Android 15 emulator update test passed across 2A #1 and #2, 2B #3 and 2C #4. Stage 3 storage and backup work is in local validation. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** The Android 15 emulator update test passed across 2A #1 and #2, 2B #3 and 2C #4. Signed stage 3 #5 passed CI and downloaded APK checks. Next: Android 15 storage check and stage 4 proxies. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -30,7 +30,7 @@
 | 2A | Stable test signer; projects, durable links, basic cuts and saved history | Signed builds #1 and #2 verified; phone update test pending |
 | 2B | Duplicate, zoom, snapping, rolling cuts | Signed build #3 verified; phone checks pending |
 | 2C | Search, sorting, preview controls, caching | Signed build #4 verified; phone checks/measurements pending. Pre-render deferred. |
-| 3 | Autosave/full projects/storage/backup/relink | Implemented; validating storage, updates and backup behavior |
+| 3 | Autosave/full projects/storage/backup/relink | Signed build #5 verified; phone tests pending |
 | 4 | Proxies; normal exports from originals | Not started |
 | 5 | Export controls/background tasks; recovery only after proxies | Not started |
 | 6 | Transforms/time edits/transitions | Not started |
@@ -230,3 +230,8 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - Stream a portable `.fossedit` backup to a new local document. History and footage are separate opt-ins; both default off. Restore to a new project, validate both history branches, reject damaged data and require relinking when media is omitted. Relinking uses explicit selection and metadata checks, not proof of byte identity. Details: [project compatibility](PROJECT-FORMAT.md) and [phone tests](PHONE-ONLY.md).
 - Local validation: **59 JVM tests** passed, including versioned fixtures, missing-media relinking across undo/redo, default and full backups, truncated/damaged/unknown archives, cancellation, simulated low space, interrupted transfer cleanup with a saved redo branch and unreadable projects, stale delete and cache-size confirmations. **8 Python checks**, workflow lint, API 36 resource link, Kotlin/Compose compilation and 230 string references passed. The optional Termux terminal-color library warning was nonfatal.
 - Still to verify on RMX3834: file picker/provider behavior, in-place migration, interrupted operations, private-copy playback, backup and restore with real files, relinking and cache cleanup. No recovery-copy feature in stage 3.
+
+### Stage 3 build #5 — 2026-12-30
+
+- [Manual run #5](https://github.com/Skyspeedy/FossEdit/actions/runs/52816793222) on a standard GitHub-hosted `ubuntu-24.04` runner, source `d064a3894eccbb047d06a8bd87ad6884873e7106`. [Download stage 3 #5](https://github.com/Skyspeedy/FossEdit/actions/runs/52816793222/artifacts/18267149801) (expires 2027-01-13 18:52 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52816793222/artifacts/18268317249): **59 tests passed**, none failed or ignored. Lint: 0 errors, 26 warnings and 2 hints.
+- Verified the six-file distribution, exact source pointer, licenses, ZIP integrity, checksum, package `org.fossedit.app.debug`, version **20005** and the same sole pinned v2/v3 signer. APK **15,337,834 bytes**, SHA-256 `f0b3a395828e6c90763d3088467364a50fbc60df8de6469dd7851ca4eae153ec`. The manual emulator workflow now has a separate `storage` path using just #4 and #5.

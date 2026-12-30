@@ -39,7 +39,7 @@ Use two short local SDR videos you can edit. Use throwaway copies for the missin
 
 ## Test stage 3
 
-1. Install over 2C. Reopen an earlier project, make a small edit and undo once. Close the app, then reopen and try **Redo**. Check **Projects → Save project** can rename it. **Close project** returns to the start screen.
+1. Install [stage 3 build #5](https://github.com/Skyspeedy/FossEdit/actions/runs/52816793222/artifacts/18267149801) over 2C. Check **20005**. Reopen an earlier project, make a small edit and undo once. Close the app, then reopen and try **Redo**. Check **Projects → Save project** can rename it. **Close project** returns to the start screen.
 2. Make two throwaway projects with the same short sample video. Leave one linked, and enable **Keep private video copies** in the other before importing. Changing this switch later applies to future imports and relinks. **Duplicate project** with the switch on to copy all current and history sources into a new project.
 3. Using only a disposable sample, move it in Files. Reopen both projects. The private copy should play independently. If the linked one needs help, use **Relink video**, choose the missing item, then select the moved file. Try a different-length file first; it should be rejected. Check the correct one in preview, undo, redo and export.
 4. Pause to build a thumbnail. Check **Projects → Free up space** shows the amount first. Clean it, then reopen and verify both projects, private footage and history still work. The visible thumbnail can regenerate.
