@@ -36,3 +36,8 @@ Local test/build status is in [PROGRESS.md](PROGRESS.md). Passing local source/J
 The user explicitly replied **“approve”** after receiving the audit summary and request to create public `Skyspeedy/FossEdit`, upload the reviewed files and run stage-1 CI, including necessary audited stage-1 build fixes and debug-APK/test-report artifacts. The new approval covers the disclosed public GitHub/no-reply identity and RMX3834 / Android 15 context. Source preflight passed again at local checkpoint `577fa5c`; no unrelated change or remote existed before recording this approval.
 
 Use only reviewed source and standard GitHub-hosted runners, recheck any build fixes before pushing, record real results, and wait for the stage-1 phone test before any later-stage implementation. No private media, keys or passwords are authorized for upload. This approval is not a production release/signing or stage-2 approval.
+
+## Approved execution record
+
+- Approval-record commit `016984d` passed source preflight and was pushed to newly created public [Skyspeedy/FossEdit](https://github.com/Skyspeedy/FossEdit). Public visibility, default branch and remote commit were verified. The repository did not already exist; no unrelated project was overwritten.
+- The owner-approved manual [Stage 1 APK #1](https://github.com/Skyspeedy/FossEdit/actions/runs/52759403632) was dispatched for that source. Dispatch is not build success. Current build/artifact evidence is maintained in [PROGRESS.md](PROGRESS.md).

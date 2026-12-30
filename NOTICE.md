@@ -2,7 +2,7 @@
 
 Copyright (C) 2026 FossEdit contributors. Project-authored code and the original geometric icon are licensed **GPL-3.0-or-later**. This program is free software: you may redistribute and/or modify it under version 3 of the GNU General Public License, or (at your option) a later version. It is provided **without any warranty**, including merchantability or fitness for a particular purpose. See `LICENSE`.
 
-Planned public source location: https://github.com/Skyspeedy/FossEdit (check `PROGRESS.md` for actual upload status). Each CI artifact's `SOURCE.txt` identifies its exact source commit. No production name/trademark clearance or F-Droid inclusion is claimed.
+Public source location: https://github.com/Skyspeedy/FossEdit (created after the owner's post-audit approval; check `PROGRESS.md` for actual build status). Each CI artifact's `SOURCE.txt` identifies its exact source commit. No production name/trademark clearance or F-Droid inclusion is claimed.
 
 ## Direct runtime components
 

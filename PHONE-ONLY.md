@@ -16,7 +16,7 @@ Only source, documentation, licenses and workflow/scripts belong in that upload.
 
 After the approved source upload:
 
-1. Open **github.com/Skyspeedy/FossEdit** in your browser and sign in to GitHub. That URL is a planned target until creation is confirmed in `PROGRESS.md`.
+1. Open [github.com/Skyspeedy/FossEdit](https://github.com/Skyspeedy/FossEdit) in your browser and sign in to GitHub. The public repository was created after the explicit post-audit approval; use `PROGRESS.md` for actual build/run results.
 2. Tap **Actions**. If tabs are hidden, scroll the repository tab bar sideways or use the browser's **Desktop site** option.
 3. Tap **Stage 1 APK** → **Run workflow**.
 4. Select the `main` branch. Tick the confirmation approving this source-only build and debug-APK/test-report storage, then tap **Run workflow**.
