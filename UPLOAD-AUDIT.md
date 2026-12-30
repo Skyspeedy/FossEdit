@@ -25,7 +25,9 @@ Intentional public context in the docs/metadata: GitHub username **Skyspeedy**, 
 
 ## Exact file inventory / evidence
 
-The local Git checkpoint defines the reviewed source, including documentation. `git ls-files` lists it; `python tools/check_source.py` checks it and prints a deterministic file-list/content SHA-256. The final check must also verify a clean working tree, no remote and no staged/unstaged difference from that checkpoint. The commit ID is reported only after the commit actually exists, in the progress evidence/final user update; it is not invented here.
+The reviewed source checkpoint is **`eaff7507359fc82ed6131cc937fa2f284f31282c`** (created locally after the audit). It contains **62 text files, 254,135 bytes**. All staged bytes matched the reviewed local files; `git diff --cached --check` passed. Source preflight reported no detected credentials, private contact/path data, media or binaries. The working tree was clean and no remote configured immediately after commit.
+
+This evidence update changes only `PROGRESS.md` and this audit document and is saved as a subsequent local docs-only commit. The final audit includes those new bytes too. `git ls-files` gives the exact 62-file inventory; `python tools/check_source.py` checks it and prints a deterministic file-list/content SHA-256. Before any approved push, rerun it and verify a clean tree/no unreviewed staged or unstaged changes. The final local commit ID is reported to the user only after it exists.
 
 Local test/build status is in [PROGRESS.md](PROGRESS.md). Passing local source/JVM/workflow checks does **not** mean the Android app builds or works. No APK/build/phone test is claimed.
 

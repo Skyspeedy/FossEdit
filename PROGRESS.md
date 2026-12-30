@@ -3,12 +3,12 @@
 ## Current checkpoint
 
 - **Approval:** user approved **stage 1 only**, with the changes in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Stage 2 and all later implementations are not approved.
-- **Phase:** docs updated and checked first; stage-1 source, tests, manual workflow and phone instructions are drafted locally. Local JVM/preflight/workflow checks passed; the final source-upload audit is being recorded. No Android build/APK/phone-test result is claimed.
+- **Phase:** docs updated and checked first; stage-1 source, tests, manual workflow and phone instructions are prepared locally. Local JVM/preflight/workflow checks passed; the 62-file source-upload audit is complete with the limitations in [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md). Waiting for the required new upload approval. No Android build/APK/phone-test result is claimed.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
-- **Upload gate:** preliminary stage-1 source/CI/build-fix approval was given, but the required **file audit and new approval afterward** are still pending. No repository creation, push, remote build or source/APK upload has been performed. Never upload keys, passwords or the user's videos.
+- **Upload gate:** preliminary stage-1 source/CI/build-fix approval was given; the file audit is complete, but the required **new approval afterward** is still pending. No repository creation, push, remote build or source/APK upload has been performed. Never upload keys, passwords or the user's videos.
 - **Destination:** new **public `Skyspeedy/FossEdit`**, using **only standard GitHub-hosted runners**. Availability must be rechecked before creation; never overwrite an existing repository.
-- **Git:** local `main` repository configured with the approved GitHub identity (`Skyspeedy`) and its no-reply email. No remote is configured. Local checkpoint commit is pending the final file audit; no commit result is claimed yet.
+- **Git:** local `main` repository configured with the approved GitHub identity (`Skyspeedy`) and its no-reply email. Source checkpoint **`eaff7507359fc82ed6131cc937fa2f284f31282c`** was created after the file audit; all 62 indexed files matched the reviewed bytes and the working tree was clean. No remote is configured. This evidence update is a subsequent local docs-only commit; no upload is implied.
 
 ## Approved docs-first changes
 
@@ -26,7 +26,7 @@
 
 | Stage | Scope | Status |
 | --- | --- | --- |
-| 1 | Import, preview, new MP4; named actions; progress/cancel/errors | Local prototype/checks prepared; upload audit/approval, Android CI and phone test pending |
+| 1 | Import, preview, new MP4; named actions; progress/cancel/errors | Local prototype/checks/audit complete; new upload approval, Android CI and phone test pending |
 | 2 | Basic saving/persistent undo/timeline; search/sorting/performance | Not started; wait for stage-1 phone test and stage-2 approval |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
 | 4 | Proxies; normal exports from originals | Not started |
@@ -115,7 +115,7 @@ Other continuing risks: this is a long-term, large project; one phone cannot est
 | Artifact-preparation dry run in an isolated temporary folder with a synthetic non-APK payload | **Passed**: six expected files only, matching checksum and exact-source pointer. This is **not** an APK/signature/package-permission test. |
 | License text compared with official GNU/Apache URLs | **Passed**: both exact UTF-8 texts match. |
 | Four pinned Actions refs compared with official release-tag commits | **Passed**, including dereferencing the annotated Gradle-actions tag. |
-| Source preflight (XML/local links/original hash/20 stages/manual runner/no supplied secrets) | Passed during local iteration; final Git inventory review and post-commit rerun are recorded in [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md). Heuristic detection is not a guarantee of no undiscovered secret. |
+| Source preflight (XML/local links/original hash/20 stages/manual runner/no supplied secrets) | **Passed: 62 text source files**, 254,135 bytes at source checkpoint `eaff750`; no detected credential/private-media/private-path payload. Every staged file matched the reviewed bytes; `git diff --cached --check` passed. No remote was configured; the working tree was clean after commit. This docs-only evidence update changes bytes but not the inventory; rerun the preflight before any approved push. Heuristic detection is not a guarantee of no undiscovered secret. |
 
 ### Not run / next gate
 
