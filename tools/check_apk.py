@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run on the GitHub Android runner after building, before artifact upload."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -20,7 +21,8 @@ for permission in manifest.findall("uses-permission"):
         continue
     if name == manifest.get("package", "") + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION":
         continue
-    raise SystemExit("FAIL: APK has an unexpected permission (value not printed).")
+    safe_name = name if re.fullmatch(r"android\.permission\.[A-Z_]+|org\.fossedit\.app(?:\.debug)?\.[A-Z_]+", name) else "<unrecognized permission name>"
+    raise SystemExit(f"FAIL: APK has an unexpected permission: {safe_name}")
 assert manifest.find("uses-sdk").get(android + "minSdkVersion") == "26"
 application = manifest.find("application")
 assert application.get(android + "allowBackup") == "false", "App backup must be disabled"

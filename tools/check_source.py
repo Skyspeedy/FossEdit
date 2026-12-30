@@ -32,6 +32,7 @@ PERSONAL_PATTERNS = [
 ]
 PUBLIC_EMAIL_DOMAINS = {"users.noreply.github.com", "fsf.org", "apache.org"}
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+TOOLS = "{http://schemas.android.com/tools}"
 
 
 def source_files() -> list[Path]:
@@ -96,7 +97,10 @@ def main() -> int:
     if [int(p.name[:2]) for p in sorted((ROOT / "stages").glob("[0-9][0-9]-*.md"))] != list(range(1, 21)):
         problems.append("Numbered stage inventory changed")
     manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
-    permissions = manifest.findall("uses-permission")
+    permissions = [p for p in manifest.findall("uses-permission") if p.get(TOOLS + "node") != "remove"]
+    removed = {p.get(ANDROID + "name") for p in manifest.findall("uses-permission") if p.get(TOOLS + "node") == "remove"}
+    if removed != {"android.permission.ACCESS_NETWORK_STATE", "android.permission.WAKE_LOCK"}:
+        problems.append("Unused inherited Media3 permissions must be explicitly removed")
     if any(p.get(ANDROID + "name") != "android.permission.WRITE_EXTERNAL_STORAGE" or p.get(ANDROID + "maxSdkVersion") != "28" for p in permissions):
         problems.append("Unexpected application permission")
     application = manifest.find("application")

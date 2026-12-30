@@ -4,6 +4,7 @@ This describes the current source design, not a completed release privacy audit.
 
 - Video import uses the system file picker with a local-only request and reads the selected content grant. No project/library indexing, analytics, account, cloud transcription or AI provider is implemented.
 - The manifest declares no Internet permission. ExoPlayer and Transformer platform-diagnostics reporting are explicitly disabled. The app does not send videos, filenames or crash reports to a server.
+- Media3's inherited network-state and wake-lock permissions are explicitly removed during manifest merging because stage 1 only previews/exports local files while visible. The built-APK permission allowlist remains a required CI gate, not just a source-manifest claim.
 - Exports are new local files in `Movies/FossEdit`. Newer Android versions use app-owned MediaStore entries; Android 8–9 use a new local file after the required legacy write permission. The app never opens an input for writing or deletes an original.
 - Temporary export data is stored in the app cache. Incomplete app-owned outputs are cleaned after cancellation/error where possible; on restart the app checks only its own temporary exports/pending MediaStore rows. A legacy local cleanup receipt is not a project save or user-history database.
 - Uninstalling or clearing app data removes app-private temporary data. Completed public Movies files are not intentionally removed. There are no recovery-copy or backup features in this stage.
