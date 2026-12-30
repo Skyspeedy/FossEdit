@@ -22,6 +22,7 @@ BUILDS = [
     (5, '3', 52816793222, 'f0b3a395828e6c90763d3088467364a50fbc60df8de6469dd7851ca4eae153ec'),
     (6, '4', 52821956874, '0434586720675eaaee9ffb1fe4ace7b9e28bf4f7f6ed7a03731800b892af4b5d'),
     (7, '5A', 52829391638, '7b0de2e22106e1810e0afea5d9e5013b275db38d3ef5103d9919d14f8f50cc7d'),
+    (8, '5A', 52834155366, '26280a614f47f3b9b62e61124ff985c327f9521bbbddf0da451d0ba8e1046172'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -430,7 +431,7 @@ def export_summary(pattern):
         shell('input', 'swipe', 1035, 1000, 1035, 2250, 320)
 
 
-def read_export(root, known, copied):
+def read_export(root, known, copied, codec='h264'):
     tap('Export a new MP4')
     locate(r'Saved .* in Movies/FossEdit\.', timeout=150)
     locate(r'Video copied without re-encoding\.' if copied else r'Video re-encoded\.')
@@ -445,12 +446,23 @@ def read_export(root, known, copied):
     adb('pull', '/sdcard/Movies/FossEdit/' + name, path)
     tracks = json.loads(invoke('ffprobe', '-v', 'error', '-show_entries',
                                'stream=codec_name,codec_type,width,height,duration', '-of', 'json', path))['streams']
-    if sorted(t['codec_name'] for t in tracks) != ['aac', 'h264']:
+    if sorted(t['codec_name'] for t in tracks) != ['aac', codec]:
         raise RuntimeError('Unexpected codecs or missing track')
     video = next(t for t in tracks if t['codec_type'] == 'video')
     invoke('ffmpeg', '-v', 'error', '-xerror', '-i', path, '-map', '0:a:0', '-f', 'null', '-')
     tap('Dismiss')
     return video_frames(path), (video['width'], video['height']), float(video['duration'])
+
+
+def tagged_chart(path):
+    # The chart tests rejection of a PQ signal tag only, not color accuracy or an HDR display.
+    invoke('ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i',
+           'testsrc2=size=640x360:rate=24,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc',
+           '-t', '1', '-threads', '1', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+           '-x264-params', 'colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc', path)
+    if invoke('ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_transfer',
+              '-of', 'default=noprint_wrappers=1:nokey=1', path) != 'smpte2084':
+        raise RuntimeError('Generated chart lacks the test color tag')
 
 
 def check_quality(root, number):
@@ -519,9 +531,39 @@ def check_quality(root, number):
     tap('Apply')
     locate('Proxy preview · 640 × 360')
     export_summary(r'Export: Original · H\.264 .*')
+    print('PASS: 360p 15 fps export from the restored cut and independent reset')
+    tap('Export settings')
+    tap('Suggested: 360 px')
+    if any(n.get('clickable') == 'true' and n.get('enabled') == 'true' and
+           any(t.get('text') == 'H.265' for t in n.iter('node')) for n in ui()):
+        tap(r'H\.265')
+        locate(r'H\.265 · Short edge: 360 px .*')
+        tap('Apply')
+        export_summary(r'Export: H\.265 · Short edge: 360 px .*')
+        hevc, size, seconds = read_export(root, known, False, 'hevc')
+        if size != (640, 360) or not 7.85 < seconds < 8.15 or len(hevc) != 192:
+            raise RuntimeError('Unexpected H.265 result')
+        print('PASS: H.265 offered at 360p and verified with all 192 video frames and AAC')
+    else:
+        tap('Close')
+        print('SKIP: H.265 not available at 360p in this emulator')
+    tap('Preview')
+    tap('Original')
+    locate('Audio peaks near the playhead')
+    tagged = root / 'PQChart.mp4'
+    tagged_chart(tagged)
+    dest = '/sdcard/Download/' + tagged.name
+    adb('push', tagged, '/data/local/tmp/' + tagged.name)
+    shell('cp', '/data/local/tmp/' + tagged.name, dest)
+    shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + dest)
+    tap('Add video')
+    select_file(r'PQChart(?:\.mp4)?')
+    locate('HDR video detected.*')
+    tap('Dismiss')
+    locate('Clip 1 of 1')
     if shell('sha256sum', DEVICE_MOVIE).split()[0] != hashlib.sha256(source.read_bytes()).hexdigest():
         raise RuntimeError('Source bytes changed')
-    print('PASS: 360p 15 fps export from the restored cut, independent reset, unchanged original')
+    print('PASS: rejected synthetic PQ tag, preserved timeline and original bytes')
 
 
 def main():
@@ -531,7 +573,8 @@ def main():
     root = Path(os.environ['RUNNER_TEMP']) / 'fossedit-update'
     sdk = Path(os.environ['ANDROID_HOME'])
     suite = os.environ['FOSSEDIT_SUITE']
-    builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6], 'quality': BUILDS[5:7]}[suite]
+    builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6],
+              'quality': BUILDS[5:6] + BUILDS[7:8]}[suite]
     if len(builds) != (4 if suite == 'timeline' else 2):
         sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:

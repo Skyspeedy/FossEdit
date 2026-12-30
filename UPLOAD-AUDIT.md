@@ -16,6 +16,7 @@
 
 ## Android 15 update check
 
+- Quality follow-up: use the verified 5A repair build in the existing stage 4 update path. Check optional HEVC only if offered. Use a synthetic chart with a verified PQ transfer tag for HDR rejection. No camera footage or device logs are required. The test generator, exported files and frame hashes stay on the disposable runner.
 - The `quality` check installs the verified stage 4 and 5A test APKs on the disposable Android 15 emulator. Generated 720p video and silence only. Check a shortened MP4 with edit lists ignored, compare decoded frames with the expected original prefix, and check a separate capped export. The comparison uses local frame hashes, never logging frames, hashes, filenames or UI data. No added permissions or uploads.
 - `proxies` selects only the pinned stage 3 and 4 signed APKs. Its larger FFmpeg test chart adds alternating bars to check the exported detail. Frame samples are processed in memory on the disposable runner. The shared workflow change adds only the suite choice and default; same manual main-only permissions, no signing or upload.
 - The `storage` selection fetches only the verified 2C and stage 3 test APKs. It exercises migration, process restart, backup and restore, cleanup, export, deletion and relinking using synthetic files inside the disposable runner. A manual choice selects a fixed path; no user-provided script or media input, no other runner or permissions. No backup or project data is logged or uploaded.
