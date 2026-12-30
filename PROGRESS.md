@@ -2,8 +2,8 @@
 
 ## Current checkpoint
 
-- **Approval:** user approved **stage 1 only**, with the changes in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Stage 2 and all later implementations are not approved.
-- **Phase:** **Stage 1 APK #3 passed CI and the user reported that the core phone checks passed** on RMX3834 / Android 15. See the phone-test record below for coverage. Stage 2 requires separate approval.
+- **Approval:** stable test signing, then local **2A only**, per [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Main-only test secret provisioning was explicitly authorized. Ask separately before a push or Actions run.
+- **Phase:** **Stage 1 APK #3 passed CI and the user reported that the core phone checks passed** on RMX3834 / Android 15. The revised stage split is recorded; signing setup precedes 2A implementation.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** **approved after the audit** by the user's explicit “approve” response on 2026-12-30. This covers new public `Skyspeedy/FossEdit`, the reviewed stage-1 source, standard GitHub-hosted CI, necessary audited stage-1 build fixes and debug-APK/test-report artifacts. Never upload keys, passwords or the user's videos. Stages 2+ remain unapproved.
@@ -27,7 +27,9 @@
 | Stage | Scope | Status |
 | --- | --- | --- |
 | 1 | Import, preview, new MP4; named actions; progress/cancel/errors | **CI passed; user confirmed core phone checks on build #3** |
-| 2 | Basic saving/persistent undo/timeline; search/sorting/performance | Not started; awaiting stage-2 approval |
+| 2A | Stable test signer; projects, durable links, basic cuts and saved history | Approved locally; audit and ask before pushing or running Actions |
+| 2B | Duplicate, zoom, snapping, rolling cuts | Wait for 2A phone test and approval |
+| 2C | Search, sorting, preview controls, caching | Wait for 2B phone test and approval; pre-render deferred until justified by measurements |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
 | 4 | Proxies; normal exports from originals | Not started |
 | 5 | Export controls/background tasks; recovery only after proxies | Not started |
@@ -152,4 +154,10 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - **User-reported pass:** build #3 on RMX3834 / Android 15 installed, imported and previewed a clip, exported a separate playable MP4 with correct picture and sound, left the original unchanged, and passed the Cancel check.
 - **Not separately confirmed:** individual playback controls, orientation and timing comparisons, picker cancellation, unsupported inputs, low space, cleanup after provider failure, backgrounding/reopening, accessibility/RTL and physical backup-transfer behavior. No release build or emulator test is claimed.
 - This is an experimental debug test APK, not a production/F-Droid release. Identifying-metadata removal is not verified, and encoder/provider behavior is phone-dependent. Keep the editor visible during export; only the short final publish step is noncancellable.
-- The core phone-test result is recorded. Present the [stage 2 plan](stages/02-timeline-and-undo.md) and wait for separate implementation approval. The stage-1 upload authorization does not cover new stages.
+- The user subsequently approved the [revised 2A plan](stages/02-timeline-and-undo.md) and private test signer setup. The stage-1 upload authorization does not cover new stages.
+
+### Stable test signing — 2026-12-30
+
+- Established a private owner-side test identity outside Git. Verified local permissions and [public certificate fingerprint](tools/test-certificate.sha256). Provisioned only the approved two encrypted environment secrets, verified their names and the GitHub `fossedit-test` branch policy (only `main`). No push or Actions run for this step.
+- Prepared the manual `android-test.yml` workflow with per-step secret scope and no disposable signing fallback. Signing runs after Gradle; publication requires exactly the pinned signer. Kept the existing test package ID and added a rising test build number. The release key remains separate and unset.
+- Local workflow lint, synthetic backup encryption/decryption and certificate-checker tests passed. See [phone backup and restore instructions](TEST-SIGNING.md). The owner must choose the private passphrase and make an off-phone backup. No real backup, CI signing, APK update or 2A phone result is claimed here.

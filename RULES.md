@@ -32,7 +32,7 @@ Every editing feature is a named action with typed inputs, used by both buttons 
 - Ask before uploading anything; store API keys securely; never switch providers silently
 - Only properly licensed code and assets; disclose F-Droid anti-features
 - Never commit passwords or signing keys
-- Never upload keys, passwords or the user's videos; ask before source/artifact uploads or remote builds
+- Never upload private material or user videos. The sole explicit exception is the approved private provisioning of two test-only Actions environment secrets described in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Never put secret values in Git, logs or artifacts. Ask before pushing or running Actions.
 - Requested stage-1 destination is a new **public `FossEdit`** GitHub repository; use only **standard GitHub-hosted runners**. Audit the exact files for secrets/personal data and obtain the required **post-audit upload approval** before creating/pushing/running it. Local commits may use the authenticated GitHub identity and its no-reply email as authorized.
 - Save this as SPEC.md; keep PROGRESS.md
 - Never claim untested things work
@@ -47,4 +47,4 @@ These rules apply whenever conversion is introduced; they do not bring a later c
 - Don't bypass encryption or copy protection; refuse conversion when the license forbids it; say when something can't be converted
 
 ## Carry forward, without building ahead
-Typed named actions and honest progress/cancel start in [stage 1](stages/01-import-preview-export.md). Shared search/sorting, extra performance controls and basic project saving start in [stage 2](stages/02-timeline-and-undo.md). Recovery copies follow working proxies, allocated to stage 5. Persist word timestamps/provenance in projects; label plain-SRT word timing estimated. Finish licensing/privacy/signing basics before the early release. Preserve earlier storage/history and export privacy protections. Record actual tests, remaining risks and approval/commit status in [PROGRESS.md](PROGRESS.md); never present a later feature as implemented.
+Typed named actions and honest progress/cancel start in [stage 1](stages/01-import-preview-export.md). In [stage 2](stages/02-timeline-and-undo.md), saving/history and basic cuts start in 2A, extra timeline controls in 2B and search/sorting/performance in 2C. Pre-render only after measurements justify it. Recovery copies follow working proxies in stage 5. Persist word timestamps/provenance in projects; label plain-SRT word timing estimated. Finish licensing/privacy/signing basics before the early release. Preserve earlier storage/history and export privacy protections. Record actual tests, remaining risks and approval/commit status in [PROGRESS.md](PROGRESS.md); never present a later feature as implemented.

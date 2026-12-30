@@ -14,8 +14,9 @@ android {
         applicationId = "org.fossedit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-stage1"
+        // Keep this workflow and applicationId stable across test updates.
+        versionCode = 20_000 + providers.environmentVariable("FOSSEDIT_TEST_BUILD").orNull.orEmpty().ifEmpty { "0" }.toInt()
+        versionName = "0.2.0-2a"
     }
 
     buildTypes {
@@ -24,7 +25,7 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
-            // No release keys are configured or requested in stage 1.
+            // Runner signing is test-only, after Gradle. No release keys are configured here.
             isMinifyEnabled = false
         }
     }

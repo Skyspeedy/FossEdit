@@ -24,6 +24,12 @@ dist/
 *.asc
 *.gpg
 *.kdbx
+*.pass
+*.password
+.fossedit-test-signing/
+*.sqlite*
+*.db*
+*.fossedit
 keystore.properties
 signing.properties
 .ssh/

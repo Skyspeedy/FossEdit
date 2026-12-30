@@ -6,7 +6,7 @@
 2. Read only the active numbered stage and any earlier cross-cutting requirements it depends on. Do not implement later stages.
 3. Check [PROGRESS.md](../PROGRESS.md) for approval, unresolved conflicts, test evidence, and the next gate.
 
-[SPEC.md](../SPEC.md) is now the current entry point. [SPEC-ORIGINAL.md](SPEC-ORIGINAL.md) preserves the entire original byte-for-byte. [APPROVED-CHANGES.md](../APPROVED-CHANGES.md) records the user's explicit overrides; these take precedence over the original timing and older planning proposals. Remaining original requirements, including optional/experimental features, are retained. Stage 1 only is approved for implementation; uploads and remote builds need separate permission.
+[SPEC.md](../SPEC.md) is the current entry point. [SPEC-ORIGINAL.md](SPEC-ORIGINAL.md) preserves the entire original byte-for-byte. [APPROVED-CHANGES.md](../APPROVED-CHANGES.md) records the user's explicit overrides; these take precedence over the original timing and older planning proposals. Remaining original requirements, including optional/experimental features, are retained. Only signing setup and 2A are active; pushes and remote builds need separate permission.
 
 Confirmed user setup: **no computer; RMX3834, Android 15**. Phone RAM, available storage, ABI, codecs, and thermal behavior have not been measured. Use capability checks, not assumptions about the model number.
 
@@ -36,12 +36,13 @@ Confirmed user setup: **no computer; RMX3834, Android 15**. Phone RAM, available
 | 20 | [Final release](20-final-release.md) | Release documentation, licensing, signing and support; proposed late home for the optional mini game |
 | Last, optional | [Optional final extras](LAST-OPTIONAL.md) | Extra export formats and camera-original check, only after numbered stages |
 
-The allocations to stages 11, 13, 15 and 20 place otherwise unnumbered additions after their stated prerequisite without making optional features mandatory. Optional online sound search remains later than the initial stage-7 offline set. The approved dependency decisions are recorded in [PROGRESS.md](../PROGRESS.md); this implementation approval does not authorize stage 2 or later work.
+The allocations to stages 11, 13, 15 and 20 place otherwise unnumbered additions after their stated prerequisite without making optional features mandatory. Optional online sound search remains later than the initial stage-7 offline set. The approved dependency decisions are recorded in [PROGRESS.md](../PROGRESS.md); this approval stops at 2A.
 
 ## Current approved build order for extra sections
 The numbered stages still set the order, with the explicit approved changes:
 - Stage 1: named actions and honest shared progress/cancel, only for the import/preview/new-MP4 workflow
-- Stage 2: basic project saving, persistent undo/redo, shared search/sorting and extra performance controls
+- Stage 2A: basic projects, durable read links, trim/split/join/reorder/delete, persistent undo/redo and compatible updates
+- Stage 2B: duplicate, zoom, snapping and rolling cuts; 2C: search, sorting, preview controls and caching. Test each separately. Defer pre-render until measurements justify it.
 - Stage 3: full projects/autosave, storage choices, project backup and relinking
 - Stage 4: working proxies; test them before recovery copies
 - Stage 5: recovery copies after proxies; video details, quality sliders, formats (MP4 first), background export

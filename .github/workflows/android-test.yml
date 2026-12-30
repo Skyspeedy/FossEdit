@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-name: Stage 1 APK
+name: Stage 2A test APK
 
 # Never uploads/builds automatically on a push. The owner explicitly starts this workflow.
 on:
   workflow_dispatch:
     inputs:
       confirm_upload:
-        description: "Approve GitHub building this source and storing the debug APK/test reports (no videos or secrets)"
+        description: "Build main, sign with the test identity and store the test APK and reports"
         required: true
         type: boolean
         default: false
@@ -16,7 +16,8 @@ permissions:
 
 jobs:
   build:
-    if: ${{ inputs.confirm_upload }}
+    if: ${{ inputs.confirm_upload && github.ref == 'refs/heads/main' && github.repository == 'Skyspeedy/FossEdit' }}
+    environment: fossedit-test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -42,7 +43,14 @@ jobs:
       - name: Install the compile SDK and build tools on the standard GitHub runner
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
       - name: Unit tests, lint and debug APK
+        env:
+          FOSSEDIT_TEST_BUILD: ${{ github.run_number }}
         run: gradle --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Sign only the test APK and enforce the pinned certificate
+        env:
+          FOSSEDIT_TEST_STORE_B64: ${{ secrets.FOSSEDIT_TEST_STORE_B64 }}
+          FOSSEDIT_TEST_PASSWORD: ${{ secrets.FOSSEDIT_TEST_PASSWORD }}
+        run: python3 tools/sign_test_apk.py
       - name: Verify packaged permissions, license assets and debug signature
         run: |
           python3 tools/check_apk.py app/build/outputs/apk/debug/app-debug.apk
@@ -51,9 +59,9 @@ jobs:
       - name: Upload only the APK, checksum, source pointer and license notices
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: FossEdit-stage1-debug-${{ github.run_number }}
+          name: FossEdit-2A-test-${{ github.run_number }}
           path: |
-            dist/FossEdit-stage1-debug.apk
+            dist/FossEdit-2A-test.apk
             dist/SHA256SUMS.txt
             dist/SOURCE.txt
             dist/LICENSE
@@ -67,7 +75,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: stage1-test-reports-${{ github.run_number }}
+          name: stage2a-test-reports-${{ github.run_number }}
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.html

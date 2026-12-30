@@ -1,6 +1,13 @@
 # Stage 2 — Timeline, basic saving, persistent undo and shared controls
 
-Read [RULES.md](../RULES.md). Start only after the stage-1 phone-test gate and stage-2 approval.
+Read [RULES.md](../RULES.md). The user confirmed the stage-1 core test and approved **stable test signing, then 2A only**. Each part ends with a phone test. Ask before pushing or running Actions.
+
+## Current split (overrides the original combined timing)
+
+1. **Signing first:** one stable test signer in a main-only GitHub Actions environment, public fingerprint check, phone setup and encrypted backup. Never use the future release key here.
+2. **2A:** basic projects, read-only persisted original grants across phone restarts, missing-file handling, trim handles, split, join, long-press reorder, delete and transactional saved undo/redo. Project format versions, migration tests and safe rejection of unknown versions are required. Preview and export the same timeline. Test updates without uninstalling.
+3. **2B:** duplicate, zoom, snapping and rolling cuts (including junction dragging); transition tools remain stage 6.
+4. **2C:** shared search and sorting, extra preview/performance controls and caching. Pre-rendering is deferred beyond this schedule unless measurements show it is needed.
 
 ## Original stage requirement
 2. Timeline: trim, split, join, long-press reorder, duplicate, delete, zoom, snapping, undo/redo
@@ -11,10 +18,10 @@ Add basic project save/open with durable edit state and media references so undo
 
 Search, sorting and extra performance requirements move here from stage 1 by explicit approval. Apply future-feature rules when those features exist, without building them early.
 
-## Performance (approved start: stage 2)
+## Performance (2C, not approved to build now)
 - Adjustable preview resolution and frame rate
 - Background caching of thumbnails and waveforms
-- Optional pre-render of heavy sections; refresh stale caches after edits
+- Refresh stale caches after edits; defer optional pre-render until supported by measurements
 - Hardware decoding/encoding and GPU effects, with fallbacks
 - Load only what's near the playhead; release unused memory
 - No heavy work on the UI thread; avoid needless redraws
@@ -25,7 +32,7 @@ Search, sorting and extra performance requirements move here from stage 1 by exp
 - Measure lag, memory and dropped frames before and after changes
 - Exports keep the quality I selected
 
-## Settings and search (design from the start)
+## Settings and search (2C)
 - Search is available on every screen and in every list and picker: projects, media, clips, captions, text, fonts, stickers, audio, effects, filters, transitions, presets, models, providers, thumbnail maker, tools, settings and help
 - Search the current screen first, with an option to search the whole app
 - Use one shared search and sorting component, so behavior is the same everywhere and new screens include it
@@ -56,6 +63,7 @@ Search/sorting applies to FossEdit-owned UI; Android/system/provider pickers ret
 - The junction/rolling-cut interaction belongs here, but transition creation/editing is stage 6. Do not present a stage-2 placeholder as a working transition tool. Stage 6 also handles transitions made invalid by moving a cut.
 - Keep every operation typed, named, searchable and non-destructive; grow shared progress/performance mechanisms where applicable.
 
-## Planned stage gate
+## Planned gates
 
-Test basic save/open, source-bound trim restoration, split/join/reorder/rolling cuts, snapping/zoom and undo/redo after restart/crash. Verify history is neither video copies nor cache. Test shared search/sorting/history clear and applicable preview/performance settings, with before/after measurements. Record results, commit and wait for the phone test.
+- **2A:** test basic save/open, persisted read access after reboot, missing sources, source-bound trim restoration, split/join/reorder/delete, output parity and undo/redo after restart/crash. Verify delta history is neither video copies nor cache; check upgrades preserve old data and the test signing identity.
+- **2B:** test duplicate, rolling cuts, snapping and zoom. **2C:** test shared search/sorting/history clear and preview/cache controls with before/after measurements. Record results, commit and wait for a phone test after **each** part.

@@ -15,6 +15,8 @@ analyzer = sdk / "cmdline-tools/latest/bin/apkanalyzer"
 result = subprocess.run([str(analyzer), "manifest", "print", str(apk)], text=True, capture_output=True, check=True)
 manifest = ET.fromstring(result.stdout)
 android = "{http://schemas.android.com/apk/res/android}"
+assert manifest.get('package') == 'org.fossedit.app.debug', 'Test package ID changed'
+assert int(manifest.get(android + 'versionCode')) >= 20_000, 'Unexpected test version'
 for permission in manifest.findall("uses-permission"):
     name = permission.get(android + "name", "")
     if name == "android.permission.WRITE_EXTERNAL_STORAGE" and permission.get(android + "maxSdkVersion") == "28":
@@ -34,5 +36,5 @@ with zipfile.ZipFile(apk) as archive:
         assert required in names, f"Missing license asset: {required}"
     assert "res/xml/data_extraction_rules.xml" in names, "Missing packaged extraction rules"
     for name in names:
-        assert not name.lower().endswith((".keystore", ".jks", ".pem", ".key", ".mp4", ".mov", ".wav", ".m4a")), "Forbidden APK payload"
+        assert not name.lower().endswith((".keystore", ".jks", ".p12", ".pfx", ".pass", ".pem", ".key", ".mp4", ".mov", ".wav", ".m4a")), "Forbidden APK payload"
 print("PASS: built APK has the expected restricted permissions, Android 8 minimum and license assets; no video/private-key payload.")

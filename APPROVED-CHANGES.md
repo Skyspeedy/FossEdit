@@ -1,6 +1,13 @@
 # Approved changes — authoritative over original stage timing
 
-The user approved local implementation of **stage 1 only** with these changes. Stages 2–20 remain unimplemented and need their normal gates. Preparing a GitHub Actions workflow is approved. Preliminary approval covers the eventual stage-1 source/CI upload and necessary build fixes, but the user explicitly requires a **file audit followed by another approval before uploading**. Never upload keys, passwords or the user's videos.
+The latest approval below supersedes the earlier stage-2 grouping and stage-1-only implementation status. Never include credentials, private keys, passwords or user media in Git, build logs or artifacts.
+
+## Latest approval — 2026-12-30
+
+- After confirming the core stage-1 phone checks, the user approved **test signing first, then 2A only**. Local implementation, testing, commits and workflow preparation are allowed. Audit and **ask before any push or Actions run**. Stop for a new phone test and approval between all parts.
+- Narrow private provisioning exception: the user explicitly approved generating one test-only signer in private Termux storage, creating a GitHub Actions environment restricted to `main` in `Skyspeedy/FossEdit`, and storing only that keystore and its generated password as encrypted environment secrets. Provide phone-only encrypted backup/restore instructions. Never print private values. No release key, public key material upload as a file, video upload, code push or build dispatch is included in this exception. A public certificate fingerprint may identify the signer.
+- **2A:** basic projects, durable read links across reboot, missing-source handling, trim, split, join, reorder, delete and saved undo/redo. Preserve saved projects across updates with versioned storage, compatibility checks and migrations. Keep preview and MP4 output tied to the same cuts.
+- **2B:** duplicate, zoom, snapping, rolling cuts. **2C:** shared search/sorting, adjustable preview/performance controls, thumbnail and waveform caching. **Pre-rendering is deferred until measurements show it is needed.** Neither part is approved to build now.
 
 ## User's approved changes
 
@@ -24,7 +31,7 @@ The user approved local implementation of **stage 1 only** with these changes. S
 | Area | Approved allocation |
 | --- | --- |
 | Stage 1 | One-video import/preview/new-MP4 export, typed named actions, honest progress/cancel, clear errors. Ordinary safety/resource cleanup is required; no search/sort UI, benchmarks, Auto mode or extra preview/performance controls. |
-| Stage 2 | Add shared search/sorting and the previously stage-1 extra performance requirements; add basic project saving/media references plus transactional persistent undo/redo. |
+| Stage 2 | Three separately phone-tested parts, as above. Only 2A is active. |
 | Stage 3 | Extend basic saving into autosave/full project management, storage choices, backup/restore and relinking. No recovery-copy feature yet. |
 | Stage 4 | Build and phone-test proxies, keeping normal exports linked to originals. |
 | Stage 5 | After proxies have passed their stage-4 gate, add recovery-copy choices/protection alongside export controls. Add long-running background export/notifications here; stage 1 may require the editor to stay visible and must clearly cancel interrupted work. |

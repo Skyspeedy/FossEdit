@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKIP = {".git", ".gradle", ".kotlin", ".idea", "build", "__pycache__", "dist", "out"}
 FORBIDDEN_EXTENSIONS = {
     ".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".asc", ".gpg", ".kdbx",
-    ".apk", ".aab", ".apks", ".zip",
+    ".apk", ".aab", ".apks", ".zip", ".password", ".pass", ".sqlite", ".db", ".fossedit",
     ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".3gp", ".wav", ".m4a", ".mp3",
     ".aac", ".flac", ".ogg", ".srt", ".vtt", ".jpg", ".jpeg", ".png", ".gif", ".heic",
 }
@@ -112,11 +112,17 @@ def main() -> int:
         section = rules.find(mode)
         if section is None or {node.get("domain") for node in section.findall("exclude") if node.get("path") == "."} != domains:
             problems.append("All app-data domains must be excluded from backup/transfer")
-    workflow = (ROOT / ".github/workflows/android-stage1.yml").read_text()
+    workflow = (ROOT / ".github/workflows/android-test.yml").read_text()
     if "workflow_dispatch:" not in workflow or re.search(r"^\s*(push|pull_request|pull_request_target|schedule):", workflow, re.M):
         problems.append("Workflow must be manual-only")
-    if "runs-on: ubuntu-24.04" not in workflow or "self-hosted" in workflow or "secrets." in workflow:
-        problems.append("Workflow must use only the standard GitHub runner and no supplied secrets")
+    if re.findall(r"runs-on: (.*)", workflow) != ['ubuntu-24.04'] or 'self-hosted' in workflow:
+        problems.append("Workflow must use only the standard GitHub runner")
+    signing_steps = [step for step in workflow.split('      - name: ') if 'secrets.' in step]
+    if ('environment: fossedit-test' not in workflow or "github.ref == 'refs/heads/main'" not in workflow
+            or len(signing_steps) != 1 or 'run: python3 tools/sign_test_apk.py' not in signing_steps[0]
+            or sorted(re.findall(r'secrets\.(\w+)', workflow)) != ['FOSSEDIT_TEST_PASSWORD', 'FOSSEDIT_TEST_STORE_B64']
+            or not re.fullmatch(r'[0-9a-f]{64}', (ROOT / 'tools/test-certificate.sha256').read_text().strip())):
+        problems.append('Test secrets must be confined to the main-only pinned signing step')
     for pin in re.findall(r"uses:\s*([^\s#]+)", workflow):
         if not re.fullmatch(r"[^@]+@[a-f0-9]{40}", pin):
             problems.append("A workflow action is not pinned to a full commit")

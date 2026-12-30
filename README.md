@@ -33,7 +33,7 @@ GitHub Actions uses only a standard GitHub-hosted Ubuntu runner and builds only 
 
 ## Build and check
 
-The authoritative build recipe is [.github/workflows/android-stage1.yml](.github/workflows/android-stage1.yml): OpenJDK 17, Gradle 8.13, Android SDK 36 / build tools 35.0.0. It runs:
+The test build recipe is [.github/workflows/android-test.yml](.github/workflows/android-test.yml): OpenJDK 17, Gradle 8.13, Android SDK 36 / build tools 35.0.0. See [test signing and encrypted phone backup](TEST-SIGNING.md). It runs:
 
 ```text
 python3 tools/check_source.py
