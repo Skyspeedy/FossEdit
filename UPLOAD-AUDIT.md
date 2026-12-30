@@ -1,0 +1,34 @@
+# Stage-1 prospective public upload audit
+
+**2026-12-30 · source preparation only · post-audit upload approval still required**
+
+Requested target: **new public `Skyspeedy/FossEdit`**. Recheck availability before creation; never overwrite another repository. Only standard GitHub-hosted `ubuntu-24.04` runners are configured. A public repository shares its source/docs, commit metadata and build logs/artifacts with GitHub and anyone who can copy them; removing them later cannot recall copies.
+
+## What is intended for upload
+
+- Stage-1 Kotlin/Compose/Media3 source, Android XML resources and pinned Gradle build configuration.
+- Manual GitHub Actions workflow, source/APK/preparation checks and unit tests. The workflow is not triggered by pushes.
+- Specification/history/stage documents, README, phone-only instructions, build/privacy notices and GPL/Apache license texts.
+- Local commit author: the authorized GitHub identity and **GitHub no-reply email**, not a private email. Git config/credentials/hooks themselves are not part of the source upload.
+
+Intentional public context in the docs/metadata: GitHub username **Skyspeedy**, planned repository URLs, GitHub no-reply author identity, and the test target **RMX3834 / Android 15** with no computer. There is no need to publish a real name, private email, location, phone number, serial/IMEI, video, media filename or device log. The user must approve this public context as part of the upload decision; it is not described as anonymous data.
+
+## Checks and boundaries
+
+- Automated read-only scanning covers the prospective Git file inventory (tracked plus unignored source), not just ordinary visible files. Hidden workflow files are included. Accidentally tracked build/private files are not hidden by directory-skip rules. Symlinks, unexpected binaries/media/signing files, common credential assignments/token/private-key forms and private paths/contact addresses are rejected or flagged for review.
+- Source paths, file types, manifest/source write destinations, workflow triggers/permissions/action pins/upload allowlist and public context are reviewed. The source has no embedded credential, personal video, real media fixture, release key or user-supplied password detected. Synthetic test strings are explicitly constructed test data, not actual credentials.
+- Original specification hash remains `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`; no original video is present or needed. Compiler/linter downloads and JVM output are outside the source folder. Generated/cache/Git state is excluded from source tracking.
+- Source manifest has no Internet, microphone, camera or broad media-read permission. The only requested storage permission is legacy write access capped at Android 9. Built-APK/transitive-permission verification is still pending CI.
+- CI uploads an **explicit six-file allowlist** only: the debug APK, checksum, exact-source pointer, GPL license, project notices and Apache license. Test/lint reports are a separate allowlisted artifact. No home directory, debug keystore, Gradle cache, signing key/password, video or app-private data is included.
+- CI debug signing is disposable and is not a production update/key-backup plan. Test exports are **not** claimed to have verified identifying-metadata removal. Later release gates remain mandatory.
+- Heuristic scanning and review cannot guarantee the absence of an undiscovered secret. Any additional file or build fix must be rechecked before an approved push. Do not upload a broader folder/archive or unrelated local files.
+
+## Exact file inventory / evidence
+
+The local Git checkpoint defines the reviewed source, including documentation. `git ls-files` lists it; `python tools/check_source.py` checks it and prints a deterministic file-list/content SHA-256. The final check must also verify a clean working tree, no remote and no staged/unstaged difference from that checkpoint. The commit ID is reported only after the commit actually exists, in the progress evidence/final user update; it is not invented here.
+
+Local test/build status is in [PROGRESS.md](PROGRESS.md). Passing local source/JVM/workflow checks does **not** mean the Android app builds or works. No APK/build/phone test is claimed.
+
+## Permission status
+
+**No repository creation, push, source/artifact upload or remote build is authorized by this audit document.** Show these results to the user and ask for the explicitly required new approval. After approval, use only the reviewed source and standard GitHub-hosted runners, record real results, then wait for the stage-1 phone test before any later-stage implementation.

@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Stage 1 APK
+
+# Never uploads/builds automatically on a push. The owner explicitly starts this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_upload:
+        description: "Approve GitHub building this source and storing the debug APK/test reports (no videos or secrets)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ inputs.confirm_upload }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source without retaining credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check source safety and stage boundary
+        run: |
+          python3 -m unittest discover -s tools -p 'test_*.py'
+          python3 tools/check_source.py
+      - name: Set up OpenJDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up pinned Gradle (no credential/cache upload)
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+          dependency-graph: disabled
+      - name: Install the compile SDK and build tools on the standard GitHub runner
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
+      - name: Unit tests, lint and debug APK
+        run: gradle --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Verify packaged permissions, license assets and debug signature
+        run: |
+          python3 tools/check_apk.py app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/prepare_artifact.py
+      - name: Upload only the APK, checksum, source pointer and license notices
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FossEdit-stage1-debug-${{ github.run_number }}
+          path: |
+            dist/FossEdit-stage1-debug.apk
+            dist/SHA256SUMS.txt
+            dist/SOURCE.txt
+            dist/LICENSE
+            dist/NOTICE.md
+            dist/APACHE-2.0.txt
+          archive: true
+          include-hidden-files: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload test and lint reports only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stage1-test-reports-${{ github.run_number }}
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+          archive: true
+          include-hidden-files: false
+          if-no-files-found: ignore
+          retention-days: 14

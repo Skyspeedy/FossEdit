@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Read-only source/upload preflight. Reports filenames and issue classes, never secret values."""
+from __future__ import annotations
+
+import hashlib
+import re
+import subprocess
+import sys
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+SKIP = {".git", ".gradle", ".kotlin", ".idea", "build", "__pycache__", "dist", "out"}
+FORBIDDEN_EXTENSIONS = {
+    ".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".asc", ".gpg", ".kdbx",
+    ".apk", ".aab", ".apks", ".zip",
+    ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".3gp", ".wav", ".m4a", ".mp3",
+    ".aac", ".flac", ".ogg", ".srt", ".vtt", ".jpg", ".jpeg", ".png", ".gif", ".heic",
+}
+SECRET_PATTERNS = [
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{40,}"),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    re.compile(r"(?im)^\s*(?:storePassword|keyPassword|api[_-]?key|password|token)\s*[:=]\s*[\"']?[^#\s\"']+"),
+]
+PERSONAL_PATTERNS = [
+    re.compile("/data/" + r"data/[^\s\"'<>]+"),
+    re.compile("/storage/" + r"emulated/\d+/[^\s\"'<>]+"),
+    re.compile("/home" + r"/[^/\s]+/[^\s\"'<>]+"),
+    re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+]
+PUBLIC_EMAIL_DOMAINS = {"users.noreply.github.com", "fsf.org", "apache.org"}
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+
+
+def source_files() -> list[Path]:
+    if (ROOT / ".git").exists():
+        result = subprocess.run(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            cwd=ROOT, capture_output=True, check=True,
+        )
+        # Unlike a directory skip, this also catches accidentally tracked generated/private files.
+        return [ROOT / name for name in sorted(set(result.stdout.decode().split("\0")) - {""})]
+    return sorted(p for p in ROOT.rglob("*") if (p.is_file() or p.is_symlink())
+                  and not any(x in SKIP for x in p.relative_to(ROOT).parts))
+
+
+def private_issues(text: str) -> list[str]:
+    issues: list[str] = []
+    if any(pattern.search(text) for pattern in SECRET_PATTERNS):
+        issues.append("possible credential/private key")
+    for pattern in PERSONAL_PATTERNS:
+        for match in pattern.finditer(text):
+            # License steward addresses and approved no-reply metadata are intentionally public.
+            if "@" in match.group() and match.group().rsplit("@", 1)[-1] in PUBLIC_EMAIL_DOMAINS:
+                continue
+            issues.append("personal path/contact information requires review")
+            break
+    return issues
+
+
+def main() -> int:
+    problems: list[str] = []
+    files = source_files()
+    for path in files:
+        relative = path.relative_to(ROOT).as_posix()
+        if any(x in SKIP for x in path.relative_to(ROOT).parts):
+            problems.append(f"{relative}: generated/tool state must not be uploaded")
+        if path.is_symlink():
+            problems.append(f"{relative}: symlink not allowed in source upload")
+            continue
+        if path.suffix.lower() in FORBIDDEN_EXTENSIONS or path.name.startswith((".env", "credentials", "secrets")) or path.name in {"local.properties", "keystore.properties", "signing.properties"}:
+            problems.append(f"{relative}: private/generated/media file must not be uploaded")
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeError, OSError):
+            problems.append(f"{relative}: unexpected binary/unreadable file")
+            continue
+        problems.extend(f"{relative}: {issue}" for issue in private_issues(text))
+        if path.suffix == ".xml":
+            try:
+                ET.fromstring(text)
+            except ET.ParseError:
+                problems.append(f"{relative}: malformed XML")
+        if path.suffix == ".md":
+            for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", text):
+                if not re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target) and not target.startswith("#"):
+                    if not (path.parent / target.split("#", 1)[0]).exists():
+                        problems.append(f"{relative}: broken local Markdown link")
+
+    snapshot = ROOT / "stages/SPEC-ORIGINAL.md"
+    if hashlib.sha256(snapshot.read_bytes()).hexdigest() != "de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821":
+        problems.append("Original specification snapshot changed")
+    if [int(p.name[:2]) for p in sorted((ROOT / "stages").glob("[0-9][0-9]-*.md"))] != list(range(1, 21)):
+        problems.append("Numbered stage inventory changed")
+    manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
+    permissions = manifest.findall("uses-permission")
+    if any(p.get(ANDROID + "name") != "android.permission.WRITE_EXTERNAL_STORAGE" or p.get(ANDROID + "maxSdkVersion") != "28" for p in permissions):
+        problems.append("Unexpected application permission")
+    workflow = (ROOT / ".github/workflows/android-stage1.yml").read_text()
+    if "workflow_dispatch:" not in workflow or re.search(r"^\s*(push|pull_request|pull_request_target|schedule):", workflow, re.M):
+        problems.append("Workflow must be manual-only")
+    if "runs-on: ubuntu-24.04" not in workflow or "self-hosted" in workflow or "secrets." in workflow:
+        problems.append("Workflow must use only the standard GitHub runner and no supplied secrets")
+    for pin in re.findall(r"uses:\s*([^\s#]+)", workflow):
+        if not re.fullmatch(r"[^@]+@[a-f0-9]{40}", pin):
+            problems.append("A workflow action is not pinned to a full commit")
+    if problems:
+        for problem in sorted(set(problems)):
+            print("FAIL:", problem)
+        return 1
+    print(f"PASS: {len(files)} source files checked; no detected credentials, personal paths/contact data, media or binaries.")
+    print("PASS: XML, local links, historical spec hash, stage inventory and manual standard-runner workflow checks.")
+    print("Heuristic scan only: review the exact Git upload file list before asking for final upload approval.")
+    tree = hashlib.sha256()
+    for path in files:
+        tree.update(path.relative_to(ROOT).as_posix().encode() + b"\0")
+        tree.update(hashlib.sha256(path.read_bytes()).digest())
+    print("Source file-list/content SHA-256:", tree.hexdigest())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

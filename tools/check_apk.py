@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Run on the GitHub Android runner after building, before artifact upload."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+
+apk = Path(sys.argv[1]).resolve()
+sdk = Path(os.environ["ANDROID_HOME"])
+analyzer = sdk / "cmdline-tools/latest/bin/apkanalyzer"
+result = subprocess.run([str(analyzer), "manifest", "print", str(apk)], text=True, capture_output=True, check=True)
+manifest = ET.fromstring(result.stdout)
+android = "{http://schemas.android.com/apk/res/android}"
+for permission in manifest.findall("uses-permission"):
+    name = permission.get(android + "name", "")
+    if name == "android.permission.WRITE_EXTERNAL_STORAGE" and permission.get(android + "maxSdkVersion") == "28":
+        continue
+    if name == manifest.get("package", "") + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION":
+        continue
+    raise SystemExit("FAIL: APK has an unexpected permission (value not printed).")
+assert manifest.find("uses-sdk").get(android + "minSdkVersion") == "26"
+with zipfile.ZipFile(apk) as archive:
+    names = archive.namelist()
+    for required in ["assets/LICENSE", "assets/NOTICE.md", "assets/APACHE-2.0.txt"]:
+        assert required in names, f"Missing license asset: {required}"
+    for name in names:
+        assert not name.lower().endswith((".keystore", ".jks", ".pem", ".key", ".mp4", ".mov", ".wav", ".m4a")), "Forbidden APK payload"
+print("PASS: built APK has the expected restricted permissions, Android 8 minimum and license assets; no video/private-key payload.")

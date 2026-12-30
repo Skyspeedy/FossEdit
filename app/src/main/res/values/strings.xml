@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="app_name">FossEdit (test)</string>
+    <string name="title">FossEdit</string>
+    <string name="stage_label">Stage 1 · test build</string>
+    <string name="intro">Import a local video, preview it, then save a new MP4. Your original stays unchanged.</string>
+    <string name="import_video">Import video</string>
+    <string name="export_mp4">Export a new MP4</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="cancel">Cancel</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="empty_preview">No video selected</string>
+    <string name="preview_description">Video preview</string>
+    <string name="seek_description">Preview position</string>
+    <string name="position_description">%1$s of %2$s</string>
+    <string name="position_text">%1$s / %2$s</string>
+    <string name="selected_video">Selected: %1$s</string>
+    <string name="unnamed_video">Selected video</string>
+    <string name="output_hint">Saves locally in Movies/FossEdit. Keep this editor visible until saving finishes.</string>
+    <string name="privacy_warning">Test build: private-metadata removal is not verified yet. Exports may contain identifying tags. No network permission, ads or analytics.</string>
+    <string name="step_reading">Reading video</string>
+    <string name="step_preparing">Preparing export</string>
+    <string name="step_exporting">Exporting MP4</string>
+    <string name="step_checking">Checking MP4</string>
+    <string name="step_saving">Saving new file</string>
+    <string name="step_finishing">Finishing save</string>
+    <string name="step_cleaning">Cleaning temporary files</string>
+    <string name="step_cancelling">Stopping safely</string>
+    <string name="progress_percent">%1$d%% of this step</string>
+    <string name="progress_unknown">Amount unknown — progress is not estimated</string>
+    <string name="elapsed_time">Elapsed: %1$s</string>
+    <string name="video_ready">Video ready. Your original has not been changed.</string>
+    <string name="export_saved">Saved %1$s in Movies/FossEdit.</string>
+    <string name="task_cancelled">Cancelled. No finished export was saved.</string>
+    <string name="task_interrupted">Stopped because the editor was left. Keep FossEdit visible during export in this stage, then try again.</string>
+    <string name="error_title">Could not complete this action</string>
+    <string name="error_busy">Wait for the current task to stop before trying again.</string>
+    <string name="error_select_video">Import a video first.</string>
+    <string name="error_local_video">Choose a local video with the system file picker. Web links are not supported.</string>
+    <string name="error_read_video">The selected video could not be read. Check that it is downloaded locally and readable, then import it again.</string>
+    <string name="error_unsupported_video">This stage needs one SDR video track and at most one audio track, with a readable duration. HDR, protected or unusual multi-track files are not supported yet. Try a normal SDR camera clip.</string>
+    <string name="error_preview">This phone could not preview the video (Media3 code %1$s). Try another supported SDR clip.</string>
+    <string name="error_encode">This phone could not export this video without a format fallback (Media3 code %1$s). No lower-quality fallback was saved. Try another supported SDR clip.</string>
+    <string name="error_low_space">Not enough local storage to finish. Free some space and retry. Export needs temporary space as well as the new MP4; your original is unchanged.</string>
+    <string name="error_save">The new MP4 could not be saved. Check local storage and access to Movies, then retry.</string>
+    <string name="error_output_check">The temporary MP4 did not pass the basic video/audio check. It was not saved as a finished export.</string>
+    <string name="error_permission">On Android 8–9, allow storage access to save a new MP4 in Movies. Import uses access only to the file you select.</string>
+    <string name="error_cleanup">An unfinished file or temporary file could not be removed. Check Movies/FossEdit for incomplete files before retrying. The original was not changed.</string>
+    <string name="error_generic">The action failed safely. Check storage, reopen the app and retry with a supported local video.</string>
+    <string name="legacy_cleanup_notice">An interrupted export was cleaned up. Import your video again to retry.</string>
+    <string name="legal_summary">Copyright © 2026 FossEdit contributors. GPL-3.0-or-later. No warranty. You may share and modify this free software under its license.</string>
+    <string name="licenses">Licenses and source</string>
+    <string name="close">Close</string>
+</resources>

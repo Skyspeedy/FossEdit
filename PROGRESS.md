@@ -1,0 +1,125 @@
+# FossEdit progress
+
+## Current checkpoint
+
+- **Approval:** user approved **stage 1 only**, with the changes in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Stage 2 and all later implementations are not approved.
+- **Phase:** docs updated and checked first; stage-1 source, tests, manual workflow and phone instructions are drafted locally. Local JVM/preflight/workflow checks passed; the final source-upload audit is being recorded. No Android build/APK/phone-test result is claimed.
+- **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
+- **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
+- **Upload gate:** preliminary stage-1 source/CI/build-fix approval was given, but the required **file audit and new approval afterward** are still pending. No repository creation, push, remote build or source/APK upload has been performed. Never upload keys, passwords or the user's videos.
+- **Destination:** new **public `Skyspeedy/FossEdit`**, using **only standard GitHub-hosted runners**. Availability must be rechecked before creation; never overwrite an existing repository.
+- **Git:** local `main` repository configured with the approved GitHub identity (`Skyspeedy`) and its no-reply email. No remote is configured. Local checkpoint commit is pending the final file audit; no commit result is claimed yet.
+
+## Approved docs-first changes
+
+- [x] Narrow stage 1 to import/preview/new MP4, named actions, progress/cancel and clear errors.
+- [x] Move search/sorting and extra performance controls to stage 2.
+- [x] Add basic project saving in stage 2 for persistent undo; extend it in stage 3.
+- [x] Move all recovery-copy requirements to stage 5, after working stage-4 proxies.
+- [x] Limit stage-14 audio-export work to what captions need; general formats remain last/optional.
+- [x] Require project-persisted word timestamps/provenance and estimated labels for plain SRT.
+- [x] Require licensing/privacy/signing basics before early publication, not first in stage 20.
+- [x] Keep original requirements available in a lossless historical snapshot and make precedence explicit.
+- [x] Run updated doc checks before creating app code.
+
+## Stage status
+
+| Stage | Scope | Status |
+| --- | --- | --- |
+| 1 | Import, preview, new MP4; named actions; progress/cancel/errors | Local prototype/checks prepared; upload audit/approval, Android CI and phone test pending |
+| 2 | Basic saving/persistent undo/timeline; search/sorting/performance | Not started; wait for stage-1 phone test and stage-2 approval |
+| 3 | Autosave/full projects/storage/backup/relink | Not started |
+| 4 | Proxies; normal exports from originals | Not started |
+| 5 | Export controls/background tasks; recovery only after proxies | Not started |
+| 6 | Transforms/time edits/transitions | Not started |
+| 7 | Audio/sound effects/manual bleep | Not started |
+| 8 | Timed overlays | Not started |
+| 9 | Text styles/fonts | Not started |
+| 10 | Early release; licensing/privacy/signing basics already complete | Not started |
+| 11 | Keyframes/advanced audio/speed curves | Not started |
+| 12 | Effects/LUTs/masks/scope | Not started |
+| 13 | Editable captions, persisted word timing, templates/review/content | Not started |
+| 14 | Caption sources and caption-only audio preparation | Not started |
+| 15 | Background removal/optional AI search/auto-bleep | Not started |
+| 16 | Finished-video extraction/cut detection/frames | Not started |
+| 17 | Experimental burned-in text recovery | Not started |
+| 18 | Thumbnail maker | Not started |
+| 19 | Optional assistant/AI text-format adaptation | Not started |
+| 20 | Final release audit/optional mini game | Not started |
+| Last, optional | General extra formats/camera-original check | Not started; optional |
+
+All implementation stages require actual test/build records, a commit when Git author setup is available, and the user's phone test before proceeding. A successful CI build alone is not phone verification.
+
+## Approved stage-1 plan
+
+1. Check official docs and pin compatible Android/Kotlin/Compose/Media3/build versions. Add GPL notices and a simple Android 8+ dark/translatable/accessible/RTL-ready app.
+2. Implement typed named actions for one-video import, preview controls and new-MP4 export; never open the source for writing.
+3. Keep I/O off the UI thread. Show honest progress/current step, cancel safely, clean temporary/partial outputs where possible and show clear unsupported-media/low-storage/interruption errors. Final publishing is short and noncancellable; a saved receipt prevents late cancellation from falsely claiming nothing was saved. No search/sorting/projects/extra performance settings.
+4. Prepare a GitHub Actions debug APK workflow, tests/lint and phone-only source-upload/build/download/extract/install instructions. Ask before uploads/remote runs. No private media or credentials are needed in CI.
+5. Record what actually passed/failed, commit when possible, and stop for the RMX3834 test. Stage 1 may require keeping the editor visible; background export/notifications are stage 5.
+
+## Decisions and remaining risks
+
+| Topic | Current decision / boundary |
+| --- | --- |
+| Undo before full projects | Resolved by approval: basic saving in stage 2, full autosave/project management in stage 3. |
+| Recovery before proxies | Resolved: stage 4 proxies must work first; recovery copies and every protection move to stage 5. |
+| Stage-1 size/background work | Narrow scope approved. Stage 1 has progress/cancel and safe visible interruption; long background export/notifications arrive in stage 5. |
+| Search on system pickers | Search/sort starts stage 2, in app-owned UI. Android/provider UI cannot be controlled by FossEdit. |
+| Stage-14 M4A/WAV | Resolved: caption preparation only is approved there; no general audio-export menu. |
+| Word timing | Resolved: persist word timestamps/provenance in projects; plain-SRT-derived timing is labeled estimated. Precision still needs correction/review for auto-bleep. |
+| Early release compliance | Resolved: licensing/privacy/signing basics are mandatory before stage 10 publication. Stage 20 audits them again. |
+| Proxies/Original | Proxies remain opt-in; normal export uses originals. Stage-5 missing-original recovery is labeled, warned and never silent. |
+| Basic versus advanced audio/speed | Basic features stay stages 7/6; advanced controls/curves stay after stage 10, allocated to stage 11. |
+| Untrusted shaders | Future unresolved feasibility/security risk: validation/limits cannot guarantee no GPU driver crash. Agree on a defensible restricted interface before stage 13. |
+
+Other continuing risks: this is a long-term, large project; one phone cannot establish all Android 8+ compatibility; codec/HDR support is device-dependent; force-stop/reboot may interrupt work; metadata removal needs actual verification; Small transcription/background removal/heavy effects may be slow or hot; OCR/background fill and camera-original matching cannot prove or reconstruct lost information; F-Droid acceptance is conditional. Do not promise these work before testing.
+
+## Permissions and blockers
+
+- Stage-1 **local implementation is approved**. The public destination, standard-runner policy and no-reply commit identity are chosen. Audit the exact prospective source upload, show the results, and obtain the required new approval **before any repository creation, upload/push or remote run**.
+- Local Git configuration/commit is permitted with the approved GitHub identity and no-reply address. Never expose a saved credential or invent an author.
+- Java/Javac, Git and GitHub CLI are available locally; Gradle/Kotlin CLI are not installed and no Android SDK is configured. The requested APK build will use GitHub Actions, not an assumed local Android build.
+- No user video is needed for automated CI. Phone media testing stays on the RMX3834.
+- Release keys/passwords stay outside Git/Actions uploads. Ephemeral CI debug keys may require uninstalling an older test APK before installing a later one; this is not a release-signing plan.
+
+## Evidence log
+
+### Original split checkpoint (before this approval)
+
+- All 224 original lines were read before the initial work.
+- The previous split's local checks passed: 201 nonblank original lines were present verbatim, 20 numbered stages existed, relative links resolved and the workspace was documentation-only.
+- These historical checks were not app builds/tests. They predate the explicitly approved timing changes and source-to-snapshot move.
+
+### Approved revision / docs-first checkpoint
+
+- Documentation updates: written before any app implementation.
+- Local read-only Python assertion checks **passed before app code was created**: original snapshot SHA-256/224-line count unchanged; all relative Markdown links resolve; 20 stages retained; search/performance moved to stage 2; recovery moved out of stage 3 to stage 5; caption-only export and estimated word timing recorded.
+- Android build/lint/unit tests/APK install/phone tests: not run; no APK exists yet.
+- Uploads/remote workflow runs: none.
+- Commit: none yet.
+
+### Stage-1 local implementation / validation — 2026-12-30
+
+- Tool/version decisions and official references: [BUILD-NOTES.md](BUILD-NOTES.md). AGP **8.13.2**, Gradle **8.13**, OpenJDK **17**, Kotlin/Compose compiler **2.3.21**, compile/target SDK **36**, build tools **35.0.0**, Compose BOM **2026.03.00**, Media3 **1.11.2**. No Android Gradle build has run locally or remotely.
+- Local test host: Termux/aarch64, OpenJDK **17.0.21.1**. Kotlin compiler/test-only JARs were downloaded over HTTPS from Maven Central and checked against its published checksums (SHA-1 where stronger sidecars were absent). They and compiled test output stay outside the source repository. No Android SDK/Gradle installation or user video was needed for these JVM checks.
+- Implemented source: one-file picker read access; Media3 play/pause/seek; separate temporary H.264/AAC MP4 export and basic output checks; new app-owned Movies/FossEdit destination; per-step progress/cancel; cleanup; safe-code errors; lifecycle interruption; atomic cancel/final-publish boundary. These describe the **source design**, not proven device behavior.
+- Added project GPL notices/original vector artwork, exact official GPL/Apache license text, in-app license/source viewer, truthful [privacy notice](PRIVACY.md), no-network-permission manifest, debug-signing boundaries, manual-only standard-runner CI and [phone-only instructions](PHONE-ONLY.md). Production signing, full dependency/privacy audit and metadata removal verification are not finished or claimed.
+
+| Executed check | Actual result |
+| --- | --- |
+| Kotlin 2.3.21 `K2JVMCompiler` → JVM 17 for action/model/domain and unit-test sources; `JUnitCore` for `Stage1PolicyTest` + `TaskControlTest` | **Passed: 16 tests**. Covers typed action validation, progress, safe generated names, stage-1 input policy, byte copying/cancel/I/O failure, time formatting and concurrent cancel-versus-commit. Does **not** compile/test the Android UI/media implementation. An optional terminal-color native-library warning on Termux did not prevent compilation or tests (exit 0). |
+| `python -m unittest discover -s tools -p 'test_*.py' -v` | **Passed: 7 tests**, including synthetic secret/contact/path detection and Git inventory checks. No actual credentials/media used. |
+| `actionlint` **1.7.12** on `.github/workflows/android-stage1.yml` (`-shellcheck=`; shellcheck not installed) | **Passed**. Tool downloaded from the official release and matched its published SHA-256. Shell commands have not been executed on an Android build runner. |
+| Python AST syntax; independent parsed-YAML assertions | **Passed**: scripts parse; only manual dispatch; `ubuntu-24.04`; read-only contents permission; explicit distribution-file upload allowlist. |
+| Artifact-preparation dry run in an isolated temporary folder with a synthetic non-APK payload | **Passed**: six expected files only, matching checksum and exact-source pointer. This is **not** an APK/signature/package-permission test. |
+| License text compared with official GNU/Apache URLs | **Passed**: both exact UTF-8 texts match. |
+| Four pinned Actions refs compared with official release-tag commits | **Passed**, including dereferencing the annotated Gradle-actions tag. |
+| Source preflight (XML/local links/original hash/20 stages/manual runner/no supplied secrets) | Passed during local iteration; final Git inventory review and post-commit rerun are recorded in [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md). Heuristic detection is not a guarantee of no undiscovered secret. |
+
+### Not run / next gate
+
+- **Not run:** Android Gradle unit-test task, Android lint, debug/release APK build, built-APK permission/license/signature checks, emulator/device install, video import/preview/export, A/V sync/orientation, cancellation/provider cleanup/low-space behavior on Android, process interruption, accessibility/RTL testing.
+- No GitHub repository has been created; no source/APK has been uploaded; no remote workflow has run. No APK, artifact URL or phone-test success exists.
+- Review [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md), then obtain the user's **required new approval** before creating public `Skyspeedy/FossEdit`, pushing the reviewed source or running standard GitHub-hosted CI. Do not infer this approval from permission to prepare code or configure a local author.
+- After approved CI/build fixes, provide the real successful run/artifact link and stop for the user's RMX3834 / Android 15 tests. Do not start stage 2.
