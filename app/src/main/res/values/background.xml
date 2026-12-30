@@ -16,4 +16,5 @@
     <string name="error_background">Could not start background work. Open FossEdit, check battery restrictions and retry. Android limits background time.</string>
     <string name="error_timeout">Background time ran out. Check the destination before retrying. Try a shorter project.</string>
     <string name="error_interruption">The last task was interrupted. Check the destination before retrying. An unfinished backup may need removal in Files.</string>
+    <string name="error_receipt">Could not clear the task status. Check the destination and available space. The next launch may show an interruption warning.</string>
 </resources>

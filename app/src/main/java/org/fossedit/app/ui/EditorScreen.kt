@@ -344,6 +344,7 @@ private fun messageText(message: UserMessage): String {
             Problem.BACKGROUND_START -> R.string.error_background
             Problem.TASK_TIMEOUT -> R.string.error_timeout
             Problem.TASK_INTERRUPTED -> R.string.error_interruption
+            Problem.TASK_RECEIPT -> R.string.error_receipt
             else -> R.string.error_generic
         })
         message.savedName != null -> stringResource(R.string.export_saved, message.savedName)

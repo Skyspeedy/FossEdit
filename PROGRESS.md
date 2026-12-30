@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Android 15 emulator checks passed for stages 2, 3, 4 and 5A. Stage 5B signed build #9 verified. Checking background work on Android 15. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Android 15 emulator checks passed for stages 2, 3, 4 and 5A. Skip 5B #9 due to a stuck cancellation panel; testing a fix. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -33,7 +33,7 @@
 | 3 | Autosave/full projects/storage/backup/relink | Signed #5 verified; emulator storage test passed; phone tests pending |
 | 4 | Proxies; normal exports from originals | Signed #6 verified; Android 15 emulator passed, phone checks pending |
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
-| 5B | Background export, notifications and interruption handling | Signed #9 verified; device checks pending |
+| 5B | Background export, notifications and interruption handling | #9 cancellation failed on emulator; fix in progress |
 | 5C | Protected recovery choices after proxies | Follows 5B |
 | 6 | Transforms/time edits/transitions | Not started |
 | 7 | Audio/sound effects/manual bleep | Not started |
@@ -292,3 +292,5 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - [Manual run #9](https://github.com/Skyspeedy/FossEdit/actions/runs/52840531171) passed on the standard hosted runner, source `9eae18b797e60d1cbab964974c4cda4eb94ec9e3`. [Download 5B #9](https://github.com/Skyspeedy/FossEdit/actions/runs/52840531171/artifacts/18278721610) (expires 2027-01-13 21:13 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52840531171/artifacts/18278631868): **76 tests passed**, none failed or ignored. Lint: 0 errors, 38 warnings and 2 hints. The interruption flag uses synchronous preference writes on the I/O dispatcher.
 - Verified distribution inventory, licenses, source, integrity, checksum, package `org.fossedit.app.debug`, version **20009**, single pinned v2/v3 signer, permissions and private service flags. APK **15,493,552 bytes**, SHA-256 `099727aa060c0be10923ef02c21e5442d7d5afe4d86df0bb10b0d0b8c70681db`.
 - Prepared the #8 → #9 `background` suite. Local synthetic controls verified foreground type recognition, cleanup failure detection and restoration of a temporary timeout on test failure. A doubled FFmpeg control had 384 frames and retained the one-pixel detail at 2 and 10 seconds. App results require the emulator run.
+- [Android 15 #8 → #9](https://github.com/Skyspeedy/FossEdit/actions/runs/52841921326), harness `89baf435eb35942305735ba59e689f9a384e33fa`: denying notifications still allowed an export, Home and a running media-processing foreground service. **Failed** after the in-app Cancel tap: the progress panel stayed on Stopping safely. No cleanup, notification-cancel, force-stop, timeout or completion pass claimed.
+- Reproduced in a JVM test using the pinned coroutines 1.10.2: the cleanup write ran but the cancelled coroutine never reached the service-release callback. A combined non-cancellable context and dispatcher switch still checks cancellation when returning to the editor. Nest the I/O switch inside the non-cancellable scope, and warn if clearing the status fails.

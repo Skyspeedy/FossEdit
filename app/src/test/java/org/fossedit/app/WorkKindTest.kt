@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.fossedit.app
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.WorkKind
 import org.fossedit.app.domain.WorkOutcome
+import org.fossedit.app.domain.clearTaskReceipt
 import org.fossedit.app.domain.outcome
 import org.fossedit.app.model.EditorState
 import org.fossedit.app.model.Problem
@@ -14,6 +20,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkKindTest {
+    @Test fun cancelledJobCanStillReturnFromReceiptIoAndReleaseItsService() = runBlocking {
+        val editor = Thread.currentThread()
+        for (writeFails in listOf(false, true)) {
+            var receiptThread: Thread? = null
+            var finishedOn: Thread? = null
+            var cleared: Boolean? = null
+            val job = launch(start = CoroutineStart.UNDISPATCHED) {
+                try { awaitCancellation() }
+                finally {
+                    cleared = clearTaskReceipt {
+                        receiptThread = Thread.currentThread()
+                        if (writeFails) error("Simulated storage failure")
+                        true
+                    }
+                    finishedOn = Thread.currentThread()
+                }
+            }
+            job.cancelAndJoin()
+            assertNotNull(receiptThread)
+            assertNotSame(editor, receiptThread)
+            assertSame(editor, finishedOn)
+            assertEquals(!writeFails, cleared)
+        }
+    }
+
     @Test fun onlyExplicitLongActionsRequestServiceTime() {
         val source = LocalContentUri("content://example.test/video")
         val empty = EditorState()

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.fossedit.app.domain
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.model.EditorState
 import org.fossedit.app.model.UserMessage
@@ -24,6 +27,11 @@ enum class WorkKind(val mediaProcessing: Boolean) {
 }
 
 enum class WorkOutcome { FINISHED, FAILED, CANCELLED, PAUSED, SAVED_WITH_WARNING }
+
+/** Protect the return to the editor as well as the write. A dispatcher switch alone can cancel on return. */
+internal suspend fun clearTaskReceipt(clear: () -> Boolean) = withContext(NonCancellable) {
+    withContext(Dispatchers.IO) { runCatching(clear).getOrDefault(false) }
+}
 
 /** A service completing without an MP4 or with missing inputs must not announce success. */
 fun WorkKind.outcome(message: UserMessage?, paused: Boolean, missing: Boolean): WorkOutcome = when {

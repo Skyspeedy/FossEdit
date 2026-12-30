@@ -46,6 +46,7 @@ import org.fossedit.app.domain.PreviewStatus
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.Usage
 import org.fossedit.app.domain.WorkKind
+import org.fossedit.app.domain.clearTaskReceipt
 import org.fossedit.app.domain.retainProxies
 import org.fossedit.app.media.MediaPlan
 import org.fossedit.app.media.Mp4Exporter
@@ -824,8 +825,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             } finally {
                 if (work != null) {
                     mutableState.update { it.copy(task = it.task?.copy(cancellable = false)) }
-                    withContext(NonCancellable + Dispatchers.IO) {
-                        runCatching { receipt.edit().remove("active").commit() }
+                    val clearedReceipt = clearTaskReceipt { receipt.edit().remove("active").commit() }
+                    if (!clearedReceipt && state.value.message?.problem == null) {
+                        mutableState.update { it.copy(message = UserMessage(problem = Problem.TASK_RECEIPT,
+                            savedName = control.savedName)) }
                     }
                     work.finish(state.value.message, pausingProxy)
                 }

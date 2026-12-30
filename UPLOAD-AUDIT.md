@@ -2,6 +2,7 @@
 
 ## Stage 5B — user-started local tasks
 
+- Reviewed the #9 cancellation repair, its synthetic coroutine regression, failure label and test records. The receipt contains only the interrupted flag. No new dependency, permission, signing or workflow changes. Verified that the regression failed with the previous dispatcher switch.
 - Reviewed lifecycle ownership, progress and result notifications, one-time notification permission, background startup, cancel/commit races, timeouts, cleanup, error strings, original vector, JVM and Python tests, manifest checks, package labels and docs. The private service uses only `mediaProcessing` and `dataSync`. Manifest changes allow foreground services and these two types, optional notifications and a bounded CPU wake lock. Source and packaged checks reject other services and unexpected permissions, including network access. Private media remains non-grantable. Notifications contain task status only, with a random cancel action per job. No job contents, identifiers, media or paths in the interruption flag.
 - The build workflow, Gradle and packaging changes are stage/version labels. No signer, dependency, runner, environment or artifact inventory changes. Reviewed public source and synthetic checks only; no APKs, backups, generated files, private records or credentials belong in this upload.
 
