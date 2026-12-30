@@ -99,6 +99,15 @@ def main() -> int:
     permissions = manifest.findall("uses-permission")
     if any(p.get(ANDROID + "name") != "android.permission.WRITE_EXTERNAL_STORAGE" or p.get(ANDROID + "maxSdkVersion") != "28" for p in permissions):
         problems.append("Unexpected application permission")
+    application = manifest.find("application")
+    if application is None or application.get(ANDROID + "allowBackup") != "false" or application.get(ANDROID + "fullBackupContent") != "false" or application.get(ANDROID + "dataExtractionRules") != "@xml/data_extraction_rules":
+        problems.append("Explicit no-backup application configuration required")
+    rules = ET.parse(ROOT / "app/src/main/res/xml/data_extraction_rules.xml").getroot()
+    domains = {"root", "file", "database", "sharedpref", "external", "device_root", "device_file", "device_database", "device_sharedpref"}
+    for mode in ["cloud-backup", "device-transfer"]:
+        section = rules.find(mode)
+        if section is None or {node.get("domain") for node in section.findall("exclude") if node.get("path") == "."} != domains:
+            problems.append("All app-data domains must be excluded from backup/transfer")
     workflow = (ROOT / ".github/workflows/android-stage1.yml").read_text()
     if "workflow_dispatch:" not in workflow or re.search(r"^\s*(push|pull_request|pull_request_target|schedule):", workflow, re.M):
         problems.append("Workflow must be manual-only")
