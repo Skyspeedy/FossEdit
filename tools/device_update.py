@@ -95,6 +95,12 @@ def ui():
     return list(tree.iter('node'))
 
 
+def editor_focused():
+    # On API 35 the focus line is part of the display state. The windows-only dump can omit it.
+    focus = [line for line in shell('dumpsys', 'window').splitlines() if 'mCurrentFocus=' in line]
+    return len(focus) == 1 and bool(re.search(r'\bu0 ' + re.escape(PACKAGE) + r'[/}]', focus[0]))
+
+
 def failure_category():
     # Disposable, synthetic emulator only. Do not forward logs, exception messages, paths or UI values.
     if shell('getprop', 'ro.build.version.sdk') != '35' or not any(
@@ -106,8 +112,7 @@ def failure_category():
         alive = False
     print('FossEdit process still present:', alive)
     print('Emulator awake:', 'mWakefulness=Awake' in shell('dumpsys', 'power'))
-    windows = shell('dumpsys', 'window', 'windows')
-    print('Editor window focused:', any('mCurrentFocus=' in line and PACKAGE in line for line in windows.splitlines()))
+    print('Editor window focused:', editor_focused())
     events = shell('logcat', '-b', 'main', '-d', '-t', '400', 'ExoPlayerImplInternal:E', 'MediaCodec:E', '*:S')
     for kind in ['Playback error', 'Renderer error', 'Source error', 'DecoderInitializationException',
                  'VideoFrameProcessingException', 'IllegalClippingException', 'CodecException', 'OutOfMemoryError',

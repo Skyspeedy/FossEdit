@@ -4,7 +4,7 @@ import hashlib
 import os
 import re
 import subprocess as sp
-from device_update import (DEVICE_MOVIE, PACKAGE, REPO, SERIAL, import_chart, install, invoke,
+from device_update import (DEVICE_MOVIE, PACKAGE, REPO, SERIAL, editor_focused, import_chart, install, invoke,
                            launch, locate, read_export, shell, tap)
 
 
@@ -55,7 +55,9 @@ def preview(mode, draft=False):
         raise RuntimeError('Expected disposable emulator')
     label = 'Framing preview at the playhead' if draft else 'Video preview'
     rows = locate('Framing preview at the playhead' if draft else 'Audio peaks near the playhead', snapshot=True)
-    if not any('mCurrentFocus=' in line and PACKAGE in line for line in shell('dumpsys', 'window', 'windows').splitlines()):
+    if not rows or rows[0].get('package') != PACKAGE:
+        raise RuntimeError('Wrong foreground UI root')
+    if not editor_focused():
         raise RuntimeError('Wrong foreground window')
     boxes = {n.get('content-desc') or n.get('text'): [int(v) for v in re.findall(r'\d+', n.get('bounds', ''))]
              for n in rows if n.get('package') == PACKAGE}
@@ -71,12 +73,23 @@ def preview(mode, draft=False):
     else:
         raise RuntimeError('Missing video region')
     if not 330 <= height <= 370 or abs(centre - 540) > 10 or top < 0:
+        print('Test layout: height, horizontal centre, top:', height, centre, top)
         raise RuntimeError('Unexpected test layout')
     width = round(height * (9 / 16 if mode == 'rotated' else 1))
     image = sp.run(['adb', '-s', SERIAL, 'exec-out', 'screencap', '-p'], capture_output=True,
                    timeout=15, check=True).stdout
     pixels = rgb_frame(['-i', 'pipe:0'], f'crop={width}:{height}:{centre - width // 2}:{top},', image)
-    pattern(pixels, mode)
+    try:
+        pattern(pixels, mode)
+    except RuntimeError:
+        # Distinguish blank video from unexpected letterboxing without emitting any image data.
+        chart = [i // 3 for i in range(0, len(pixels), 3) if max(pixels[i:i + 3]) - min(pixels[i:i + 3]) > 120]
+        if chart:
+            xs = [i % 100 for i in chart]
+            print('Synthetic chart extent (%):', min(xs), chart[0] // 100, max(xs), chart[-1] // 100)
+        else:
+            print('Synthetic chart absent')
+        raise
     print('PASS: synthetic', mode, 'draft' if draft else 'player', 'pixel geometry')
 
 
