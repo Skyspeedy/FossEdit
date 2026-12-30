@@ -3,7 +3,7 @@
 <resources>
     <string name="app_name">FossEdit (test)</string>
     <string name="title">FossEdit</string>
-    <string name="stage_label">FossEdit · 5A test · %1$d</string>
+    <string name="stage_label">FossEdit · 5B test · %1$d</string>
     <string name="intro">Import a local video to start a project, or open one from this phone. Your originals stay unchanged.</string>
     <string name="import_video">Import video</string>
     <string name="export_mp4">Export a new MP4</string>
@@ -17,7 +17,7 @@
     <string name="position_description">%1$s of %2$s</string>
     <string name="position_text">%1$s / %2$s</string>
     <string name="unnamed_video">Selected video</string>
-    <string name="output_hint">Export: %1$s · Uses original footage, never preview proxies. Saves in Movies/FossEdit. Keep FossEdit visible until saving finishes.</string>
+    <string name="output_hint">Export: %1$s · Uses original footage, never preview proxies. Saves in Movies/FossEdit. Allow notifications to follow background progress and cancel.</string>
     <string name="privacy_warning">Test build: private-metadata removal is not verified yet. Exports may contain identifying tags. No network permission, ads or analytics.</string>
     <string name="step_reading">Reading video</string>
     <string name="step_preparing">Preparing export</string>

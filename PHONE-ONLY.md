@@ -63,6 +63,14 @@ Build #7 showed a preview error with the End handle in an Android 15 emulator. F
 3. Keep the editor visible and tap **Export a new MP4**. In Movies/FossEdit check the new file’s size, dimensions and playback, including sound and orientation. A frame cap may produce fewer frames; bitrate and size are estimates. Check **Reset to Original → Apply** independently for export and proxies. A higher setting cannot restore lost detail.
 4. Try an unmodified H.264 clip and then trim just its end. Compare the copy or re-encode message and play each file to the end in another player. Trim the start into a moving scene and check that no earlier frames play. Check H.265 only if offered. Use a disposable HDR clip if available: detected HDR should show an explanation. Check cancellation. Verify the original and edit history are intact.
 
+## Test stage 5B — background tasks
+
+1. Install the verified 5B APK as an **update**. Reopen a saved project. Check Undo and Redo. Use a disposable local SDR clip with sound and tap **Duplicate** a few times so export takes long enough to switch apps.
+2. Tap **Export a new MP4**. If Android asks, tap **Allow** for notifications. Wait for **You can switch apps**, press Home, and pull down the notification shade. Check the task and progress. Expand the notification and tap **Cancel**. Return to FossEdit and check for a cancellation message. Look in **Movies → FossEdit** for any unexpected output. Cancellation ends once publishing starts.
+3. Start again. Press Home and lock the screen for a while. When finished, tap the notification. Play the whole new MP4. Check the picture, sound, order, length and unchanged original. Try generating a preview proxy in the background too. Notifications should not show file or project names.
+4. In Android **Settings → Apps → FossEdit (test) → Notifications**, switch notifications off. Export again. Check for the in-app notice, press Home, return and try **Cancel**. Restore your preferred notification setting.
+5. Optional interruption test: during another disposable export, use Android **Settings → Apps → FossEdit (test) → Force stop**. Reopen, check the interruption message, saved edits and Undo. Check the destination before retrying. **Do not clear storage or uninstall.** Android can stop work early, and a force-stopped app cannot send a completion alert.
+
 Record **pass / fail / not tested** for each step and any safe error code. No personal media, filenames, device logs or secrets are needed. Keep each part’s results separate.
 
 ## Owner: building from the phone

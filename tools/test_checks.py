@@ -5,14 +5,35 @@ import sys
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 import check_source
+from task_manifest import ANDROID, valid_task_service
 
 
 class SourceCheckTest(unittest.TestCase):
+    def test_packaged_task_service_must_be_internal_and_limited_to_selected_types(self):
+        app = ET.Element('application')
+        service = ET.SubElement(app, 'service', {ANDROID + 'name': 'org.fossedit.app.TaskService',
+                                ANDROID + 'exported': 'false', ANDROID + 'foregroundServiceType': '0x00002001'})
+        self.assertTrue(valid_task_service(app, packaged=True))
+        service.set(ANDROID + 'exported', 'true')
+        self.assertFalse(valid_task_service(app, packaged=True))
+        service.set(ANDROID + 'exported', 'false')
+        for types in ['dataSync', 'dataSync|mediaProcessing|camera', '0x00002003', '']:
+            service.set(ANDROID + 'foregroundServiceType', types)
+            self.assertFalse(valid_task_service(app, packaged=True))
+        service.set(ANDROID + 'foregroundServiceType', 'mediaProcessing|dataSync')
+        self.assertTrue(valid_task_service(app, packaged=True))
+        other = ET.SubElement(app, 'service', {ANDROID + 'name': 'org.fossedit.app.OtherService'})
+        self.assertFalse(valid_task_service(app, packaged=True))
+        app.remove(other)
+        ET.SubElement(service, 'intent-filter')
+        self.assertFalse(valid_task_service(app, packaged=True))
+
     def test_detects_synthetic_token(self):
         synthetic = "gh" + "p_" + "x" * 36
         self.assertIn("possible credential/private key", check_source.private_issues(synthetic))

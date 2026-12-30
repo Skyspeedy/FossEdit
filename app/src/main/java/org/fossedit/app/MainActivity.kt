@@ -19,12 +19,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.actions.LocalContentUri
+import org.fossedit.app.domain.WorkKind
 import org.fossedit.app.model.Problem
 import org.fossedit.app.ui.EditorScreen
 
 @OptIn(UnstableApi::class)
 class MainActivity : ComponentActivity() {
-    private val editor: EditorViewModel by viewModels()
+    private val session: EditorWindow by viewModels()
+    private val editor get() = session.editor
 
     private val picker = registerForActivityResult(object : ActivityResultContracts.OpenDocument() {
         override fun createIntent(context: Context, input: Array<String>): Intent =
@@ -33,12 +35,35 @@ class MainActivity : ComponentActivity() {
         if (uri != null) {
             val source = runCatching { LocalContentUri(uri.toString()) }.getOrNull()
             if (source == null) editor.report(Problem.LOCAL_VIDEO)
-            else editor.submit(EditorAction.ImportVideo(source))
+            else dispatch(EditorAction.ImportVideo(source))
         }
     }
 
     private val legacyStorage = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) exportSelected() else editor.report(Problem.PERMISSION)
+    }
+
+    private val notices = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        // Permission affects notification visibility, not eligibility for local work.
+        val pending = session.pending
+        session.pending = null
+        if (pending != null) editor.submit(pending)
+    }
+
+    private fun dispatch(action: EditorAction) {
+        if (session.pending != null) return
+        val current = editor.state.value
+        if (Build.VERSION.SDK_INT >= 33 && current.task == null && WorkKind.forAction(action, current) != null &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            val prefs = getSharedPreferences("editor", MODE_PRIVATE)
+            if (!prefs.getBoolean("noticesAsked", false)) {
+                prefs.edit().putBoolean("noticesAsked", true).apply()
+                session.pending = action
+                notices.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+        }
+        editor.submit(action)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,15 +73,16 @@ class MainActivity : ComponentActivity() {
         val buildNumber = packageManager.getPackageInfo(packageName, 0).versionCode
         setContent {
             val state by editor.state.collectAsStateWithLifecycle()
-            DisposableEffect(state.task != null) {
-                if (state.task != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val keepScreen = state.task != null && !state.background
+            DisposableEffect(keepScreen) {
+                if (keepScreen) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             }
             EditorScreen(
                 state = state,
                 buildNumber = buildNumber,
                 player = editor.player,
-                onAction = editor::submit,
+                onAction = ::dispatch,
                 onImport = { picker.launch(arrayOf("video/*")) },
                 onExport = {
                     if (Build.VERSION.SDK_INT <= 28 &&
@@ -70,7 +96,7 @@ class MainActivity : ComponentActivity() {
 
     private fun exportSelected() {
         val state = editor.state.value
-        state.project?.let { editor.submit(EditorAction.ExportMp4(it.id, it.revision, state.output)) }
+        state.project?.let { dispatch(EditorAction.ExportMp4(it.id, it.revision, state.output)) }
             ?: editor.report(Problem.SELECT_VIDEO)
     }
 

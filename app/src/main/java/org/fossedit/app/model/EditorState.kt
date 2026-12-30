@@ -56,6 +56,7 @@ enum class Problem {
     BACKUP, RESTORE, COPY, RELINK, CACHE_CHANGED, DELETE_PROJECT, BACKUP_CLEANUP, PRIVATE_COPY,
     PROXY_BUILD, PROXY_LIMIT, PROXY_CHECK, PROXY_LOST, CACHE_CLEANUP,
     OUTPUT_SETTINGS, HDR_VIDEO,
+    BACKGROUND_START, TASK_TIMEOUT, TASK_INTERRUPTED,
 }
 
 /** Contains safe codes only, never raw exceptions, credentials or personal paths. */
@@ -90,6 +91,8 @@ data class EditorState(
     val output: OutputSettings = OutputSettings(),
     val task: TaskProgress? = null,
     val taskStartedMs: Long = 0,
+    val background: Boolean = false,
+    val notifications: Boolean = false,
     val playing: Boolean = false,
     val positionMs: Long = 0,
     val previewReady: Boolean = false,

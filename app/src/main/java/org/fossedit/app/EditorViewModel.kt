@@ -45,6 +45,7 @@ import org.fossedit.app.domain.PreviewOptions
 import org.fossedit.app.domain.PreviewStatus
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.Usage
+import org.fossedit.app.domain.WorkKind
 import org.fossedit.app.domain.retainProxies
 import org.fossedit.app.media.MediaPlan
 import org.fossedit.app.media.Mp4Exporter
@@ -77,6 +78,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private var taskJob: Job? = null
     private var taskControl: TaskControl? = null
     private var interrupted = false
+    private var backgroundWork: BackgroundWork? = null
+    private val receipt by lazy { application.getSharedPreferences("active-task", 0) }
     private var visible = true
     private var cleared = false
     private var needsPrepare = false
@@ -156,6 +159,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             val cleaned = exporter.cleanInterrupted() or withContext(Dispatchers.IO) {
                 library.cleanInterrupted() or editingCache(application).proxies.cleanInterrupted()
             }
+            val unfinished = withContext(Dispatchers.IO) {
+                val pending = receipt.getBoolean("active", false)
+                if (pending) receipt.edit().remove("active").commit()
+                pending
+            }
             val recent = withContext(Dispatchers.IO) {
                 val prefs = application.getSharedPreferences("resume", 0)
                 val id = prefs.getString("project", null)
@@ -177,7 +185,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                             .putLong("position", selection.second).apply()
                     }
             }
-            if (cleaned) UserMessage(cleaned = true) else null
+            val prior = EditorSession.takeResult()
+            when {
+                unfinished -> UserMessage(problem = Problem.TASK_INTERRUPTED)
+                prior != null -> prior
+                cleaned -> UserMessage(cleaned = true)
+                else -> null
+            }
         }
         viewModelScope.launch {
             while (isActive) {
@@ -205,6 +219,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     fun submit(action: EditorAction) {
         if (cleared) return
         val current = state.value
+        val longTask = WorkKind.forAction(action, current)
         if (current.task?.isProxy == true && (action == EditorAction.PauseProxies || action == EditorAction.SetPreviewPlaying(true))) {
             if (current.task.cancellable) {
                 mutableState.update { it.copy(proxiesPaused = true) }
@@ -239,7 +254,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             is EditorAction.BuildProxies -> {
                 val project = current.project ?: return
                 if (project.id != action.projectId || project.revision != action.revision) return
-                runTask(TaskStep.CHECKING_LINKS) { control ->
+                runTask(TaskStep.CHECKING_LINKS, kind = longTask) { control ->
                     stopForSourceChange()
                     mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false, proxySettings = action.settings) }
                     val invalid = checkSources(project)
@@ -306,13 +321,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (cleared) UserMessage(freed = action.shown.total) else UserMessage(problem = Problem.CACHE_CHANGED)
             }
-            is EditorAction.Backup -> runTask(TaskStep.BACKING_UP) { control ->
+            is EditorAction.Backup -> runTask(TaskStep.BACKING_UP, kind = longTask) { control ->
                 val project = requireNotNull(current.project)
                 withContext(Dispatchers.IO) { transfers.backup(project, action, control, ::updateProgress) }
                 UserMessage(backupSaved = true)
             }
             is EditorAction.Restore, is EditorAction.Relink, is EditorAction.CopyProject ->
-                runTask(if (action is EditorAction.Restore) TaskStep.RESTORING else TaskStep.READING) { control ->
+                runTask(if (action is EditorAction.Restore) TaskStep.RESTORING else TaskStep.READING, kind = longTask) { control ->
                     transfer(current, action, control)
                     if (action is EditorAction.Restore) UserMessage(restored = true) else null
                 }
@@ -327,7 +342,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 load(project, missing, current.positionMs)
                 if (missing.isEmpty()) UserMessage(sourcesRestored = true) else null
             }
-            is EditorAction.ImportVideo -> runTask(TaskStep.READING) { control ->
+            is EditorAction.ImportVideo -> runTask(TaskStep.READING, kind = longTask) { control ->
                 if (current.project?.keepCopies == true && current.unavailable.isEmpty()) {
                     transfer(current, action, control)
                     return@runTask null
@@ -411,7 +426,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 val project = current.project
                 if (project == null || project.clips.isEmpty() || project.id != action.projectId ||
                     project.revision != action.revision) { report(Problem.SELECT_VIDEO); return }
-                runTask(TaskStep.CHECKING_LINKS) { control ->
+                runTask(TaskStep.CHECKING_LINKS, kind = longTask) { control ->
                     val missing = checkSources(project)
                     if (missing.isNotEmpty()) {
                         load(project, missing, current.positionMs)
@@ -692,11 +707,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         updatePlayhead()
         player.stop()
         needsPrepare = state.value.project != null
-        cancelTask(hidden = true)
+        if (backgroundWork == null) cancelTask(hidden = true)
     }
 
     fun onEditorVisible() {
         visible = true
+        if (state.value.background) mutableState.update { it.copy(notifications = TaskService.visibleNotices(getApplication())) }
         if (needsPrepare && state.value.task == null) {
             if (state.value.proxies.isNotEmpty()) verifyProxyPlayback(play = false) else preparePreview()
         }
@@ -745,9 +761,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         taskJob?.cancel()
     }
 
+    internal fun stopBackground(task: BackgroundWork) {
+        if (task === backgroundWork) cancelTask(hidden = false)
+    }
+
     private fun runTask(
         step: TaskStep,
         cancellable: Boolean = true,
+        kind: WorkKind? = null,
         block: suspend (TaskControl) -> UserMessage?,
     ) {
         if (mutableState.value.task != null) { report(Problem.BUSY); return }
@@ -755,16 +776,32 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         interrupted = false
         val control = TaskControl(cancellable)
         taskControl = control
+        val work = kind?.let { BackgroundWork(this, it) }
+        backgroundWork = work
+        val previous = if (step == TaskStep.CHECKING_LINKS && kind == null) state.value.message else null
         mutableState.update { it.copy(task = TaskProgress(step, cancellable = cancellable),
             taskStartedMs = SystemClock.elapsedRealtime(), message = null) }
         val execution = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
+                if (work != null) {
+                    val app = getApplication<Application>()
+                    work.start(app)
+                    control.checkCancelled()
+                    val notices = withContext(Dispatchers.IO) {
+                        if (!receipt.edit().putBoolean("active", true).commit()) throw MediaFailure(Problem.BACKGROUND_START)
+                        TaskService.visibleNotices(app)
+                    }
+                    mutableState.update { it.copy(background = true, notifications = notices) }
+                    control.checkCancelled()
+                }
                 val message = block(control)
                 mutableState.update {
-                    if (it.message?.problem == Problem.PROJECT_SYNC) it else it.copy(message = message ?: it.message)
+                    if (it.message?.problem == Problem.PROJECT_SYNC) it else it.copy(message = message ?: it.message ?: previous)
                 }
             } catch (_: CancellationException) {
-                if (!pausingProxy) {
+                if (work?.stopReason != null) {
+                    mutableState.update { it.copy(message = UserMessage(problem = work.stopReason, savedName = control.savedName)) }
+                } else if (!pausingProxy) {
                     mutableState.update { it.copy(message = control.savedName?.let { name -> UserMessage(savedName = name) }
                         ?: UserMessage(cancelled = !interrupted, interrupted = interrupted)) }
                 }
@@ -785,9 +822,17 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             } catch (_: Exception) {
                 mutableState.update { it.copy(message = UserMessage(problem = Problem.GENERIC, savedName = control.savedName)) }
             } finally {
+                if (work != null) {
+                    mutableState.update { it.copy(task = it.task?.copy(cancellable = false)) }
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        runCatching { receipt.edit().remove("active").commit() }
+                    }
+                    work.finish(state.value.message, pausingProxy)
+                }
+                backgroundWork = null
                 taskJob = null
                 taskControl = null
-                mutableState.update { it.copy(task = null, taskStartedMs = 0) }
+                mutableState.update { it.copy(task = null, taskStartedMs = 0, background = false, notifications = false) }
                 if (!cleared && visible && needsPrepare) preparePreview()
                 if (!cleared && visible && playAfterCheck && state.value.message == null && player.mediaItemCount > 0) {
                     if (player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)

@@ -35,6 +35,10 @@ No index or archive schema change. Only ExoPlayer can take a map from original r
 
 The original track format and sync sample at a proposed single cut are read from the source on demand. Export and preview quality choices are independent, reset on reopening and do not consume undo steps. They add no fields to project records or archives. Stage 4 quick previews retain their source-content keys. Other preview sizes, frame caps and bitrate targets have separate derived keys, still verified against the active source and completed proxy bytes.
 
+## Stage 5B background task lifetime
+
+The editor and one active foreground task share the same in-memory project and cancellation boundary. The window may close without losing an active task. No job is serialized in the project index, undo records or backup. A separate private boolean records unfinished work, not enough information to reconstruct or repeat it. On restart, check owned pending files, report interruption and reopen saved edits. A provider-created backup interrupted by a process kill may need manual removal. Never assume an interrupted publication failed: check for a finished output first.
+
 ## Future update gate
 
 1. Keep the frozen fixtures in [ProjectStoreTest.kt](app/src/test/java/org/fossedit/app/ProjectStoreTest.kt). Add a fixture for every distributed schema and test old projects with edits and redo, missing files, interruption and a second reopen after saving. Do not regenerate old fixtures with the new writer.

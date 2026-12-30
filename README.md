@@ -1,4 +1,4 @@
-# FossEdit — stage 5A prototype
+# FossEdit — stage 5B prototype
 
 An open-source Android video editor in small, user-tested stages. **This is a test build, not a finished editor or an F-Droid release.** Working name and application ID are not cleared for a public production release.
 
@@ -16,10 +16,10 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 - Preview the ordered cuts with play, pause and seeking. The first piece sets the canvas; other video fits inside it without cropping.
 - **5A:** **Export settings** shows the resolution, frame rate, bitrate, codec, size and duration of each original on the timeline, when known. Adjust the short edge, frame-rate limit and target bitrate, or **Reset to Original → Apply**. **Preview → Proxy settings** has its own controls. Each defaults to Original. Changes last for the open project session; recheck settings if you change the first clip or add files.
 - Export a **new MP4** locally in **Movies/FossEdit**; the original is opened read-only. H.264 is the default. H.265 is selectable with compatible clips and devices; sound uses AAC. Check the confirmation for video sample copy or re-encoding when reported by Media3.
-- Honest per-step progress, safe cancellation, partial-output cleanup and clear errors.
+- **5B:** start an export, proxy job, private copy, backup or restore, then switch apps when the progress panel says you can. Allow notifications to follow progress, return, or cancel before publishing. With notifications off, use FossEdit to check the result or cancel.
 - Typed named actions shared by the buttons and future integrations; no AI integration now.
 
-**Sequence:** stage 5A adds quality controls. Background tasks and protected recovery choices follow separately in 5B and 5C. Pre-rendering needs measurements first. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
+**Sequence:** stage 5B adds background tasks. Protected recovery choices follow in 5C. Pre-rendering needs measurements first. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
 
 ## Get the APK using only your phone
 
@@ -33,7 +33,7 @@ The manual GitHub Actions workflow uses a standard GitHub-hosted Ubuntu runner a
 
 - Android **8+** (API 26); one tested phone does not establish compatibility with every Android version or codec.
 - Start with a short, ordinary SDR camera clip, one video track and at most one audio track. HDR/protected/ambiguous multi-track input is rejected rather than silently changed. Other formats depend on this phone's codecs.
-- Keep FossEdit visible during export. Leaving cancels unfinished cancellable work; the short final publishing step may finish if already started. A process kill does not resume export. Reopen saved work through **Projects**.
+- Android can interrupt long jobs. The app also stops background processing after five hours. A force-stop or process kill does not resume work. Reopen FossEdit to check for interruption and cleanup. Check the destination before retrying, as the short final publishing step may already have completed. Stay in FossEdit during actions that do not show the switch-apps message.
 - Original preserves the first canvas and sets no frame cap. Re-encoding uses automatic bitrate unless you set a target. A target is not an exact file size. Only a single unchanged-format video cut starting on a verified sync sample is eligible for video copy. Other cuts can need encoding. A failed hardware video encoder setup can retry in software under the same constraints. Format fallbacks are rejected; temporary output receives track, duration, dimension and selected frame-cap checks, not a full visual or privacy audit.
 - Temporary space **and** space for the new MP4 are required. Low-space checks are best-effort; cancellation/error cleanup failures are shown rather than hidden.
 - Default metadata removal is **not implemented/verified yet**. Treat test exports as potentially identifying. See [PRIVACY.md](PRIVACY.md).

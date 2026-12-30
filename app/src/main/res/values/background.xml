@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="channel_tasks">Local editing tasks</string>
+    <string name="notice_export">FossEdit · MP4 export</string>
+    <string name="notice_proxies">FossEdit · Preview copies</string>
+    <string name="notice_backup">FossEdit · Backup</string>
+    <string name="notice_restore">FossEdit · Restore</string>
+    <string name="notice_copy">FossEdit · Private copy</string>
+    <string name="notice_preparing">Preparing local work</string>
+    <string name="notice_finished">Finished. Tap to return to FossEdit.</string>
+    <string name="notice_saved_warning">File saved. Open FossEdit for a warning.</string>
+    <string name="notice_failed">Task interrupted or failed. Open FossEdit to check.</string>
+    <string name="background_active">You can switch apps. Tap the notification to return or cancel. Android can stop long tasks.</string>
+    <string name="notices_off">You can switch apps. Notifications are off. Return to FossEdit to check progress or cancel.</string>
+    <string name="error_background">Could not start background work. Open FossEdit, check battery restrictions and retry. Android limits background time.</string>
+    <string name="error_timeout">Background time ran out. Check the destination before retrying. Try a shorter project.</string>
+    <string name="error_interruption">The last task was interrupted. Check the destination before retrying. An unfinished backup may need removal in Files.</string>
+</resources>

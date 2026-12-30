@@ -9,6 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
+from task_manifest import PERMISSIONS, valid_task_service
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP = {".git", ".gradle", ".kotlin", ".idea", "build", "__pycache__", "dist", "out"}
@@ -104,11 +105,18 @@ def main() -> int:
     manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
     permissions = [p for p in manifest.findall("uses-permission") if p.get(TOOLS + "node") != "remove"]
     removed = {p.get(ANDROID + "name") for p in manifest.findall("uses-permission") if p.get(TOOLS + "node") == "remove"}
-    if removed != {"android.permission.ACCESS_NETWORK_STATE", "android.permission.WAKE_LOCK"}:
-        problems.append("Unused inherited Media3 permissions must be explicitly removed")
-    if any(p.get(ANDROID + "name") != "android.permission.WRITE_EXTERNAL_STORAGE" or p.get(ANDROID + "maxSdkVersion") != "28" for p in permissions):
+    if removed != {"android.permission.ACCESS_NETWORK_STATE"}:
+        problems.append("Inherited network-state permission must be explicitly removed")
+    names = {p.get(ANDROID + 'name') for p in permissions}
+    if any(p.tag.startswith('uses-permission-') for p in manifest):
+        problems.append('Unexpected version-specific application permission')
+    if names != PERMISSIONS | {'android.permission.WRITE_EXTERNAL_STORAGE'} or len(permissions) != len(names) or any(
+            p.get(ANDROID + 'name') == 'android.permission.WRITE_EXTERNAL_STORAGE' and p.get(ANDROID + 'maxSdkVersion') != '28'
+            for p in permissions):
         problems.append("Unexpected application permission")
     application = manifest.find("application")
+    if application is None or not valid_task_service(application):
+        problems.append('Task service must be private, local and limited to media processing and file transfers')
     providers = application.findall('provider') if application is not None else []
     if (len(providers) != 1 or providers[0].get(ANDROID + 'name') != '.media.ProjectMediaProvider'
             or providers[0].get(ANDROID + 'authorities') != '${applicationId}.projectmedia'

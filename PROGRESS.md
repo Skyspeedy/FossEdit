@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Android 15 emulator checks passed for stages 2, 3 and 4. The first 5A emulator run stopped on a proxy error during the end trim. Checking a targeted fix. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Android 15 emulator checks passed for stages 2, 3, 4 and 5A. Stage 5B background tasks passed local checks. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -32,8 +32,8 @@
 | 2C | Search, sorting, preview controls, caching | Signed build #4 verified; phone checks/measurements pending. Pre-render deferred. |
 | 3 | Autosave/full projects/storage/backup/relink | Signed #5 verified; emulator storage test passed; phone tests pending |
 | 4 | Proxies; normal exports from originals | Signed #6 verified; Android 15 emulator passed, phone checks pending |
-| 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; phone checks pending |
-| 5B | Background export, notifications and interruption handling | Next |
+| 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
+| 5B | Background export, notifications and interruption handling | Local checks passed; device checks pending |
 | 5C | Protected recovery choices after proxies | Follows 5B |
 | 6 | Transforms/time edits/transitions | Not started |
 | 7 | Audio/sound effects/manual bleep | Not started |
@@ -279,3 +279,10 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - Verified the six-file distribution, source, licenses, integrity, checksum, package `org.fossedit.app.debug`, version **20008** and single pinned v2/v3 signer. APK **15,468,906 bytes**, SHA-256 `26280a614f47f3b9b62e61124ff985c327f9521bbbddf0da451d0ba8e1046172`. Prepared the #6 → #8 emulator check with optional H.265 and synthetic PQ-tag rejection. Verified the synthetic control locally with FFprobe and decoded its 24 frames; this tests signalling only.
 - [First #6 → #8 Android 15 run](https://github.com/Skyspeedy/FossEdit/actions/runs/52835753978), harness `7094f5a8a2e23ba36bb2a9b65afa979f96b45d89`: history and details passed. **Timed out** after tapping Make proxies, with no known controls visible. The run did not reach trim or export; no crash cause was available. Added failure-only process state, allowlisted error categories and numeric exit/source locations to distinguish app failures from emulator or UI issues without emitting raw diagnostics.
 - [Diagnostic run](https://github.com/Skyspeedy/FossEdit/actions/runs/52837443923), harness `de43ed8fdab559ca501e3d801eb24e905d0cf059`: verified the three custom settings and estimate. **Timed out** waiting for the proxy label. FossEdit was still running, with only Android exit reason 16 (package update) and no matched crash. Test the active display separately: extend the disposable emulator’s screen timeout, observe the intermediate processing step and distinguish an empty UI tree from a missing label. The cause is still unconfirmed.
+- **[Android 15 quality test passed](https://github.com/Skyspeedy/FossEdit/actions/runs/52838947939)** with a longer emulator screen timeout, harness `622ff46b7bcd61e5c5ad3f0a43d8062fb2a65506`, #6 → #8. Restored Redo and read the original 720p24 details. The 360p, 15 fps, 1,000 kb/s target preview stayed active through the end trim. Original export copied the visible prefix pixel-for-pixel with no hidden tail when decoded ignoring edit lists, plus decodable AAC. Undo, separate 360p 15 fps encode and independent reset passed. **H.265 skipped**: unavailable at 360p on this emulator. The synthetic PQ-tagged file was rejected; timeline and original bytes were preserved. The earlier timeouts remain unexplained. RMX3834 checks are separate.
+
+### Stage 5B — background tasks
+
+- Added a private foreground service for user-started local exports, proxies, backups, restores and private copies. Share a single session with the window, pause playback when hidden, retain the active job and reject stale cancellation intents. Only start the work after foreground acknowledgement. Keep final publication non-cancellable. Deliver task-only notifications with progress, cancellation and outcomes when allowed. If disabled, keep progress and cancel in the app.
+- Android 15 media processing and local file transfer service types, bounded partial wake lock, five-hour app limit and Android timeout handling. Stop promptly on timeout and report the actual outcome after cleanup. A private unfinished-work flag warns on next launch; no automatic job replay. Project and backup formats are unchanged.
+- Passed **76 local JVM tests**, including task selection, missing sources, cancellation, pause, timeout and published-with-warning outcomes. Existing racing cancel/commit tests passed. **9 Python checks**, signed-workflow lint, API 36 resource linking, 317 string references and Kotlin/Compose compilation passed. Reviewed all 115 text files and changes to service and permission checks. Separate [phone checklist](PHONE-ONLY.md) prepared. Device startup, background completion, cancellation and timeouts still need runtime checks.

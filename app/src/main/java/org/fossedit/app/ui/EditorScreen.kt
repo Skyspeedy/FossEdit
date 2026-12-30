@@ -67,6 +67,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.fossedit.app.R
+import org.fossedit.app.label
 import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.domain.ExportPolicy
 import org.fossedit.app.domain.Section
@@ -75,7 +76,6 @@ import org.fossedit.app.domain.timeAt
 import org.fossedit.app.model.EditorState
 import org.fossedit.app.model.Problem
 import org.fossedit.app.model.TaskProgress
-import org.fossedit.app.model.TaskStep
 import org.fossedit.app.model.UserMessage
 
 @OptIn(UnstableApi::class)
@@ -178,7 +178,7 @@ fun EditorScreen(
             LaunchedEffect(state.taskStartedMs) { delay(250); show = true }
             if (show || task.cancellable) Dialog(onDismissRequest = {},
                 properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
-                TaskPanel(task, state.taskStartedMs, onAction)
+                TaskPanel(task, state.taskStartedMs, state.background, state.notifications, onAction)
             }
         } else if (!state.trimming) state.message?.let { message ->
             val dismiss = { onAction(EditorAction.DismissMessage) }
@@ -246,35 +246,17 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
 }
 
 @Composable
-private fun TaskPanel(task: TaskProgress, startedMs: Long, onAction: (EditorAction) -> Unit) {
+private fun TaskPanel(task: TaskProgress, startedMs: Long, background: Boolean, notifications: Boolean,
+                      onAction: (EditorAction) -> Unit) {
     var elapsed by remember(startedMs) { mutableLongStateOf(0) }
     LaunchedEffect(startedMs) {
         while (isActive) { elapsed = (SystemClock.elapsedRealtime() - startedMs).coerceAtLeast(0); delay(1000) }
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(when (task.step) {
-                TaskStep.READING -> R.string.step_reading
-                TaskStep.PREPARING -> R.string.step_preparing
-                TaskStep.EXPORTING -> R.string.step_exporting
-                TaskStep.RETRY_ENCODER -> R.string.step_retry_encoder
-                TaskStep.CHECKING -> R.string.step_checking
-                TaskStep.SAVING -> R.string.step_saving
-                TaskStep.FINISHING -> R.string.step_finishing
-                TaskStep.CLEANING -> R.string.step_cleaning
-                TaskStep.CANCELLING -> R.string.step_cancelling
-                TaskStep.OPENING -> R.string.step_opening
-                TaskStep.WRITING_EDIT -> R.string.step_writing_edit
-                TaskStep.CHECKING_LINKS -> R.string.step_checking_links
-                TaskStep.COPYING -> R.string.step_copying
-                TaskStep.BACKING_UP -> R.string.step_backup
-                TaskStep.RESTORING -> R.string.step_restoring
-                TaskStep.DELETING -> R.string.step_deleting
-                TaskStep.PROXY_SCAN -> R.string.step_proxy_scan
-                TaskStep.PROXY_BUILD -> R.string.step_proxy_build
-                TaskStep.PROXY_CHECK -> R.string.step_proxy_check
-                TaskStep.PROXY_RETRY -> R.string.step_proxy_retry
-            }), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(task.step.label()), style = MaterialTheme.typography.titleMedium)
+            if (background) Text(stringResource(if (notifications) R.string.background_active else R.string.notices_off),
+                style = MaterialTheme.typography.bodySmall)
             if (task.items > 0) Text(stringResource(R.string.proxy_progress, task.item, task.items))
             val fraction = task.fraction
             if (fraction == null) {
@@ -359,6 +341,9 @@ private fun messageText(message: UserMessage): String {
             Problem.CACHE_CLEANUP -> R.string.error_cache_cleanup
             Problem.OUTPUT_SETTINGS -> R.string.output_unsupported
             Problem.HDR_VIDEO -> R.string.error_hdr
+            Problem.BACKGROUND_START -> R.string.error_background
+            Problem.TASK_TIMEOUT -> R.string.error_timeout
+            Problem.TASK_INTERRUPTED -> R.string.error_interruption
             else -> R.string.error_generic
         })
         message.savedName != null -> stringResource(R.string.export_saved, message.savedName)
