@@ -2,7 +2,6 @@
 package org.fossedit.app.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -193,7 +191,7 @@ internal fun PreviewStrip(state: EditorState) {
         }
         Text(label, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     }
-    if (state.preview.fallback) Text(stringResource(R.string.preview_direct), style = MaterialTheme.typography.bodySmall)
+    if (state.preview.fallback && !timeline.framed) Text(stringResource(R.string.preview_direct), style = MaterialTheme.typography.bodySmall)
     if (!state.preview.options.cache) return
     val context = LocalContext.current.applicationContext
     val tiles = remember(context, timeline) { PreviewTiles(context) }
@@ -223,7 +221,7 @@ internal fun PreviewStrip(state: EditorState) {
             }
             Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
         } else {
-            tile.bitmap?.let { Image(it.asImageBitmap(), null, Modifier.size(86.dp, 50.dp)) }
+            tile.bitmap?.let { FramePicture(it, timeline.canvas, timeline.layout(slice.span), Modifier.size(86.dp, 50.dp)) }
             Column(Modifier.weight(1f)) {
                 val interval = stringResource(R.string.tile_range, preciseTime(slice.timelineMs),
                     preciseTime(slice.timelineMs + slice.lengthMs))

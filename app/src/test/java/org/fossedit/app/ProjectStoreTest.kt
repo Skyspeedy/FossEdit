@@ -221,6 +221,23 @@ class ProjectStoreTest {
         assertEquals(record, store.open(projectId).recovery.single())
     }
 
+    @Test fun frozenV5FrameAndCanvasChangeReplayWithAV1ClipOnTheOtherBranch() {
+        fixture(5)
+        val old = store.open(projectId)
+        val redo = old.edit(EditorAction.Redo)
+        assertEquals(Span(a, 100, 4100), old.clips.single().first)
+        assertEquals(3, redo.clips.single().first.framing.turns)
+        assertEquals(10, redo.clips.single().first.framing.left)
+        assertTrue(redo.clips.single().first.framing.fill)
+        assertEquals(1080, redo.timeline.canvas.width)
+        assertEquals(1080, redo.timeline.canvas.height)
+        assertEquals(0xffff00, redo.style.background.rgb)
+        store.commit(old, redo)
+        val open = store.open(projectId)
+        assertEquals(old.style, open.edit(EditorAction.Undo).style)
+        assertEquals(old.clips, open.edit(EditorAction.Undo).clips)
+    }
+
     @Test fun deleteRequiresAnExactKnownVersionAndDoesNotTouchOtherProjects() {
         val one = Project("One").append(a)
         val two = Project("Two").append(a)
@@ -242,6 +259,7 @@ class ProjectStoreTest {
     private val projectId = "00000000-0000-4000-8000-000000000001"
     private val clipId = "00000000-0000-4000-8000-000000000002"
     private val deltaId = "00000000-0000-4000-8000-000000000003"
+    private val framedId = "00000000-0000-4000-8000-000000000004"
 
     private fun fixture(version: Int) {
         val dir = temp.newFolder(projectId)
@@ -255,9 +273,11 @@ class ProjectStoreTest {
         }
         record("project.index") {
             writeBytes("FEIX"); writeInt(version); writeUTF("Frozen 2A"); writeLong(2); writeInt(0)
-            writeInt(0); writeInt(1); writeUTF(deltaId)
+            if (version == 5) { writeInt(1); writeUTF(clipId) } else writeInt(0)
+            writeInt(1); writeUTF(deltaId)
             if (version != 1) writeInt(20)
             if (version == 3 || version == 4) writeBoolean(true)
+            if (version == 5) { writeBoolean(false); writeInt(0); writeUTF("AUTO"); writeUTF("BLACK") }
             if (version == 4) {
                 writeInt(1)
                 writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
@@ -273,7 +293,20 @@ class ProjectStoreTest {
             writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90)
             writeLong(1234567); writeLong(100); writeLong(4100)
         }
-        record("delta-$deltaId") {
+        if (version == 5) {
+            record("clip-$framedId") {
+                writeBytes("FECL"); writeInt(2); writeInt(1)
+                writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
+                writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90)
+                writeLong(1234567); writeLong(100); writeLong(4100)
+                write(byteArrayOf(10, 20, 30, 0, 3, 1))
+            }
+            record("delta-$deltaId") {
+                writeBytes("FEDL"); writeInt(2); writeUTF("timeline.framing"); writeInt(0); writeInt(0)
+                writeInt(1); writeUTF(clipId); writeInt(1); writeUTF(framedId)
+                writeBoolean(true); writeUTF("AUTO"); writeUTF("BLACK"); writeUTF("SQUARE"); writeUTF("YELLOW")
+            }
+        } else record("delta-$deltaId") {
             writeBytes("FEDL"); writeInt(1); writeUTF("media.import"); writeInt(0); writeInt(0)
             writeInt(0); writeInt(1); writeUTF(clipId)
         }

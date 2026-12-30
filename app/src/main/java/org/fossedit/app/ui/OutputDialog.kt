@@ -124,6 +124,10 @@ internal fun OutputDialog(state: EditorState, proxy: Boolean, dispatch: (EditorA
                             if (!supported) Text(stringResource(R.string.output_unsupported), color = MaterialTheme.colorScheme.error)
                             if (proxy) Text(stringResource(R.string.proxy_quality_hint))
                             else {
+                                if (supported) {
+                                    val size = draft.size(timeline.canvas)
+                                    Text(stringResource(R.string.export_dimensions, size.width, size.height))
+                                }
                                 Text(stringResource(if (catalog.canCopyVideo(draft)) R.string.copy_possible else R.string.encode_required))
                                 Text(stringResource(R.string.format_hint))
                             }
@@ -168,7 +172,7 @@ private fun QualityOptions(c: OutputCatalog, draft: OutputSettings, proxy: Boole
     }
     Text(stringResource(if (proxy) R.string.proxy_slider_hint else R.string.export_slider_hint), style = MaterialTheme.typography.bodySmall)
     val side = if (proxy) c.proxySides else c.sides
-    val suggestion = if (proxy || c.first.displayWidth.coerceAtMost(c.first.displayHeight) <= 720) 360 else 720
+    val suggestion = if (proxy || c.timeline.canvas.shortSide <= 720) 360 else 720
     SettingSlider("export.size", R.string.output_resolution, draft.side, side, R.string.side_value, suggestion,
         allowed = { if (proxy && it == null) true else c.supported(draft.copy(side = it), proxy) }) {
         change(if (proxy && it == null) OutputSettings() else draft.copy(side = it))

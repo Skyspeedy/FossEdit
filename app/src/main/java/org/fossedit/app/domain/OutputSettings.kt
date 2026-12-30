@@ -39,7 +39,8 @@ data class OutputSettings(val codec: VideoCodec = VideoCodec.AVC, val side: Int?
         require(bitrate == null || bitrate in bitrates)
     }
     val original get() = side == null && rate == null && bitrate == null
-    fun size(source: VideoInfo) = side?.let { source.dimensions().smaller(it) } ?: source.dimensions()
+    fun size(source: VideoInfo) = size(source.dimensions())
+    fun size(canvas: Dimensions) = side?.let { canvas.smaller(it) } ?: canvas
 
     // Clipping restarts the drop schedule. Each piece can contribute one boundary frame.
     fun validFrameCount(frames: Int, durationMs: Long, pieces: Int = 1): Boolean = rate == null ||
@@ -67,7 +68,7 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
     private val maxRate = formats.values.mapNotNull { it.fps }.maxOrNull()
     private val knownRates = formats.values.all { it.fps != null }
     private val maxBits = formats.values.mapNotNull { it.videoBps?.toLong() ?: it.fileBps }.maxOrNull()
-    val sides = OutputSettings.sides.filter { it < first.dimensions().shortSide }
+    val sides = OutputSettings.sides.filter { it < timeline.canvas.shortSide }
     val rates = OutputSettings.rates.filter { knownRates && maxRate != null && it < maxRate }
     val bitrates = OutputSettings.bitrates.filter { maxBits != null && it <= maxBits }
     private val ranges = encoders.groupBy { it.size }
@@ -84,7 +85,7 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
     }
 
     fun canCopyVideo(settings: OutputSettings): Boolean {
-        if (!settings.original || timeline.spans.size != 1) return false
+        if (!settings.original || timeline.spans.size != 1 || timeline.framed) return false
         val piece = timeline.spans.single()
         val original = formats.getValue(piece.media.source)
         return original.mime == settings.codec.mime && original.syncAtMs == piece.fromMs
@@ -100,7 +101,7 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
 
     fun candidates(settings: OutputSettings): List<String> {
         if (!valid(settings) || (settings.side != null && settings.side !in sides)) return emptyList()
-        return matches(settings, settings.size(first), maxRate).map { it.name }.distinct()
+        return matches(settings, settings.size(timeline.canvas), maxRate).map { it.name }.distinct()
     }
 
     fun proxyCandidates(settings: OutputSettings, video: VideoInfo, size: ProxySize): List<String> =
@@ -136,7 +137,7 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
                 if (!add(format, size, format.video.durationMs)) return null
             }
         } else {
-            val size = settings.size(first)
+            val size = settings.size(timeline.canvas)
             for (piece in timeline.spans) if (!add(formats.getValue(piece.media.source), size, piece.lengthMs)) return null
         }
         return if (bytes.isFinite() && bytes in 1.0..Long.MAX_VALUE.toDouble()) bytes.roundToLong() else null

@@ -17,4 +17,4 @@ Read [RULES.md](../RULES.md).
 
 ## Planned stage gate
 
-Test every transform, time mapping and A/V sync, aspect/background combinations, transition duration changes after rolling cuts, undo/redo and preview/export agreement. Measure long/reversed clips on the phone. Record results, commit and wait for the phone test.
+Test every transform, time mapping and A/V sync, aspect/background combinations, transition duration changes after rolling cuts, undo/redo and preview/export agreement. Measure long/reversed clips on the phone. Record results, commit and track phone checks separately under the [standing continuation instruction](../APPROVED-CHANGES.md).

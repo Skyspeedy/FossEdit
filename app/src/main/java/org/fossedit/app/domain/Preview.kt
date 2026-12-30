@@ -38,6 +38,15 @@ data class PreviewQuality(val side: Int = 0, val rate: Int = 0) {
     }
 }
 
+/** Keep framing in project coordinates, even when rendering a smaller intermediate texture. */
+fun Timeline.previewCanvas(quality: PreviewQuality, proxies: ProxyMap): Dimensions {
+    val original = canvas
+    val proxy = proxies[spans.first().media.source]?.size
+    val limit = minOf(quality.side.takeIf { it > 0 } ?: original.shortSide,
+        if (proxy == null) original.shortSide else minOf(proxy.width, proxy.height))
+    return if (limit in 2 until original.shortSide) original.smaller(limit) else original
+}
+
 data class DeviceProbe(val totalMiB: Long, val availableMiB: Long, val lowMemory: Boolean,
                        val freeMiB: Long, val decoderSupported: Boolean, val hardwareDecoder: Boolean?,
                        val firstFrameMs: Long, val hot: Boolean)

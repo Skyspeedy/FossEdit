@@ -1,5 +1,10 @@
 # FossEdit public upload audit
 
+## Stage 6A — framing
+
+- Reviewed project/backup migration, independent fixtures, edit history, recovery projection, playback and export selection, dimensions, frame layout, UI/search, synthetic tests, documentation and stage labels. Six new text files: Kotlin framing policy, renderer, shader, controls and tests, and one string resource file. No source footage, generated picture, project data, backup, tool cache, device log or signing material belongs in the upload.
+- Framing uses the existing Media3 libraries and local reads. No new permission, service or dependency. Build configuration, manual workflow and distribution script change version and artifact labels only. The same six distribution files and separate test/lint reports use the existing test environment and standard runner.
+
 ## Stage 5C — protected recovery copies
 
 - Reviewed the v4 index writer/reader, compatibility fixtures, history and grant retention, private staging, source checks, edit and export selection, low-resolution consent, search, error strings and phone instructions. The five new text files are recovery domain rules, Android transfers, Compose controls, resources and synthetic JVM tests. Test media are synthetic byte arrays in temporary folders; no real project, footage, file checksum or backup is included.

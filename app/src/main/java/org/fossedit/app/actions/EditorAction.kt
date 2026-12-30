@@ -4,6 +4,8 @@ package org.fossedit.app.actions
 import java.net.URI
 import org.fossedit.app.domain.BackupOptions
 import org.fossedit.app.domain.CacheSize
+import org.fossedit.app.domain.CanvasStyle
+import org.fossedit.app.domain.Framing
 import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.PreviewOptions
 import org.fossedit.app.domain.RecoveryQuality
@@ -92,6 +94,10 @@ sealed interface EditorAction {
     }
 
     sealed interface Edit : EditorAction
+    data class SetFraming(val id: String, val piece: Int, val framing: Framing, val canvas: CanvasStyle) : Edit {
+        init { require(piece >= 0) }
+        override val name = "timeline.framing"
+    }
     data class Trim(val id: String, val edge: Edge, val sourceMs: Long) : Edit {
         override val name = "timeline.trim"
     }

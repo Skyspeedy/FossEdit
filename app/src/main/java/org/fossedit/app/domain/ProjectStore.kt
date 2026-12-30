@@ -43,20 +43,21 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         val index = readIndex(folder)
         val records = mutableMapOf<String, Clip>()
         fun clip(key: String) = records.getOrPut(key) {
-            read(File(folder, "clip-$key"), CLIP) {
+            read(File(folder, "clip-$key"), CLIP, CLIP_VERSION) { version ->
                 val spans = List(count(Timeline.MAX_SPANS)) {
-                    Span(readVideo(), readLong(), readLong())
+                    Span(readVideo(), readLong(), readLong(), if (version >= 2) readFraming() else Framing())
                 }
                 Clip(spans, key)
             }
         }
         val history = index.changes.map { key ->
-            read(File(folder, "delta-$key"), DELTA) {
-                Change(readUTF(), readInt(), readInt(), ids(2).map(::clip), ids(2).map(::clip), key)
+            read(File(folder, "delta-$key"), DELTA, DELTA_VERSION) { version ->
+                Change(readUTF(), readInt(), readInt(), ids(2).map(::clip), ids(2).map(::clip), key,
+                    if (version >= 2) readStyleChange() else null)
             }
         }
         val project = Project(index.title, id, index.revision, index.order.map(::clip),
-            history, index.cursor, index.limit, index.keepCopies, index.recovery)
+            history, index.cursor, index.limit, index.keepCopies, index.recovery, index.style)
         // Reject inconsistent history now rather than silently discarding it on the next edit.
         project.validateHistory()
         validateProtection(project)
@@ -87,11 +88,12 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
                 if (oldClips[clip.id] != clip || !file.isFile) throw IOException()
                 continue
             }
-            write(file, CLIP) {
+            write(file, CLIP, CLIP_VERSION) {
                 writeInt(clip.spans.size)
                 for (piece in clip.spans) {
                     writeVideo(piece.media)
                     writeLong(piece.fromMs); writeLong(piece.untilMs)
+                    writeFraming(piece.framing)
                 }
             }
         }
@@ -102,9 +104,10 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
                 if (oldChanges[change.id] != change || !file.isFile) throw IOException()
                 continue
             }
-            write(file, DELTA) {
+            write(file, DELTA, DELTA_VERSION) {
                 writeUTF(change.action); writeInt(change.from); writeInt(change.to)
                 writeIds(change.before.map { it.id }); writeIds(change.after.map { it.id })
+                writeStyleChange(change.canvas)
             }
         }
         syncDirectory(folder)
@@ -118,6 +121,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
                 writeVideo(copy.original); writeVideo(copy.stored); writeUTF(copy.quality.name)
                 writeUTF(copy.sourceHash); writeUTF(copy.storedHash)
             }
+            writeStyle(next.style)
         }
         // The switch is the commit point. If a directory sync fails, retain even the old
         // records: the app can reopen either revision after a sudden power loss.
@@ -157,9 +161,10 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
     }
 
     private data class Index(val title: String, val revision: Long, val cursor: Int, val order: List<String>,
-                             val changes: List<String>, val limit: Int, val keepCopies: Boolean, val recovery: List<RecoveryCopy>)
+                             val changes: List<String>, val limit: Int, val keepCopies: Boolean, val recovery: List<RecoveryCopy>,
+                             val style: CanvasStyle)
 
-    private fun Project.index() = Index(title, revision, cursor, clips.map { it.id }, history.map { it.id }, limit, keepCopies, recovery)
+    private fun Project.index() = Index(title, revision, cursor, clips.map { it.id }, history.map { it.id }, limit, keepCopies, recovery, style)
 
     private fun validateProtection(project: Project) {
         if (project.recovery.isEmpty()) return
@@ -191,7 +196,8 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         val protected = if (version < 4) emptyList() else List(count(Timeline.MAX_SPANS)) {
             RecoveryCopy(readVideo(), readVideo(), RecoveryQuality.valueOf(readUTF()), readUTF(), readUTF())
         }
-        Index(title, revision, cursor, order, history, limit, copies, protected)
+        val style = if (version >= 5) readStyle() else CanvasStyle()
+        Index(title, revision, cursor, order, history, limit, copies, protected, style)
     }
 
     private fun DataInputStream.count(max: Int) = readInt().also { require(it in 0..max) }
@@ -241,7 +247,9 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         private const val INDEX = 0x46454958 // FEIX
         private const val CLIP = 0x4645434c // FECL
         private const val DELTA = 0x4645444c // FEDL
-        private const val INDEX_VERSION = 4
+        private const val INDEX_VERSION = 5
+        private const val CLIP_VERSION = 2
+        private const val DELTA_VERSION = 2
         private const val MAX_RECORD = 8 * 1024 * 1024
     }
 }

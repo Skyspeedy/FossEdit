@@ -55,7 +55,7 @@ import org.fossedit.app.domain.recoverySelection
 import org.fossedit.app.domain.search
 import org.fossedit.app.model.EditorState
 
-internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY }
+internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY, FRAMING }
 
 /** Shared destinations: finding an edit reveals the control; it never performs the edit. */
 internal class Navigation {
@@ -83,6 +83,7 @@ internal class Navigation {
             "storage.free_space" -> panel = Panel.CLEAN
             "project.open" -> find = Section.PROJECTS
             "timeline.select" -> find = Section.CLIPS
+            "timeline.framing" -> panel = Panel.FRAMING
             "history.show", "history.clear", "history.limit" -> panel = Panel.HISTORY
             "preview.options" -> panel = Panel.PREVIEW
             "preview.proxy_settings" -> panel = Panel.PROXY
@@ -101,6 +102,7 @@ internal class Navigation {
                 }
                 Section.RECOVERY -> { sourceIndex = item.sourceIndex; panel = Panel.RECOVERY }
                 Section.PREVIEW -> panel = Panel.PREVIEW
+                Section.FRAMING -> panel = Panel.FRAMING
                 Section.OUTPUT -> { sourceIndex = item.sourceIndex; panel = Panel.OUTPUT }
                 Section.LEGAL -> panel = Panel.LEGAL
                 Section.EDITOR -> Unit
@@ -132,6 +134,7 @@ internal fun historyTitle(key: String) = when (key) {
     "timeline.move" -> R.string.history_move
     "timeline.duplicate" -> R.string.duplicate
     "timeline.roll" -> R.string.history_roll
+    "timeline.framing" -> R.string.framing
     "timeline.delete" -> R.string.delete_clip
     else -> R.string.history_change
 }
@@ -147,6 +150,7 @@ private fun Section.label() = when (this) {
     Section.SOURCES -> R.string.relink
     Section.RECOVERY -> R.string.recovery_title
     Section.OUTPUT -> R.string.export_settings
+    Section.FRAMING -> R.string.framing
 }
 
 internal val notices = mapOf("legal.notice" to "NOTICE.md", "legal.gpl" to "LICENSE", "legal.apache" to "APACHE-2.0.txt")
@@ -227,6 +231,12 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
     if (p.clips.size > 1) tool("timeline.move", R.string.history_move, R.string.find_move)
     tool("project.check_sources", R.string.check_links, R.string.find_check)
     if (linked) {
+        tool("timeline.framing", R.string.framing, R.string.find_framing)
+        tool("frame.crop", R.string.crop_edges, R.string.find_crop, Section.FRAMING)
+        tool("frame.rotate", R.string.rotate_right, R.string.find_rotate, Section.FRAMING)
+        tool("frame.fit", R.string.frame_fit, R.string.find_fit, Section.FRAMING)
+        tool("frame.aspect", R.string.aspect, R.string.find_aspect, Section.FRAMING)
+        tool("frame.background", R.string.background_colour, R.string.find_background, Section.FRAMING)
         tool("timeline.trim", R.string.history_trim, R.string.find_trim)
         tool("timeline.join_next", R.string.join_next, R.string.find_join)
         tool("timeline.duplicate", R.string.duplicate, R.string.find_duplicate)

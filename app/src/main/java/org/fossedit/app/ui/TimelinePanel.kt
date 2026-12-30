@@ -136,6 +136,11 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
     }
     val offset = state.positionMs - project.timeline.startMs(index)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = {
+            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+            onAction(EditorAction.Visit("timeline.framing"))
+            nav.panel = Panel.FRAMING
+        }, enabled = enabled && linked, modifier = Modifier.spotlight("timeline.framing")) { Text(stringResource(R.string.framing)) }
         OutlinedButton(onClick = { onAction(EditorAction.Split(current.id, offset)) },
             modifier = Modifier.spotlight("timeline.split"),
             enabled = enabled && !state.playing && offset in 1 until current.lengthMs) { Text(stringResource(R.string.split)) }

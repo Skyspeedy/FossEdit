@@ -27,6 +27,7 @@ import org.fossedit.app.domain.Peaks
 import org.fossedit.app.domain.PreviewCache
 import org.fossedit.app.domain.PreviewSlice
 import org.fossedit.app.domain.Tile
+import org.fossedit.app.model.VideoInfo
 
 data class TileImage(val bitmap: Bitmap?, val peaks: ByteArray)
 
@@ -70,30 +71,41 @@ class PreviewTiles(private val context: Context) {
     catch (e: CancellationException) { throw e }
     catch (_: Exception) { null }
 
-    private fun frame(uri: Uri, slice: PreviewSlice): ByteArray? {
+    /** One transient, scaled draft picture for the framing controls. Never write it to cache. */
+    suspend fun still(media: VideoInfo, proxy: File?, timeMs: Long): Bitmap? = withContext(Dispatchers.IO) {
+        decoder.withLock {
+            val uri = if (proxy != null) Uri.fromFile(proxy) else Uri.parse(media.source.value)
+            attempt { picture(uri, media, timeMs * 1000, 512, 512) }
+        }
+    }
+
+    private fun picture(uri: Uri, media: VideoInfo, timeUs: Long, width: Int, height: Int): Bitmap? {
         val retriever = MediaMetadataRetriever()
         val raw = try {
             retriever.setDataSource(context, uri)
-            val timeUs = (slice.fromMs + slice.lengthMs / 2) * 1000
             if (Build.VERSION.SDK_INT >= 27) {
-                retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, 192, 108)
+                retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, width, height)
             } else {
                 // API 26 can only retrieve a full frame. Skip large sources on these devices.
-                val media = slice.span.media
                 if (media.width.toLong() * media.height > 1920L * 1080) return null
                 retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
             }
         } finally { retriever.release() } ?: return null
+        val scale = minOf(width.toDouble() / raw.width, height.toDouble() / raw.height, 1.0)
+        val small = Bitmap.createScaledBitmap(raw, (raw.width * scale).toInt().coerceAtLeast(1),
+            (raw.height * scale).toInt().coerceAtLeast(1), true)
+        if (small !== raw) raw.recycle()
+        return small
+    }
+
+    private fun frame(uri: Uri, slice: PreviewSlice): ByteArray? {
+        val timeUs = (slice.fromMs + slice.lengthMs / 2) * 1000
+        val small = picture(uri, slice.span.media, timeUs, 192, 108) ?: return null
         try {
-            val scale = minOf(192.0 / raw.width, 108.0 / raw.height, 1.0)
-            val small = Bitmap.createScaledBitmap(raw, (raw.width * scale).toInt().coerceAtLeast(1),
-                (raw.height * scale).toInt().coerceAtLeast(1), true)
-            try {
-                return ByteArrayOutputStream().use { out ->
-                    if (small.compress(Bitmap.CompressFormat.JPEG, 78, out)) out.toByteArray() else null
-                }
-            } finally { if (small !== raw) small.recycle() }
-        } finally { raw.recycle() }
+            return ByteArrayOutputStream().use { out ->
+                if (small.compress(Bitmap.CompressFormat.JPEG, 78, out)) out.toByteArray() else null
+            }
+        } finally { small.recycle() }
     }
 
     private suspend fun audio(uri: Uri, slice: PreviewSlice): ByteArray? {

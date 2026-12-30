@@ -92,7 +92,7 @@ class VideoInspector(private val context: Context) {
     }
 
     suspend fun checkOutput(file: File, timeline: Timeline, settings: OutputSettings) {
-        val size = settings.size(timeline.spans.first().media)
+        val size = settings.size(timeline.canvas)
         checkMp4(file, size.width, size.height, timeline.durationMs, timeline.hasAudio,
             max(120L, timeline.spans.size * 40L).coerceAtMost(1000L), settings.codec.mime)
     }

@@ -2,18 +2,18 @@
 
 **User setup:** no computer; RMX3834 phone running Android 15.
 
-**Current stage: 5.** Stage 1 passed the core phone checks. Stages 2–4 have signed builds and Android 15 emulator checks. [Approved changes](APPROVED-CHANGES.md) override original timing. Continue through the whole roadmap in order without pausing for approval or phone results. Keep the phone-test record accurate for each build, and respect explicit feature dependencies.
+**Current stage: 6.** Stage 1 passed the core phone checks. Stages 2–5 have signed builds and Android 15 emulator checks. [Approved changes](APPROVED-CHANGES.md) override original timing. Continue through the whole roadmap in order without pausing for approval or phone results. Keep the phone-test record accurate for each build, and respect explicit feature dependencies.
 
 ## Read in this order
 
 1. [Approved changes](APPROVED-CHANGES.md): the user's latest scope and dependency decisions.
 2. [Rules for every stage](RULES.md).
-3. [Stage index](stages/README.md), then [stage 5](stages/05-export-controls.md) and applicable [proxy](stages/04-proxies.md), [storage](stages/03-projects-storage-recovery.md) and [timeline](stages/02-timeline-and-undo.md) requirements.
+3. [Stage index](stages/README.md), then [stage 6](stages/06-transforms-transitions.md) and applicable [export and recovery](stages/05-export-controls.md), [proxy](stages/04-proxies.md), [storage](stages/03-projects-storage-recovery.md) and [timeline](stages/02-timeline-and-undo.md) requirements.
 4. [PROGRESS.md](PROGRESS.md): implementation, build/test evidence, permissions and the phone-test gate.
 
 ## Current work and boundaries
 
-Stage 5 adds original file details, output and proxy quality settings, foreground-service background work and protected recovery choices after working proxies. Normal exports keep using the originals. Preserve project links, private copies, backups and history. Pre-rendering is deferred until measurements justify it.
+Stage 6 adds framing, basic time edits and transitions in separate parts. Keep preview and MP4 edits aligned. Normal exports keep using originals. Preserve project links, private copies, protected recovery, backups and history. Pre-rendering is deferred until measurements justify it.
 
 ## Completed stage 1 scope
 

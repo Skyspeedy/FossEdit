@@ -20,7 +20,6 @@ import org.fossedit.app.domain.ProxySize
 import org.fossedit.app.domain.RecoverySession
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.domain.VideoCodec
-import org.fossedit.app.domain.dimensions
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
 
@@ -47,7 +46,7 @@ internal suspend fun VideoInspector.outputCatalog(timeline: Timeline, proxy: Boo
                 ProxySize.forVideo(source.video, side)?.let { add(Dimensions(it.width, it.height)) }
             }
         } else {
-            val first = timeline.spans.first().media.dimensions()
+            val first = timeline.canvas
             add(first)
             OutputSettings.sides.filter { it < first.shortSide }.forEach { add(first.smaller(it)) }
         }

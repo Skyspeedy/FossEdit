@@ -5,33 +5,58 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
+import org.fossedit.app.domain.Dimensions
 import org.fossedit.app.domain.OutputSettings
+import org.fossedit.app.domain.PreviewQuality
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.domain.ProxyMap
 import org.fossedit.app.domain.ProxySize
+import org.fossedit.app.domain.previewCanvas
 import org.fossedit.app.model.VideoInfo
 
 /** Shared clip boundaries, order and canvas for ExoPlayer and Transformer. */
 @OptIn(UnstableApi::class)
 class MediaPlan(private val timeline: Timeline) {
-    private val canvas = timeline.spans.first().media
-    /** Only the player may request substitutes; composition() never takes preview choices. */
-    fun items(proxies: ProxyMap = emptyMap()) = timeline.spans.mapIndexed { index, span ->
+    private val canvas = timeline.canvas
+
+    private fun item(index: Int, proxies: ProxyMap): MediaItem.Builder {
+        val span = timeline.spans[index]
         val proxy = proxies[span.media.source]
         val uri = if (proxy == null) Uri.parse(span.media.source.value) else Uri.fromFile(proxy.file)
-        MediaItem.Builder().setMediaId(index.toString()).setUri(uri)
-            .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
-                .setStartPositionMs(span.fromMs).setEndPositionMs(span.untilMs).build())
-            .build()
+        return MediaItem.Builder().setMediaId(index.toString()).setUri(uri)
+    }
+
+    private fun cut(index: Int, proxies: ProxyMap): MediaItem.Builder {
+        val span = timeline.spans[index]
+        return item(index, proxies).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs(span.fromMs).setEndPositionMs(span.untilMs).build())
+    }
+
+    private fun framing(index: Int, size: Dimensions) = FramingEffect(timeline.layout(timeline.spans[index]), size)
+
+    /** Only playback may use proxies. Keep one preview canvas across cuts, including full-file scrubs. */
+    fun preview(proxies: ProxyMap, quality: PreviewQuality, scrub: Int? = null): List<MediaItem> {
+        val size = if (timeline.framed) timeline.previewCanvas(quality, proxies) else canvas
+        val indices = if (scrub == null) timeline.spans.indices else scrub..scrub
+        return indices.map { index ->
+            val builder = if (scrub == null) cut(index, proxies) else item(index, proxies)
+            if (timeline.framed) builder.setTag(PieceEffects(buildList {
+                if (quality.rate > 0 && scrub == null) add(FrameDropEffect.createDefaultFrameDropEffect(quality.rate.toFloat()))
+                add(framing(index, size))
+            }))
+            builder.build()
+        }
     }
 
     fun composition(settings: OutputSettings, copyVideo: Boolean): Composition {
-        val items = items()
+        require(!copyVideo || !timeline.framed)
+        val items = timeline.spans.indices.map { cut(it, emptyMap()).build() }
         val size = settings.size(canvas)
         val edited = items.mapIndexed { index, item ->
             val span = timeline.spans[index]
@@ -40,7 +65,9 @@ class MediaPlan(private val timeline: Timeline) {
                 item.clippingConfiguration.buildUpon().setStartsAtKeyFrame(true).build()).build() else item
             val builder = EditedMediaItem.Builder(input).setDurationUs(span.media.durationMs * 1000)
             settings.rate?.let { builder.setFrameRate(it) }
-            if (items.size > 1 || settings.side != null) {
+            if (timeline.framed) {
+                builder.setEffects(Effects(emptyList(), listOf(framing(index, size))))
+            } else if (items.size > 1 || settings.side != null) {
                 // As in the preview, fit inside the first clip's displayed rectangle, never crop.
                 val fit = Presentation.createForWidthAndHeight(size.width, size.height,
                     Presentation.LAYOUT_SCALE_TO_FIT)

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="framing">Crop and rotate</string>
+    <string name="framing_failed">Preview stopped while showing your framing. Tap Check videos, try a smaller Preview size or Undo the edit. FossEdit cannot show an unedited substitute.</string>
+    <string name="draft_picture">Framing preview at the playhead</string>
+    <string name="draft_unavailable">Still unavailable. Apply to check in playback, then Undo to change it.</string>
+    <string name="framing_summary">Canvas: %1$d × %2$d · Rotation: %3$d°</string>
+    <string name="frame_scope">Clip %1$d · Piece %2$d of %3$d</string>
+    <string name="rotate_left">Rotate left</string>
+    <string name="rotate_right">Rotate right</string>
+    <string name="frame_fit">Fit inside</string>
+    <string name="frame_fill">Fill canvas</string>
+    <string name="crop_edges">Crop edges</string>
+    <string name="frame_hint">Crop and rotate affect the piece at the playhead. Remove a percentage from each original edge before rotation. Fill centres the picture and cuts off any overflow.</string>
+    <string name="crop_left">Crop left</string>
+    <string name="crop_right">Crop right</string>
+    <string name="crop_top">Crop top</string>
+    <string name="crop_bottom">Crop bottom</string>
+    <string name="crop_value">%1$s: %2$d%%</string>
+    <string name="reset_piece">Reset this piece</string>
+    <string name="aspect">Project aspect ratio</string>
+    <string name="canvas_hint">The canvas and background apply to every clip. Auto follows the first piece after cropping and rotation. A fixed ratio uses the first video’s resolution. The background shows in empty space.</string>
+    <string name="auto_canvas">Auto · first piece</string>
+    <string name="ratio_value">%1$d:%2$d</string>
+    <string name="background_colour">Background colour</string>
+    <string name="backdrop_black">Black</string>
+    <string name="backdrop_white">White</string>
+    <string name="backdrop_blue">Blue</string>
+    <string name="backdrop_cyan">Cyan</string>
+    <string name="backdrop_yellow">Yellow</string>
+    <string name="reset_canvas">Reset project canvas</string>
+    <string name="find_framing">framing crop edges rotate turn orientation aspect ratio size square portrait landscape canvas background colour fit fill zoom recortar girar</string>
+    <string name="find_crop">left right top bottom percent edges crop recortar</string>
+    <string name="find_rotate">rotation left right turn portrait landscape 90 180 270 girar</string>
+    <string name="find_fit">fill fit zoom cover centre scale</string>
+    <string name="find_aspect">canvas shape portrait landscape wide square vertical 16:9 9:16 1:1 4:3 4:5 auto</string>
+    <string name="find_background">solid background color colour black white blue cyan yellow bars border</string>
+</resources>

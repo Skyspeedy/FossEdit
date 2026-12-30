@@ -18,7 +18,7 @@ data class BackupOptions(val media: Boolean, val history: Boolean = false)
 object ProjectBackup {
     const val MISSING = "content://unlinked.fossedit/"
     private const val MAGIC = 0x46454241 // FEBA
-    private const val VERSION = 1
+    private const val VERSION = 2
     private const val CHUNK = 128 * 1024
     private const val MAX_RECORDS = Timeline.MAX_SPANS + 2 * Project.MAX_HISTORY
     private const val MAX_PIECES = 65536
@@ -42,6 +42,7 @@ object ProjectBackup {
         data.writeInt(MAGIC); data.writeInt(VERSION)
         data.writeUTF(snapshot.title); data.writeInt(snapshot.limit); data.writeInt(snapshot.cursor)
         data.writeBoolean(options.media); data.writeBoolean(snapshot.keepCopies)
+        data.writeStyle(snapshot.style)
         data.writeInt(originals.size)
         for (m in originals) {
             data.writeUTF(m.displayName.take(256)); data.writeLong(m.durationMs)
@@ -56,6 +57,7 @@ object ProjectBackup {
                 val index = sources.getValue(span.media.source)
                 require(originals[index].sameMedia(span.media))
                 data.writeInt(index); data.writeLong(span.fromMs); data.writeLong(span.untilMs)
+                data.writeFraming(span.framing)
             }
         }
         refs(snapshot.clips)
@@ -64,6 +66,7 @@ object ProjectBackup {
             require(action.matches(delta.action))
             data.writeUTF(delta.action); data.writeInt(delta.from); data.writeInt(delta.to)
             refs(delta.before); refs(delta.after)
+            data.writeStyleChange(delta.canvas)
         }
         if (options.media) {
             val buffer = ByteArray(CHUNK)
@@ -103,12 +106,15 @@ object ProjectBackup {
         fun count(max: Int) = data.readInt().also { require(it in 0..max) }
         fun flag() = countByte(data) == 1
         cancel()
-        if (data.readInt() != MAGIC || data.readInt() != VERSION) throw IncompatibleProject()
+        if (data.readInt() != MAGIC) throw IncompatibleProject()
+        val version = data.readInt()
+        if (version !in 1..VERSION) throw IncompatibleProject()
         val title = data.readUTF().also { require(it.length in 1..80 && it.isNotBlank()) }
         val limit = count(Project.MAX_HISTORY)
         val cursor = count(limit)
         val media = flag()
         val keepCopies = flag()
+        val style = if (version >= 2) data.readStyle() else CanvasStyle()
         val originals = List(count(MAX_RECORDS)) {
             cancel()
             val label = data.readUTF().also { require(it.length <= 256) }
@@ -125,16 +131,18 @@ object ProjectBackup {
             cancel()
             val size = count(minOf(Timeline.MAX_SPANS, remaining))
             remaining -= size
-            Clip(List(size) { Span(originals[count(originals.lastIndex)], data.readLong(), data.readLong()) })
+            Clip(List(size) { Span(originals[count(originals.lastIndex)], data.readLong(), data.readLong(),
+                if (version >= 2) data.readFraming() else Framing()) })
         }
         fun refs(max: Int) = List(count(max)) { clips[count(clips.lastIndex)] }
         val live = refs(Timeline.MAX_SPANS)
         val history = List(count(limit)) {
             val key = data.readUTF().also { require(action.matches(it)) }
-            Change(key, count(Timeline.MAX_SPANS), count(Timeline.MAX_SPANS), refs(2), refs(2))
+            Change(key, count(Timeline.MAX_SPANS), count(Timeline.MAX_SPANS), refs(2), refs(2),
+                canvas = if (version >= 2) data.readStyleChange() else null)
         }
         val project = Project(title, clips = live, history = history, cursor = cursor,
-            limit = limit, keepCopies = keepCopies || media)
+            limit = limit, keepCopies = keepCopies || media, style = style)
         project.validateHistory()
         require(project.allClips().count() == clips.size && project.allMedia().size == originals.size)
         val replacements = mutableMapOf<LocalContentUri, VideoInfo>()

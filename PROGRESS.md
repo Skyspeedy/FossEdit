@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Android 15 emulator checks passed for stages 2, 3, 4, 5A and 5B. [Signed 5C #11](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061/artifacts/18283771219) passed CI and independent checks. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Stage 6A framing. Android 15 emulator checks passed through [5C #11](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061/artifacts/18283771219). The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -34,8 +34,11 @@
 | 4 | Proxies; normal exports from originals | Signed #6 verified; Android 15 emulator passed, phone checks pending |
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
-| 5C | Protected recovery choices after proxies | Signed #11 verified; emulator and phone checks pending |
-| 6 | Transforms/time edits/transitions | Not started |
+| 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
+| 6A | Crop, rotation, aspect ratio and backgrounds | Local checks passed; signed build and device checks pending |
+| 6B | Basic speed and freeze frame | Follows 6A |
+| 6C | Bounded reverse | Follows 6B |
+| 6D | Transitions and cut changes | Follows 6C |
 | 7 | Audio/sound effects/manual bleep | Not started |
 | 8 | Timed overlays | Not started |
 | 9 | Text styles/fonts | Not started |
@@ -316,3 +319,15 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - [Manual build](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061) passed for `58d88e246efff5caada45cd249659d990293dec8` on the standard hosted runner. [Download 5C #11](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061/artifacts/18283771219) (expires 2027-01-13 22:30 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061/artifacts/18283582026): 87 tests passed, 0 failed or ignored. Lint: 0 errors, 41 warnings and 2 hints.
 - Independently verified the six-file distribution, source pointer, licenses, checksum, `org.fossedit.app.debug`, version **20011**, pinned v2/v3 signer, permissions, private provider, service types and backup exclusions. APK **15,575,472 bytes**, SHA-256 `bb558eb3438a32c42f8637ec906d1f4df1c62f5d7b05f696ae0cf4b557568e34`.
 - Prepared a manual #10 → #11 test using synthetic footage. Local controls checked the full 192-frame 360p fixture, 74 selectors against resources, disabled buttons, relink order, private-file checks and filtered errors. The long cancellation fixture is shared with 5B. [RMX3834 checklist](PHONE-ONLY.md#test-stage-5c--recovery-copies) pending.
+- **[Android 15 #10 → #11 passed](https://github.com/Skyspeedy/FossEdit/actions/runs/52853992837)**, harness `8f5020c850cd5a637b732e0d138ac89cc4090e48`. Cancel stopped generation, released the service and left no protected or partial file. Redo survived the update. Verified storage amounts, reboot, pixel-identical original 720p trim, protected-file retention through cache cleanup, removal disabled while missing, relink first, temporary recovery and Undo restoring the trimmed tail. Cancelling the warning created no output. Confirming a new warning produced 192 frames at 360p with AAC. Relink kept Redo. Cancelled and confirmed removals, full-copy byte equality, restart and full recovery export with all 192 original frames and decodable AAC passed. Separate outputs and unchanged synthetic sources. No physical-phone result inferred.
+
+### Stage 6 plan
+
+- **6A:** non-destructive crop and quarter-turns on the piece at the playhead; project aspect ratio and solid backgrounds; one shared geometry for preview, stills and export. Preserve old projects, backups, history, proxies and explicit recovery sessions. Verify a signed upgrade, cut boundaries and generated pixel patterns.
+- **6B:** basic speed and freeze frames, source/time mapping, trims, sound and duration. **6C:** reverse with measured resource limits, cancellation, cleanup and playback/export agreement. **6D:** transition add/edit on junction tap, preserving rolling cuts and reorder; handle shortened overlaps and undo. Keep separate test builds and phone records. No optional pre-rendering without measurements.
+
+### Stage 6A — framing
+
+- `timeline.framing` applies crop, clockwise quarter-turns, fit/fill on one piece and project-wide canvas/background together. Added searchable controls with a scaled playhead still, shared layout for thumbnails, scrubbing, playback and export, cut-specific Media3 effects, and encoder checks and output verification against the edited canvas. A framed timeline cannot use compressed video copy or silently drop framing from preview. Playback proxies remain separate from export.
+- Versioned [project formats](PROJECT-FORMAT.md#stage-6a-framing): FEIX v5, FECL/FEDL v2 and FEBA v2 with earlier readers and mixed immutable records. **98 JVM tests passed locally**, including frozen legacy and new fixtures, both history branches, relinking, recovery projection, proxy limits, duplicate/trim/split/join/roll, edge bounds, orientation, aspect presets, fill and sample-copy exclusion. API 36 resource link and Kotlin/Compose compilation passed, 392 string references resolved. Nine Python tests, both workflow lint checks and synthetic six-file packaging passed.
+- Signed APK, Android 15 pixel checks and [physical RMX3834 tests](PHONE-ONLY.md#test-stage-6a--framing) pending. Local compilation does not exercise the Android GPU or codecs.

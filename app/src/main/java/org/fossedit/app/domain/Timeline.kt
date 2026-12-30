@@ -11,7 +11,8 @@ internal fun newId(): String = UUID.randomUUID().toString()
 internal fun validId(value: String) = value.length == 36 && runCatching { UUID.fromString(value).toString() == value }.getOrDefault(false)
 
 /** All source and timeline ranges are half-open millisecond intervals. */
-data class Span(val media: VideoInfo, val fromMs: Long = 0, val untilMs: Long = media.durationMs) {
+data class Span(val media: VideoInfo, val fromMs: Long = 0, val untilMs: Long = media.durationMs,
+                val framing: Framing = Framing()) {
     init { require(fromMs >= 0 && fromMs < untilMs && untilMs <= media.durationMs) }
     val lengthMs get() = untilMs - fromMs
 }
@@ -55,7 +56,7 @@ data class Clip(val spans: List<Span>, val id: String = newId()) {
 
     fun join(next: Clip): Clip {
         // Rejoin an exact split as one trimmable piece. Never restore a deleted gap.
-        val pieces = if (last.media == next.first.media && last.untilMs == next.first.fromMs) {
+        val pieces = if (last.media == next.first.media && last.untilMs == next.first.fromMs && last.framing == next.first.framing) {
             spans.dropLast(1) + last.copy(untilMs = next.first.untilMs) + next.spans.drop(1)
         } else spans + next.spans
         return Clip(pieces)
@@ -65,13 +66,16 @@ data class Clip(val spans: List<Span>, val id: String = newId()) {
 data class PlayPosition(val index: Int, val localMs: Long)
 
 /** Shared ordered cuts. Saved timelines reference originals; recovery is an explicit session projection. */
-class Timeline(val clips: List<Clip>) {
+class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
     init {
         // Check counts before flattening references from a restored project.
         require(clips.size <= MAX_SPANS && clips.sumOf { it.spans.size.toLong() } <= MAX_SPANS)
         require(clips.distinctBy { it.id }.size == clips.size)
     }
     val spans = clips.flatMap { it.spans }
+    val framed = style != CanvasStyle() || spans.any { it.framing != Framing() }
+    val canvas: Dimensions get() = style.aspect.size(spans.first())
+    fun layout(span: Span) = FrameLayout(span.media.dimensions(), span.framing, canvas, style.background)
     val durationMs = spans.fold(0L) { sum, span -> Math.addExact(sum, span.lengthMs) }
     val hasAudio = spans.any { it.media.hasAudio }
     private val originals = spans.groupBy { it.media.source }
@@ -146,7 +150,7 @@ class Timeline(val clips: List<Clip>) {
 /** One splice, or one move. A move references the same clip at two different positions. */
 data class Change(
     val action: String, val from: Int, val to: Int, val before: List<Clip>, val after: List<Clip>,
-    val id: String = newId(),
+    val id: String = newId(), val canvas: CanvasChange? = null,
 ) {
     init { require(validId(id) && from >= 0 && to >= 0 && before.size <= 2 && after.size <= 2) }
 
@@ -176,6 +180,7 @@ data class Project(
     val limit: Int = DEFAULT_LIMIT,
     val keepCopies: Boolean = false,
     val recovery: List<RecoveryCopy> = emptyList(),
+    val style: CanvasStyle = CanvasStyle(),
 ) {
     internal val protectionBySource = recovery.associateBy { it.original.source }
 
@@ -185,7 +190,7 @@ data class Project(
         require(recovery.size <= Timeline.MAX_SPANS && protectionBySource.size == recovery.size &&
             recovery.distinctBy { it.stored.source }.size == recovery.size)
     }
-    val timeline = Timeline(clips)
+    val timeline = Timeline(clips, style)
     val canUndo get() = cursor > 0
     val canRedo get() = cursor < history.size
     val entry get() = ProjectEntry(id, title)
@@ -216,7 +221,7 @@ data class Project(
             val before = replace(change.before)
             val after = replace(change.after)
             if (before == change.before && after == change.after) change
-            else Change(change.action, change.from, change.to, before, after)
+            else Change(change.action, change.from, change.to, before, after, canvas = change.canvas)
         })
     }
 
@@ -227,6 +232,8 @@ data class Project(
         }
         history.take(cursor).asReversed().fold(clips) { list, delta -> verify(list, delta, false) }
         history.drop(cursor).fold(clips) { list, delta -> verify(list, delta, true) }
+        history.take(cursor).asReversed().fold(style) { current, delta -> delta.canvas?.apply(current, false) ?: current }
+        history.drop(cursor).fold(style) { current, delta -> delta.canvas?.apply(current, true) ?: current }
     }
 
     fun append(media: VideoInfo): Project = record(Change(EditorAction.ImportVideo(media.source).name,
@@ -235,11 +242,15 @@ data class Project(
     fun edit(action: EditorAction.Edit): Project = when (action) {
         EditorAction.Undo -> {
             require(canUndo)
-            copy(revision = revision + 1, clips = history[cursor - 1].applyTo(clips, false), cursor = cursor - 1)
+            val delta = history[cursor - 1]
+            copy(revision = revision + 1, clips = delta.applyTo(clips, false), cursor = cursor - 1,
+                style = delta.canvas?.apply(style, false) ?: style)
         }
         EditorAction.Redo -> {
             require(canRedo)
-            copy(revision = revision + 1, clips = history[cursor].applyTo(clips, true), cursor = cursor + 1)
+            val delta = history[cursor]
+            copy(revision = revision + 1, clips = delta.applyTo(clips, true), cursor = cursor + 1,
+                style = delta.canvas?.apply(style, true) ?: style)
         }
         EditorAction.ClearHistory -> copy(revision = revision + 1, history = emptyList(), cursor = 0)
         is EditorAction.LimitHistory -> {
@@ -248,6 +259,18 @@ data class Project(
             val start = (cursor - action.count).coerceAtLeast(0)
             copy(revision = revision + 1, history = history.drop(start).take(action.count),
                 cursor = cursor - start, limit = action.count)
+        }
+        is EditorAction.SetFraming -> {
+            val i = index(action.id)
+            val before = clips[i]
+            require(action.piece in before.spans.indices)
+            val piece = before.spans[action.piece]
+            val after = if (piece.framing == action.framing) before else Clip(before.spans.toMutableList().apply {
+                this[action.piece] = piece.copy(framing = action.framing)
+            })
+            val canvas = if (style == action.canvas) null else CanvasChange(style, action.canvas)
+            if (before === after && canvas == null) this else
+                record(Change(action.name, i, i, listOf(before), listOf(after), canvas = canvas))
         }
         is EditorAction.Trim -> splice(action.id, action.name) { listOf(it.trim(action.edge, action.sourceMs)) }
         is EditorAction.Split -> splice(action.id, action.name) { it.split(action.offsetMs) }
@@ -288,7 +311,8 @@ data class Project(
 
     private fun record(change: Change): Project {
         val journal = (history.take(cursor) + change).takeLast(limit)
-        return copy(revision = revision + 1, clips = change.applyTo(clips, true), history = journal, cursor = journal.size)
+        return copy(revision = revision + 1, clips = change.applyTo(clips, true), history = journal, cursor = journal.size,
+            style = change.canvas?.apply(style, true) ?: style)
     }
 
     companion object {

@@ -94,7 +94,7 @@ fun EditorScreen(
         val nav = LocalNavigation.current
         LaunchedEffect(nav.target) { if (nav.target.isNotEmpty()) { delay(3000); nav.target = "" } }
         val editable = state.task == null && !state.trimming
-        val canvas = state.playback?.spans?.firstOrNull()?.media
+        val canvas = state.playback?.takeIf { it.spans.isNotEmpty() }?.canvas
         val linked = state.unavailable.isEmpty()
         val scroll = rememberScrollState()
         LaunchedEffect(project?.id, linked) { scroll.scrollTo(0) }
@@ -132,7 +132,7 @@ fun EditorScreen(
                             useController = false
                             this.player = player
                             contentDescription = description
-                        } }, modifier = Modifier.aspectRatio(canvas.displayWidth.toFloat() / canvas.displayHeight),
+                        } }, modifier = Modifier.aspectRatio(canvas.width.toFloat() / canvas.height),
                             onReset = null, onRelease = { it.player = null },
                             update = { if (it.player !== player) it.player = player })
                     }
@@ -169,6 +169,7 @@ fun EditorScreen(
             }
         }
         if (nav.panel == Panel.PREVIEW) PreviewDialog(state, onAction) { nav.panel = null }
+        if (nav.panel == Panel.FRAMING) FramingDialog(state, onAction)
         if (nav.panel == Panel.RECOVERY) RecoveryDialog(state, onAction)
         if (nav.panel == Panel.OUTPUT || nav.panel == Panel.PROXY) OutputDialog(state, nav.panel == Panel.PROXY, onAction)
         nav.find?.let { FindDialog(it, state, onAction) }
@@ -341,6 +342,7 @@ private fun messageText(message: UserMessage): String {
             Problem.PROXY_LOST -> R.string.error_proxy_lost
             Problem.CACHE_CLEANUP -> R.string.error_cache_cleanup
             Problem.OUTPUT_SETTINGS -> R.string.output_unsupported
+            Problem.FRAMING_PREVIEW -> R.string.framing_failed
             Problem.HDR_VIDEO -> R.string.error_hdr
             Problem.BACKGROUND_START -> R.string.error_background
             Problem.TASK_TIMEOUT -> R.string.error_timeout

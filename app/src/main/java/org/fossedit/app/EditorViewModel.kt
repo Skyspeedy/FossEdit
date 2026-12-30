@@ -2,7 +2,6 @@
 package org.fossedit.app
 
 import android.app.Application
-import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -12,7 +11,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -58,6 +56,7 @@ import org.fossedit.app.media.MediaPlan
 import org.fossedit.app.media.Mp4Exporter
 import org.fossedit.app.media.ProjectLibrary
 import org.fossedit.app.media.ProjectTransfers
+import org.fossedit.app.media.FramedRenderers
 import org.fossedit.app.media.PreviewEngine
 import org.fossedit.app.media.ProxyBuilder
 import org.fossedit.app.media.RecoveryTransfers
@@ -92,9 +91,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private var visible = true
     private var cleared = false
     private var needsPrepare = false
-    private var trimSource: LocalContentUri? = null
+    private var trimPiece: Int? = null
     private val previewEngine = PreviewEngine(application)
     private var effectPipeline = false
+    private var framedPipeline = false
     private var frameStart: Long? = null
     private var metricsStart: Long? = null
     private var counters: DecoderCounters? = null
@@ -104,8 +104,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     var player by mutableStateOf(newPlayer(application))
         private set
 
-    private fun newPlayer(application: Application): ExoPlayer = ExoPlayer.Builder(application,
-        DefaultRenderersFactory(application).setEnableDecoderFallback(true))
+    private fun newPlayer(application: Application, framed: Boolean = false): ExoPlayer = ExoPlayer.Builder(application,
+        (if (framed) FramedRenderers(application) else DefaultRenderersFactory(application)).setEnableDecoderFallback(true))
         .setUseLazyPreparation(true)
         .setUsePlatformDiagnostics(false)
         .build().apply {
@@ -133,15 +133,16 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         yield()
                         // A completed trim may already have replaced the temporary scrub item.
                         if (cleared || player !== failed || failed.playerError !== error) return@launch
-                        if (effectPipeline && !state.value.preview.fallback) {
+                        if (effectPipeline && !framedPipeline && !state.value.preview.fallback) {
                             directPlayback()
                         } else if (state.value.proxies.isNotEmpty()) {
                             useOriginals()
                             mutableState.update { it.copy(message = UserMessage(problem = Problem.PROXY_LOST,
                                 code = error.errorCode.toString())) }
                         } else {
+                            val problem = if (framedPipeline) Problem.FRAMING_PREVIEW else Problem.PREVIEW
                             mutableState.update { it.copy(previewReady = false,
-                                message = UserMessage(problem = Problem.PREVIEW, code = error.errorCode.toString())) }
+                                message = UserMessage(problem = problem, code = error.errorCode.toString())) }
                         }
                     }
                 }
@@ -444,7 +445,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 if (cut.right.id != action.rightId || action.shiftMs !in cut.range) return
                 val span = if (action.shiftMs < 0) cut.right.first else cut.left.last
                 val time = if (action.shiftMs < 0) span.fromMs + action.shiftMs else span.untilMs + action.shiftMs - 1
-                previewFrame(span.media.source, time)
+                val right = timeline.position(cut.timeMs).index
+                previewFrame(if (action.shiftMs < 0) right else right - 1, time)
             }
             EditorAction.CancelTrim -> if (current.trimming) preparePreview()
             is EditorAction.SetPreviewPlaying -> {
@@ -558,7 +560,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         player.stop()
         player.clearMediaItems()
         needsPrepare = false
-        trimSource = null
+        trimPiece = null
         mutableState.update { it.copy(project = null, unavailable = emptySet(), recovered = null, selectedId = null,
             proxies = emptyMap(), proxiesPaused = false, output = OutputSettings(),
             positionMs = 0, playing = false, previewReady = false, trimming = false) }
@@ -610,7 +612,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             val next = old.edit(action)
             if (next === old) return@runTask null
             save(old, next)
-            if (old.clips == next.clips) {
+            if (old.clips == next.clips && old.style == next.style) {
                 mutableState.update { it.copy(project = next) }
                 return@runTask null
             }
@@ -619,7 +621,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 is EditorAction.Split, is EditorAction.Roll -> next.history[next.cursor - 1].to + 1
                 else -> next.history[next.cursor - 1].to
             }.coerceAtMost(next.clips.lastIndex)
-            val position = next.timeline.startMs(index.coerceAtLeast(0))
+            val delta = if (action == EditorAction.Undo) old.history[old.cursor - 1] else next.history[next.cursor - 1]
+            val position = if (delta.action == "timeline.framing") current.positionMs.coerceIn(0L, next.timeline.durationMs)
+                else next.timeline.startMs(index.coerceAtLeast(0))
             // Undo or redo can bring a previously deleted, now missing source back into scope.
             val missing = if (action == EditorAction.Undo || action == EditorAction.Redo) {
                 withContext(Dispatchers.IO) {
@@ -735,12 +739,16 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val clip = current.selected ?: return
         if (clip.id != action.id || current.unavailable.isNotEmpty()) return
         val span = if (action.edge == Edge.START) clip.first else clip.last
-        val source = span.media.source
         val time = (action.sourceMs - if (action.edge == Edge.END) 1 else 0).coerceIn(0, span.media.durationMs - 1)
-        previewFrame(source, time)
+        val project = current.project ?: return
+        val first = project.timeline.position(project.timeline.startMs(project.index(clip.id))).index
+        previewFrame(if (action.edge == Edge.START) first else first + clip.spans.lastIndex, time)
     }
 
-    private fun previewFrame(source: LocalContentUri, time: Long) {
+    private fun previewFrame(index: Int, time: Long) {
+        val current = state.value
+        val timeline = current.playback ?: return
+        val source = timeline.spans.getOrNull(index)?.media?.source ?: return
         frameStart = null
         if (!state.value.trimming) {
             probe?.cancel()
@@ -748,19 +756,18 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             mutableState.update { it.copy(trimming = true, previewReady = false) }
         }
         // Keep a ready decoder for an in-range gesture. Only extending beyond a cut needs the full file.
-        if (trimSource == null) {
-            val local = state.value.project?.timeline?.seekWithin(player.currentMediaItemIndex, source, time)
+        if (trimPiece == null && player.currentMediaItemIndex == index) {
+            val local = timeline.seekWithin(index, source, time)
             if (local != null && player.mediaItemCount > 0) {
                 player.seekTo(local)
                 return
             }
         }
-        if (trimSource != source) {
+        if (trimPiece != index) {
             player.stop()
-            trimSource = source
-            val file = state.value.proxies[source]?.file
-            val effective = state.value.recovered?.copies?.firstOrNull { it.original.source == source }?.stored?.source ?: source
-            player.setMediaItem(if (file == null) MediaItem.fromUri(effective.value) else MediaItem.fromUri(Uri.fromFile(file)), time)
+            trimPiece = index
+            val item = MediaPlan(timeline).preview(current.proxies, current.preview.quality, index).single()
+            player.setMediaItem(item, time)
             player.prepare()
         } else player.seekTo(time)
     }
@@ -792,7 +799,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private fun preparePreview() {
         probe?.cancel()
         needsPrepare = false
-        trimSource = null
+        trimPiece = null
         mutableState.update { it.copy(trimming = false, previewReady = false) }
         player.pause()
         player.stop()
@@ -803,18 +810,23 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val position = timeline.position(current.positionMs)
         try {
             val quality = current.preview.quality.remaining(timeline, current.proxies)
-            if (effectPipeline != quality.effects) {
+            val effects = timeline.framed || quality.effects
+            if (effectPipeline != effects || framedPipeline != timeline.framed) {
                 val old = player
-                player = newPlayer(getApplication())
+                player = newPlayer(getApplication(), timeline.framed)
                 old.release()
-                effectPipeline = quality.effects
+                effectPipeline = effects
+                framedPipeline = timeline.framed
             }
-            if (effectPipeline) player.setVideoEffects(previewEngine.effects(quality, timeline, current.proxies))
-            player.setMediaItems(MediaPlan(timeline).items(current.proxies), position.index, position.localMs)
+            // An empty global list enables the video graph. PieceRenderer supplies each cut's actual edits.
+            if (framedPipeline) player.setVideoEffects(emptyList())
+            else if (effectPipeline) player.setVideoEffects(previewEngine.effects(quality, timeline, current.proxies))
+            player.setMediaItems(MediaPlan(timeline).preview(current.proxies, quality), position.index, position.localMs)
             frameStart = SystemClock.elapsedRealtime()
             player.prepare()
         } catch (_: Exception) {
-            if (effectPipeline && !current.preview.fallback) directPlayback() else report(Problem.READ_VIDEO)
+            if (timeline.framed) report(Problem.FRAMING_PREVIEW)
+            else if (effectPipeline && !current.preview.fallback) directPlayback() else report(Problem.READ_VIDEO)
         }
     }
 
