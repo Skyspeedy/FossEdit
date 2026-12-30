@@ -1,6 +1,6 @@
 # Stage 1 — Import, preview, export
 
-**Approved for implementation, with the narrowed scope below.** Read [RULES.md](../RULES.md) and [APPROVED-CHANGES.md](../APPROVED-CHANGES.md). No upload or stage-2 implementation is approved.
+**Approved for implementation, with the narrowed scope below.** Read [RULES.md](../RULES.md) and [APPROVED-CHANGES.md](../APPROVED-CHANGES.md). The separate post-audit approval covers reviewed stage-1 source/CI/debug-artifact upload and necessary audited build fixes. No private media/keys/passwords, production release or stage-2 implementation is approved.
 
 ## Original stage requirement
 1. Import, preview, export

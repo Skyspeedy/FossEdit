@@ -3,10 +3,10 @@
 ## Current checkpoint
 
 - **Approval:** user approved **stage 1 only**, with the changes in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Stage 2 and all later implementations are not approved.
-- **Phase:** docs updated and checked first; stage-1 source, tests, manual workflow and phone instructions are prepared locally. Local JVM/preflight/workflow checks passed; the 62-file source-upload audit is complete with the limitations in [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md). Waiting for the required new upload approval. No Android build/APK/phone-test result is claimed.
+- **Phase:** docs updated and checked first; stage-1 source, tests, manual workflow and phone instructions are prepared. Local JVM/preflight/workflow checks passed; the 62-file source-upload audit is complete with the limitations in [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md). The user supplied the required post-audit approval; public repository creation/upload and Android CI are now in progress. No Android build/APK/phone-test result is claimed yet.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
-- **Upload gate:** preliminary stage-1 source/CI/build-fix approval was given; the file audit is complete, but the required **new approval afterward** is still pending. No repository creation, push, remote build or source/APK upload has been performed. Never upload keys, passwords or the user's videos.
+- **Upload gate:** **approved after the audit** by the user's explicit “approve” response on 2026-12-30. This covers new public `Skyspeedy/FossEdit`, the reviewed stage-1 source, standard GitHub-hosted CI, necessary audited stage-1 build fixes and debug-APK/test-report artifacts. Never upload keys, passwords or the user's videos. Stages 2+ remain unapproved.
 - **Destination:** new **public `Skyspeedy/FossEdit`**, using **only standard GitHub-hosted runners**. Availability must be rechecked before creation; never overwrite an existing repository.
 - **Git:** local `main` repository configured with the approved GitHub identity (`Skyspeedy`) and its no-reply email. Source checkpoint **`eaff7507359fc82ed6131cc937fa2f284f31282c`** was created after the file audit; all 62 indexed files matched the reviewed bytes and the working tree was clean. No remote is configured. This evidence update is a subsequent local docs-only commit; no upload is implied.
 
@@ -26,7 +26,7 @@
 
 | Stage | Scope | Status |
 | --- | --- | --- |
-| 1 | Import, preview, new MP4; named actions; progress/cancel/errors | Local prototype/checks/audit complete; new upload approval, Android CI and phone test pending |
+| 1 | Import, preview, new MP4; named actions; progress/cancel/errors | Local prototype/checks/audit complete; post-audit upload approved; Android CI and phone test pending |
 | 2 | Basic saving/persistent undo/timeline; search/sorting/performance | Not started; wait for stage-1 phone test and stage-2 approval |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
 | 4 | Proxies; normal exports from originals | Not started |
@@ -77,7 +77,7 @@ Other continuing risks: this is a long-term, large project; one phone cannot est
 
 ## Permissions and blockers
 
-- Stage-1 **local implementation is approved**. The public destination, standard-runner policy and no-reply commit identity are chosen. Audit the exact prospective source upload, show the results, and obtain the required new approval **before any repository creation, upload/push or remote run**.
+- Stage-1 implementation and the **post-audit source/CI upload are approved**. The user approved the public destination/context, standard-runner policy and no-reply identity after seeing the audit. Recheck files before every push and stay within this stage-1 source/build-fix/artifact scope.
 - Local Git configuration/commit is permitted with the approved GitHub identity and no-reply address. Never expose a saved credential or invent an author.
 - Java/Javac, Git and GitHub CLI are available locally; Gradle/Kotlin CLI are not installed and no Android SDK is configured. The requested APK build will use GitHub Actions, not an assumed local Android build.
 - No user video is needed for automated CI. Phone media testing stays on the RMX3834.
@@ -121,5 +121,5 @@ Other continuing risks: this is a long-term, large project; one phone cannot est
 
 - **Not run:** Android Gradle unit-test task, Android lint, debug/release APK build, built-APK permission/license/signature checks, emulator/device install, video import/preview/export, A/V sync/orientation, cancellation/provider cleanup/low-space behavior on Android, process interruption, accessibility/RTL testing.
 - No GitHub repository has been created; no source/APK has been uploaded; no remote workflow has run. No APK, artifact URL or phone-test success exists.
-- Review [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md), then obtain the user's **required new approval** before creating public `Skyspeedy/FossEdit`, pushing the reviewed source or running standard GitHub-hosted CI. Do not infer this approval from permission to prepare code or configure a local author.
+- The required new approval was explicitly received after [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md) was reported. Source preflight was rerun successfully at checkpoint `577fa5c`; the tree was clean, no remote existed, the authenticated account was confirmed as `Skyspeedy`, and the requested repository returned not found before creation. This is not an Android build result.
 - After approved CI/build fixes, provide the real successful run/artifact link and stop for the user's RMX3834 / Android 15 tests. Do not start stage 2.

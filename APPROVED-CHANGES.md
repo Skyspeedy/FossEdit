@@ -17,6 +17,7 @@ The user approved local implementation of **stage 1 only** with these changes. S
 - Use **only standard GitHub-hosted runners**; no self-hosted or larger paid runner.
 - The user authorized the authenticated account's actual GitHub identity and its GitHub **no-reply email** for local commits. Do not invent an author or expose a private email/credential.
 - **Mandatory gate:** inspect the exact prospective upload for secrets, personal data, media and generated files, report the result, then ask again. Until that new approval, do not create the public repository, push, upload artifacts or start a remote build. Local preparation/validation remains approved.
+- **Gate completed, 2026-12-30:** after the 62-file audit was reported, the user explicitly replied “approve” to new public repository creation, reviewed stage-1 source upload and standard-hosted CI, including necessary audited stage-1 build fixes and debug-APK/test-report artifacts. See [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md). No private media, keys/passwords, production release or stage-2 implementation is approved.
 
 ## Resulting allocation
 

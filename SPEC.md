@@ -2,7 +2,7 @@
 
 **User setup:** no computer; RMX3834 phone running Android 15.
 
-The user has approved **stage 1 only**, with the changes in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). These approved changes take precedence over the original stage timing. They do not authorize uploads or work on stage 2.
+The user has approved **stage 1 only**, with the changes in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). These approved changes take precedence over the original stage timing. A separate **post-audit approval** now authorizes the reviewed stage-1 public source/CI upload and necessary audited build fixes; it does not authorize private media/keys/passwords, a production release or work on stage 2.
 
 ## Read in this order
 
