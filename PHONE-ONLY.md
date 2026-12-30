@@ -65,7 +65,7 @@ Build #7 showed a preview error with the End handle in an Android 15 emulator. F
 
 ## Test stage 5B — background tasks
 
-**Skip 5B #9:** cancellation can stay on **Stopping safely**. If stuck, use Android Settings → Apps → FossEdit (test) → Force stop. Reopen and check the destination before retrying. Update in place when the fix is available.
+**Skip 5B #9:** cancellation can stay on **Stopping safely**. If stuck, use Android Settings → Apps → FossEdit (test) → Force stop. Reopen and check the destination before retrying. Update in place to #10 or later.
 
 1. Install [**5B build #10**](https://github.com/Skyspeedy/FossEdit/actions/runs/52844829166/artifacts/18278304390) as an **update**. Check **20010**. Reopen a saved project. Check Undo and Redo. Use a disposable local SDR clip with sound and tap **Duplicate** a few times so export takes long enough to switch apps.
 2. Tap **Export a new MP4**. If Android asks, tap **Allow** for notifications. Wait for **You can switch apps**, press Home, and pull down the notification shade. Check the task and progress. Expand the notification and tap **Cancel**. Return to FossEdit and check for a cancellation message. Look in **Movies → FossEdit** for any unexpected output. Cancellation ends once publishing starts.
@@ -74,6 +74,16 @@ Build #7 showed a preview error with the End handle in an Android 15 emulator. F
 5. Optional interruption test: during another disposable export, use Android **Settings → Apps → FossEdit (test) → Force stop**. Reopen, check the interruption message, saved edits and Undo. Check the destination before retrying. **Do not clear storage or uninstall.** Android can stop work early, and a force-stopped app cannot send a completion alert.
 
 Record **pass / fail / not tested** for each step and any safe error code. No personal media, filenames, device logs or secrets are needed. Keep each part’s results separate.
+
+## Test stage 5C — recovery copies
+
+1. Install 5C as an **update**. Reopen an existing project and check Undo and Redo. For the remaining steps use a new project linked to a **disposable duplicate** of a short 720p or larger local SDR video with sound. Keep a separate safe original.
+2. Trim the end. Tap **Projects → Recovery copies → the video**. Check **Off** and the storage costs. Select **Low resolution → Save recovery copy** if offered. Try Cancel during creation. Retry and wait for the verified size. Reopen and confirm the saved size. A regular export should still use the original resolution.
+3. In Files, move only the disposable video. Tap **Check videos**. If Android follows the file, it is still linked; record the missing-file step as untested. Otherwise check **Relink video** is first, use **Projects → Free up space** and verify the protected copy remains. Removing it should be unavailable while the original is missing.
+4. If you cannot relink, tap **I cannot relink · Review recovery copies → Verify and use**. Check the low-resolution label. Undo the trim and play through the original end. Try export, cancel at the quality warning and verify no MP4 was created. Retry and confirm. Check picture, duration and audio in the separate MP4.
+5. Tap **Check videos → Relink video**, select the old name and choose the moved video in Files. Check the preview, history and normal full-detail export. In Recovery copies cancel the removal prompt, then remove the copy separately. Repeat with **Full quality**: check the saved size, label and new export. A full copy needs as much storage as the entire input.
+
+Uninstalling, clearing app data or deleting the project removes protected copies. Keep independent backups. Record each result separately, including any skipped steps.
 
 ## Owner: building from the phone
 

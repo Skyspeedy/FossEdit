@@ -53,6 +53,8 @@ internal fun TaskStep.label() = when (this) {
     TaskStep.PROXY_BUILD -> R.string.step_proxy_build
     TaskStep.PROXY_CHECK -> R.string.step_proxy_check
     TaskStep.PROXY_RETRY -> R.string.step_proxy_retry
+    TaskStep.RECOVERY_BUILD -> R.string.step_recovery_build
+    TaskStep.RECOVERY_CHECK -> R.string.step_recovery_check
 }
 
 /** No URI, output path, project, or editing instructions ever travel in an intent or notification. */
@@ -116,6 +118,7 @@ class TaskService : Service() {
             WorkKind.BACKUP -> R.string.notice_backup
             WorkKind.RESTORE -> R.string.notice_restore
             WorkKind.COPY -> R.string.notice_copy
+            WorkKind.RECOVERY, WorkKind.VERIFY -> R.string.notice_recovery
         }
         val text = when (outcome) {
             WorkOutcome.FINISHED -> R.string.notice_finished

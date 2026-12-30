@@ -18,6 +18,9 @@ import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.ProjectBackup
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.newId
+import org.fossedit.app.domain.protectableMedia
+import org.fossedit.app.domain.recoveryFor
+import org.fossedit.app.domain.streamDigest
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
 import org.fossedit.app.model.TaskProgress
@@ -63,7 +66,7 @@ class ProjectTransfers(private val context: Context, private val library: Projec
                         }
                     }
                     project.mapMedia(replacements).copy(id = id, title = action.title.trim(), revision = 0,
-                        keepCopies = action.keepCopies)
+                        keepCopies = action.keepCopies, recovery = emptyList())
                 }
                 is EditorAction.ImportVideo -> {
                     val project = requireNotNull(old)
@@ -80,11 +83,18 @@ class ProjectTransfers(private val context: Context, private val library: Projec
                         throw MediaFailure(Problem.PRIVATE_COPY)
                     }
                     val picked = inspector.inspect(action.new)
-                    val matching = project.allMedia().singleOrNull { it.source == action.old }
+                    val matching = project.protectableMedia().singleOrNull { it.source == action.old }
                     if (matching == null || !matching.copy(source = picked.source).sameMedia(picked)) throw MediaFailure(Problem.RELINK)
                     val new = if (project.keepCopies) input(picked.source).use { copy(project.id, picked, it) }
                         else picked.also { linked = it }
-                    project.relink(action.old, new)
+                    val digest = project.recoveryFor(action.old)?.let { record ->
+                        input(new.source).use { stream ->
+                            streamDigest(stream, cancel) { count ->
+                                progress(TaskProgress(TaskStep.RECOVERY_CHECK, ExportPolicy.progress(count, new.sizeBytes)))
+                            }
+                        }.also { if (it != record.sourceHash) throw MediaFailure(Problem.RELINK) }
+                    }
+                    project.relink(action.old, new, digest)
                 }
                 else -> error("Unknown transfer")
             }
@@ -124,7 +134,7 @@ class ProjectTransfers(private val context: Context, private val library: Projec
         val destination = Uri.parse(action.destination.value)
         if (project.id != action.projectId || project.revision != action.revision ||
             !DocumentsContract.isDocumentUri(context, destination) || library.media.owns(action.destination) ||
-            project.allMedia().any { it.source == action.destination }) throw MediaFailure(Problem.BACKUP)
+            project.protectableMedia().any { it.source == action.destination }) throw MediaFailure(Problem.BACKUP)
         var started = false
         var complete = false
         try {

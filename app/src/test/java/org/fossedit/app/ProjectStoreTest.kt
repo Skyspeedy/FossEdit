@@ -206,6 +206,21 @@ class ProjectStoreTest {
         assertEquals(Span(a, 100, 4100), store.open(projectId).clips.single().first)
     }
 
+    @Test fun frozenV4ProtectionAndRedoSurviveUpgradeAndSecondSave() {
+        fixture(4)
+        val restored = store.open(projectId)
+        val record = restored.recovery.single()
+        assertEquals(a, record.original)
+        assertEquals("b".repeat(64), record.storedHash)
+        assertEquals(640, record.stored.displayHeight)
+        val next = restored.edit(EditorAction.Redo)
+        store.commit(restored, next)
+        val open = store.open(projectId)
+        assertEquals(Span(a, 100, 4100), open.timeline.spans.single())
+        store.commit(open, open.edit(EditorAction.Undo))
+        assertEquals(record, store.open(projectId).recovery.single())
+    }
+
     @Test fun deleteRequiresAnExactKnownVersionAndDoesNotTouchOtherProjects() {
         val one = Project("One").append(a)
         val two = Project("Two").append(a)
@@ -242,7 +257,15 @@ class ProjectStoreTest {
             writeBytes("FEIX"); writeInt(version); writeUTF("Frozen 2A"); writeLong(2); writeInt(0)
             writeInt(0); writeInt(1); writeUTF(deltaId)
             if (version != 1) writeInt(20)
-            if (version == 3) writeBoolean(true)
+            if (version == 3 || version == 4) writeBoolean(true)
+            if (version == 4) {
+                writeInt(1)
+                writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
+                writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90); writeLong(1234567)
+                writeUTF("content://example.projectmedia/$projectId/$clipId"); writeUTF("Example 1")
+                writeLong(4999); writeInt(360); writeInt(640); writeBoolean(true); writeInt(0); writeLong(98765)
+                writeUTF("LOW"); writeUTF("a".repeat(64)); writeUTF("b".repeat(64))
+            }
         }
         record("clip-$clipId") {
             writeBytes("FECL"); writeInt(1); writeInt(1)

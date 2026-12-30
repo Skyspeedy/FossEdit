@@ -1,5 +1,10 @@
 # FossEdit public upload audit
 
+## Stage 5C — protected recovery copies
+
+- Reviewed the v4 index writer/reader, compatibility fixtures, history and grant retention, private staging, source checks, edit and export selection, low-resolution consent, search, error strings and phone instructions. The five new text files are recovery domain rules, Android transfers, Compose controls, resources and synthetic JVM tests. Test media are synthetic byte arrays in temporary folders; no real project, footage, file checksum or backup is included.
+- The same read-only project provider and foreground service handle local recovery work. No new dependency, permission, signer, diagnostics or network access. Gradle, packaging and manual test workflow edits only identify the stage and version. Reviewed the six-file distribution allowlist, separate reports, standard runner and main-only test signing boundary.
+
 ## Stage 5B — user-started local tasks
 
 - Reviewed the #9 cancellation repair, its synthetic coroutine regression, failure label and test records. The receipt contains only the interrupted flag. No new dependency, permission, signing or workflow changes. Verified that the regression failed with the previous dispatcher switch.

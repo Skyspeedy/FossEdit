@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="recovery_title">Recovery copies</string>
+    <string name="recovery_off">Off · No extra storage</string>
+    <string name="recovery_low">Low resolution</string>
+    <string name="recovery_full">Full quality</string>
+    <string name="recovery_estimate">Complete %1$d × %2$d proxy. Estimated storage: %3$s. Making it also needs temporary cache space.</string>
+    <string name="recovery_cost">Exact copy of the whole original. File size: %1$s.</string>
+    <string name="recovery_unavailable">No smaller 360p proxy is available for this source and phone.</string>
+    <string name="recovery_hint">Includes footage you trimmed out. Free up space keeps these copies. Deleting the project, clearing app data or uninstalling removes them. This is not a backup.</string>
+    <string name="recovery_current">Saved: %1$s · %2$s</string>
+    <string name="recovery_save">Save recovery copy</string>
+    <string name="recovery_change">To turn protection off or change quality, remove this copy first. The original must still be available.</string>
+    <string name="recovery_remove">Remove recovery copy</string>
+    <string name="recovery_confirm">Turn off recovery for %1$s and permanently remove the saved copy (%2$s)? We will check the original first. If no edits or history use it, the project will also release its link or private footage. This cannot be undone.</string>
+    <string name="recovery_saved">Recovery copy verified and saved. Storage used: %1$s.</string>
+    <string name="recovery_removed">Recovery is off for this video. The protected copy was removed.</string>
+    <string name="relink_protected">This video has a recovery copy. The original file contents must match exactly.</string>
+    <string name="recovery_fallback">I cannot relink · Review recovery copies</string>
+    <string name="recovery_use">Use recovery copies?</string>
+    <string name="recovery_verify">Verify and use</string>
+    <string name="recovery_session">Only use these if you cannot relink the originals. They will be checked before use. Edits still refer to the originals. Tap Check videos to leave recovery.</string>
+    <string name="recovery_incomplete">Some missing videos have no saved copy. Relink those originals first.</string>
+    <string name="recovered_low">Using low-resolution recovery · Check videos to return to originals</string>
+    <string name="recovered_full">Using full-quality recovery · Check videos to return to originals</string>
+    <string name="recovered_file">%1$s recovery · %2$s · %3$d × %4$d</string>
+    <string name="recovered_details">Recovery file %1$d of %2$d</string>
+    <string name="recovered_output_hint">Export: %1$s · Uses the selected recovery files for missing originals. Original refers to the available footage. Saves in Movies/FossEdit.</string>
+    <string name="recovery_export_title">Export from low-resolution recovery?</string>
+    <string name="recovery_warning">The new MP4 will have less detail than the original. A larger export cannot restore it. Cancel and relink for full quality.</string>
+    <string name="recovery_export">Export with less detail</string>
+    <string name="step_recovery_build">Preparing a full-length recovery proxy</string>
+    <string name="step_recovery_check">Verifying video contents</string>
+    <string name="notice_recovery">FossEdit · Recovery copies</string>
+    <string name="error_recovery">Could not verify a complete recovery copy. Check storage and relink the original before trying again.</string>
+    <string name="error_recovery_original">A matching original is required to change protection. Relink the original and tap Check videos.</string>
+    <string name="error_recovery_changed">The available videos changed. Review the preview or relink before exporting.</string>
+    <string name="error_recovery_warning">Review the current recovery files and confirm any loss of detail before exporting.</string>
+    <string name="error_recovery_cleanup">Recovery was turned off but the private file could not be removed. Its storage may still be in use.</string>
+    <string name="find_recovery">protect missing restore full low resolution proxy storage copies original lost recover copia recuperación</string>
+</resources>

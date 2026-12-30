@@ -17,6 +17,7 @@ import org.fossedit.app.domain.EncoderRange
 import org.fossedit.app.domain.OutputCatalog
 import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.ProxySize
+import org.fossedit.app.domain.RecoverySession
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.domain.VideoCodec
 import org.fossedit.app.domain.dimensions
@@ -25,9 +26,12 @@ import org.fossedit.app.model.Problem
 
 /** Run off the main thread, both when presenting settings and again at the point of use. */
 @OptIn(UnstableApi::class)
-internal suspend fun VideoInspector.outputCatalog(timeline: Timeline, proxy: Boolean = false): OutputCatalog {
+internal suspend fun VideoInspector.outputCatalog(timeline: Timeline, proxy: Boolean = false,
+                                                 recovered: RecoverySession? = null): OutputCatalog {
     val formats = timeline.sources.associateWith { id ->
-        val format = readFormat(id, timeline.spans.singleOrNull()?.fromMs)
+        val read = readFormat(id, timeline.spans.singleOrNull()?.fromMs)
+        val copy = recovered?.copies?.firstOrNull { it.stored.source == id }
+        val format = if (copy != null && copy.stored.sameMedia(read.video)) read.copy(video = copy.playback) else read
         if (!timeline.matchesSource(format.video)) throw MediaFailure(Problem.WRONG_SOURCE)
         format
     }

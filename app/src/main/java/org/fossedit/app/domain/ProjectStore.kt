@@ -45,9 +45,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         fun clip(key: String) = records.getOrPut(key) {
             read(File(folder, "clip-$key"), CLIP) {
                 val spans = List(count(Timeline.MAX_SPANS)) {
-                    val info = VideoInfo(LocalContentUri(readUTF()), readUTF(), readLong(), readInt(), readInt(),
-                        readBoolean(), readInt(), readLong().takeIf { it >= 0 })
-                    Span(info, readLong(), readLong())
+                    Span(readVideo(), readLong(), readLong())
                 }
                 Clip(spans, key)
             }
@@ -58,14 +56,16 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
             }
         }
         val project = Project(index.title, id, index.revision, index.order.map(::clip),
-            history, index.cursor, index.limit, index.keepCopies)
+            history, index.cursor, index.limit, index.keepCopies, index.recovery)
         // Reject inconsistent history now rather than silently discarding it on the next edit.
         project.validateHistory()
+        validateProtection(project)
         project
     }
 
     /** Fail closed if another editor has already published a different revision. */
     fun commit(previous: Project?, next: Project): Boolean = synchronized(lock) {
+        validateProtection(next)
         val folder = File(root, next.id)
         val head = File(folder, HEAD)
         if (previous == null) {
@@ -90,11 +90,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
             write(file, CLIP) {
                 writeInt(clip.spans.size)
                 for (piece in clip.spans) {
-                    with(piece.media) {
-                        writeUTF(source.value); writeUTF(displayName); writeLong(durationMs)
-                        writeInt(width); writeInt(height); writeBoolean(hasAudio); writeInt(rotation)
-                        writeLong(sizeBytes ?: -1L)
-                    }
+                    writeVideo(piece.media)
                     writeLong(piece.fromMs); writeLong(piece.untilMs)
                 }
             }
@@ -117,6 +113,11 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
             writeIds(next.clips.map { it.id }); writeIds(next.history.map { it.id })
             writeInt(next.limit)
             writeBoolean(next.keepCopies)
+            writeInt(next.recovery.size)
+            for (copy in next.recovery) {
+                writeVideo(copy.original); writeVideo(copy.stored); writeUTF(copy.quality.name)
+                writeUTF(copy.sourceHash); writeUTF(copy.storedHash)
+            }
         }
         // The switch is the commit point. If a directory sync fails, retain even the old
         // records: the app can reopen either revision after a sudden power loss.
@@ -149,16 +150,34 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         val unused = candidates.toMutableSet()
         for (entry in list()) {
             if (!entry.readable) return emptySet()
-            open(entry.id).allClips().forEach { clip -> clip.spans.forEach { unused.remove(it.media.source) } }
+            unused.removeAll(open(entry.id).retainedSources())
             if (unused.isEmpty()) break
         }
         unused
     }
 
     private data class Index(val title: String, val revision: Long, val cursor: Int, val order: List<String>,
-                             val changes: List<String>, val limit: Int, val keepCopies: Boolean)
+                             val changes: List<String>, val limit: Int, val keepCopies: Boolean, val recovery: List<RecoveryCopy>)
 
-    private fun Project.index() = Index(title, revision, cursor, clips.map { it.id }, history.map { it.id }, limit, keepCopies)
+    private fun Project.index() = Index(title, revision, cursor, clips.map { it.id }, history.map { it.id }, limit, keepCopies, recovery)
+
+    private fun validateProtection(project: Project) {
+        if (project.recovery.isEmpty()) return
+        val bySource = project.protectionBySource
+        val copies = project.recovery.map { it.stored.source }.toSet()
+        require(bySource.keys.none { it in copies })
+        project.allClips().forEach { clip -> clip.spans.forEach { span ->
+            require(span.media.source !in copies && bySource[span.media.source]?.original?.sameMedia(span.media) != false)
+        } }
+    }
+
+    private fun DataOutputStream.writeVideo(video: VideoInfo) = with(video) {
+        writeUTF(source.value); writeUTF(displayName); writeLong(durationMs); writeInt(width); writeInt(height)
+        writeBoolean(hasAudio); writeInt(rotation); writeLong(sizeBytes ?: -1L)
+    }
+
+    private fun DataInputStream.readVideo() = VideoInfo(LocalContentUri(readUTF()), readUTF(), readLong(),
+        readInt(), readInt(), readBoolean(), readInt(), readLong().also { require(it >= -1) }.takeIf { it >= 0 })
 
     private fun readIndex(folder: File): Index = read(File(folder, HEAD), INDEX, INDEX_VERSION) { version ->
         val title = readUTF()
@@ -169,7 +188,10 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         // Schemas 1 and 2 only linked to originals. Migrate in memory before the first successful save.
         val limit = if (version == 1) 50 else readInt()
         val copies = if (version >= 3) readBoolean() else false
-        Index(title, revision, cursor, order, history, limit, copies)
+        val protected = if (version < 4) emptyList() else List(count(Timeline.MAX_SPANS)) {
+            RecoveryCopy(readVideo(), readVideo(), RecoveryQuality.valueOf(readUTF()), readUTF(), readUTF())
+        }
+        Index(title, revision, cursor, order, history, limit, copies, protected)
     }
 
     private fun DataInputStream.count(max: Int) = readInt().also { require(it in 0..max) }
@@ -219,7 +241,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         private const val INDEX = 0x46454958 // FEIX
         private const val CLIP = 0x4645434c // FECL
         private const val DELTA = 0x4645444c // FEDL
-        private const val INDEX_VERSION = 3
+        private const val INDEX_VERSION = 4
         private const val MAX_RECORD = 8 * 1024 * 1024
     }
 }

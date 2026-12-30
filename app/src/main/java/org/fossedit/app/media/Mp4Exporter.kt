@@ -33,6 +33,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.fossedit.app.domain.ExportPolicy
 import org.fossedit.app.domain.OutputSettings
+import org.fossedit.app.domain.RecoverySession
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.model.MediaFailure
@@ -58,11 +59,11 @@ class Mp4Exporter(private val context: Context) {
     }
 
     suspend fun export(timeline: Timeline, settings: OutputSettings, control: TaskControl,
-                       progress: (TaskProgress) -> Unit): UserMessage {
+                       progress: (TaskProgress) -> Unit, recovered: RecoverySession? = null): UserMessage {
         var temp: File? = null
         try {
             progress(TaskProgress(TaskStep.PREPARING))
-            val catalog = withContext(Dispatchers.IO) { inspector.outputCatalog(timeline) }
+            val catalog = withContext(Dispatchers.IO) { inspector.outputCatalog(timeline, recovered = recovered) }
             if (!catalog.supported(settings)) throw MediaFailure(Problem.OUTPUT_SETTINGS)
             val copyVideo = catalog.canCopyVideo(settings)
             val outputFile = withContext(Dispatchers.IO) {

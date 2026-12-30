@@ -1,4 +1,4 @@
-# FossEdit — stage 5B prototype
+# FossEdit — stage 5C prototype
 
 An open-source Android video editor in small, user-tested stages. **This is a test build, not a finished editor or an F-Droid release.** Working name and application ID are not cleared for a public production release.
 
@@ -17,9 +17,10 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 - **5A:** **Export settings** shows the resolution, frame rate, bitrate, codec, size and duration of each original on the timeline, when known. Adjust the short edge, frame-rate limit and target bitrate, or **Reset to Original → Apply**. **Preview → Proxy settings** has its own controls. Each defaults to Original. Changes last for the open project session; recheck settings if you change the first clip or add files.
 - Export a **new MP4** locally in **Movies/FossEdit**; the original is opened read-only. H.264 is the default. H.265 is selectable with compatible clips and devices; sound uses AAC. Check the confirmation for video sample copy or re-encoding when reported by Media3.
 - **5B:** start an export, proxy job, private copy, backup or restore, then switch apps when the progress panel says you can. Allow notifications to follow progress, return, or cancel before publishing. With notifications off, use FossEdit to check the result or cancel.
+- **5C:** open **Projects → Recovery copies** and choose a source. Protection starts off. You can store the full file or a complete smaller proxy where supported. If a video is missing, first try **Relink video**. Otherwise review and verify the saved copies for this session. Low-resolution export requires confirmation each time. **Check videos** leaves recovery. **Free up space** keeps protected files.
 - Typed named actions shared by the buttons and future integrations; no AI integration now.
 
-**Sequence:** stage 5B adds background tasks. Protected recovery choices follow in 5C. Pre-rendering needs measurements first. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
+**Recovery is not a backup.** Deleting the project, clearing app storage or uninstalling removes these copies. Backups and project duplicates do not inherit recovery files. Pre-rendering needs measurements first. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
 
 ## Get the APK using only your phone
 

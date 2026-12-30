@@ -72,6 +72,7 @@ internal fun outputLabel(settings: OutputSettings): String {
 @Composable
 internal fun OutputDialog(state: EditorState, proxy: Boolean, dispatch: (EditorAction) -> Unit) {
     val project = state.project ?: return
+    val timeline = state.playback ?: return
     val nav = LocalNavigation.current
     val context = LocalContext.current.applicationContext
     val close = { nav.panel = null }
@@ -80,10 +81,10 @@ internal fun OutputDialog(state: EditorState, proxy: Boolean, dispatch: (EditorA
         state.proxies.isNotEmpty() || state.proxiesPaused -> state.proxySettings
         else -> OutputSettings()
     }) }
-    val result by produceState<Result<OutputCatalog>?>(null, project.timeline, proxy) {
+    val result by produceState<Result<OutputCatalog>?>(null, timeline, proxy) {
         value = null
         value = try {
-            Result.success(withContext(Dispatchers.IO) { VideoInspector(context).outputCatalog(project.timeline, proxy) })
+            Result.success(withContext(Dispatchers.IO) { VideoInspector(context).outputCatalog(timeline, proxy, state.recovered) })
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { Result.failure(e) }
     }
@@ -106,6 +107,7 @@ internal fun OutputDialog(state: EditorState, proxy: Boolean, dispatch: (EditorA
                     TextButton(onClick = close) { Text(stringResource(R.string.close)) }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.recovered?.let { RecoveryBanner(it) }
                     when {
                         result == null -> Text(stringResource(R.string.read_formats))
                         catalog == null -> Text(stringResource(R.string.read_formats_failed), color = MaterialTheme.colorScheme.error)
@@ -113,8 +115,9 @@ internal fun OutputDialog(state: EditorState, proxy: Boolean, dispatch: (EditorA
                             if (!proxy) {
                                 val files = remember(catalog) { catalog.formats.values.toList() }
                                 var index by remember(files, nav.sourceIndex) { mutableIntStateOf(nav.sourceIndex.takeIf { it in files.indices }
-                                    ?: files.indexOfFirst { it.video.source == state.selected?.first?.media?.source }.coerceAtLeast(0)) }
-                                SourceDetails(files[index], index, files.size) { index = it }
+                                    ?: files.indexOfFirst { it.video.source == timeline.clipAt(state.positionMs)?.first?.media?.source }.coerceAtLeast(0)) }
+                                val copy = state.recovered?.copies?.firstOrNull { it.stored.source == files[index].video.source }
+                                SourceDetails(files[index], index, files.size, copy != null) { index = it }
                                 HorizontalDivider()
                             }
                             QualityOptions(catalog, draft, proxy) { draft = it }
@@ -203,13 +206,14 @@ private fun SettingSlider(key: String, name: Int, selected: Int?, values: List<I
 }
 
 @Composable
-private fun SourceDetails(f: SourceFormat, index: Int, count: Int, select: (Int) -> Unit) {
+private fun SourceDetails(f: SourceFormat, index: Int, count: Int, recovered: Boolean, select: (Int) -> Unit) {
     val context = LocalContext.current
     val unknown = stringResource(R.string.not_reported)
     val title = stringResource(R.string.unnamed_video)
     val video = f.video
     val codec = VideoCodec.entries.firstOrNull { it.mime == f.mime }?.let { codecLabel(it) } ?: f.mime
-    Text(stringResource(R.string.original_details, index + 1, count), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(if (recovered) R.string.recovered_details else R.string.original_details, index + 1, count),
+        style = MaterialTheme.typography.titleMedium)
     Text(video.displayName.ifBlank { title })
     val fps = f.fps?.let { stringResource(R.string.source_fps, it) } ?: unknown
     val bitrate = f.videoBps?.let { stringResource(R.string.bps_value, it / 1000) }

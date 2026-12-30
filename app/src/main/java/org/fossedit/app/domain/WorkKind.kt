@@ -10,7 +10,7 @@ import org.fossedit.app.model.UserMessage
 
 /** Only an explicit long-running operation starts a foreground service. */
 enum class WorkKind(val mediaProcessing: Boolean) {
-    EXPORT(true), PROXIES(true), BACKUP(false), RESTORE(false), COPY(false);
+    EXPORT(true), PROXIES(true), BACKUP(false), RESTORE(false), COPY(false), RECOVERY(true), VERIFY(false);
 
     companion object {
         fun forAction(action: EditorAction, state: EditorState): WorkKind? = when (action) {
@@ -19,8 +19,14 @@ enum class WorkKind(val mediaProcessing: Boolean) {
             is EditorAction.Backup -> BACKUP
             is EditorAction.Restore -> RESTORE
             is EditorAction.CopyProject -> COPY
-            is EditorAction.ImportVideo -> COPY.takeIf { state.project?.keepCopies == true && state.unavailable.isEmpty() }
-            is EditorAction.Relink -> COPY.takeIf { state.project?.keepCopies == true }
+            is EditorAction.ImportVideo -> when {
+                state.unavailable.isNotEmpty() -> VERIFY.takeIf { state.project?.recovery?.isNotEmpty() == true }
+                else -> COPY.takeIf { state.project?.keepCopies == true }
+            }
+            EditorAction.CheckSources -> VERIFY.takeIf { state.project?.recovery?.isNotEmpty() == true }
+            is EditorAction.Relink -> COPY.takeIf { state.project?.keepCopies == true || state.project?.recoveryFor(action.old) != null }
+            is EditorAction.SetRecovery -> if (action.quality == RecoveryQuality.LOW) RECOVERY else VERIFY
+            is EditorAction.UseRecovery -> VERIFY
             else -> null
         }
     }

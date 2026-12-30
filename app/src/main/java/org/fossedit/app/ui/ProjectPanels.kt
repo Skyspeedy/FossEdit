@@ -100,6 +100,7 @@ internal fun MissingSources(state: EditorState, enabled: Boolean, onImport: () -
                 modifier = Modifier.spotlight("project.check_sources")) {
                 Text(stringResource(R.string.check_links))
             }
+            RecoveryFallback(state, enabled, onAction)
         }
     }
 }

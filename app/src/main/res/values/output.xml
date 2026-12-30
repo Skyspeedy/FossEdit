@@ -10,7 +10,7 @@
     <string name="bps_value">%1$d kb/s</string>
     <string name="original_summary">Original · %1$s</string>
     <string name="custom_summary">%1$s · Short edge: %2$s · Frame cap: %3$s · Bitrate: %4$s</string>
-    <string name="read_formats">Reading original files and checking encoders…</string>
+    <string name="read_formats">Reading video files and checking encoders…</string>
     <string name="read_formats_failed">Could not read all the original formats or encoder limits. Close settings and tap Check videos.</string>
     <string name="original_details">Original file %1$d of %2$d</string>
     <string name="previous_file">Previous file</string>

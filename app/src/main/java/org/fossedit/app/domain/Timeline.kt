@@ -64,7 +64,7 @@ data class Clip(val spans: List<Span>, val id: String = newId()) {
 
 data class PlayPosition(val index: Int, val localMs: Long)
 
-/** Sole ordered cut list shared by player and exporter. Holds only original-quality sources. */
+/** Shared ordered cuts. Saved timelines reference originals; recovery is an explicit session projection. */
 class Timeline(val clips: List<Clip>) {
     init {
         // Check counts before flattening references from a restored project.
@@ -175,10 +175,15 @@ data class Project(
     val cursor: Int = 0,
     val limit: Int = DEFAULT_LIMIT,
     val keepCopies: Boolean = false,
+    val recovery: List<RecoveryCopy> = emptyList(),
 ) {
+    internal val protectionBySource = recovery.associateBy { it.original.source }
+
     init {
         require(validId(id) && revision >= 0 && title.isNotBlank() && title.length <= 80)
         require(limit in 1..MAX_HISTORY && history.size <= limit && cursor in 0..history.size)
+        require(recovery.size <= Timeline.MAX_SPANS && protectionBySource.size == recovery.size &&
+            recovery.distinctBy { it.stored.source }.size == recovery.size)
     }
     val timeline = Timeline(clips)
     val canUndo get() = cursor > 0
@@ -190,11 +195,15 @@ data class Project(
     fun allMedia() = allClips().flatMap { it.spans.asSequence() }.map { it.media }.distinctBy { it.source }.toList()
 
     /** A link is shared by the live cut and both history branches. Replace immutable records together. */
-    fun relink(old: LocalContentUri, replacement: VideoInfo): Project {
-        val referenced = allClips().flatMap { it.spans.asSequence() }.map { it.media }.filter { it.source == old }.toList()
+    fun relink(old: LocalContentUri, replacement: VideoInfo, verifiedHash: String? = null): Project {
+        val protected = recoveryFor(old)
+        val referenced = allClips().flatMap { it.spans.asSequence() }.map { it.media }.filter { it.source == old }.toList() +
+            listOfNotNull(protected?.original)
         require(referenced.isNotEmpty() && referenced.all { it.copy(source = replacement.source).sameMedia(replacement) })
         require(allMedia().none { it.source == replacement.source && !it.sameMedia(replacement) })
-        return mapMedia(mapOf(old to replacement)).copy(revision = revision + 1)
+        if (protected != null) require(protected.sourceHash == verifiedHash)
+        return mapMedia(mapOf(old to replacement)).copy(revision = revision + 1,
+            recovery = recovery.map { if (it == protected) it.copy(original = replacement) else it })
     }
 
     fun mapMedia(replacements: Map<LocalContentUri, VideoInfo>): Project {

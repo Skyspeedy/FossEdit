@@ -106,6 +106,11 @@ internal fun PreviewDialog(state: EditorState, dispatch: (EditorAction) -> Unit,
 private fun ProxyOptions(state: EditorState, dispatch: (EditorAction) -> Unit, dismiss: () -> Unit) {
     val project = state.project
     val nav = LocalNavigation.current
+    if (state.recovered != null) {
+        RecoveryBanner(state.recovered)
+        TextButton(onClick = { dismiss(); dispatch(EditorAction.CheckSources) }) { Text(stringResource(R.string.check_links)) }
+        return
+    }
     val active = state.proxies.isNotEmpty()
     val preset = if (active || state.proxiesPaused) state.proxySettings else OutputSettings.quickProxy
     val eligible = remember(project?.timeline, preset) { project?.timeline?.proxyInputs(preset.side ?: 360)?.size ?: 0 }
@@ -173,7 +178,11 @@ private fun Reading(label: Int, sample: PreviewSample) {
 /** Keep only the visible slice; recomposing the playback clock must not queue decoder jobs. */
 @Composable
 internal fun PreviewStrip(state: EditorState) {
-    val timeline = state.project?.timeline ?: return
+    val timeline = state.playback ?: return
+    state.recovered?.let { session ->
+        val source = timeline.spans[timeline.position(state.positionMs).index].media.source
+        session.copies.firstOrNull { it.stored.source == source }?.let { RecoveryLabel(it) }
+    }
     if (state.proxies.isNotEmpty() || state.proxiesPaused) {
         val current = timeline.spans.getOrNull(timeline.position(state.positionMs).index)
         val proxy = state.proxies[current?.media?.source]

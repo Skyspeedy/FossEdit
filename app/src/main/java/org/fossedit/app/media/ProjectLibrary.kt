@@ -15,6 +15,7 @@ import org.fossedit.app.domain.IncompatibleProject
 import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.ProjectBackup
 import org.fossedit.app.domain.ProjectStore
+import org.fossedit.app.domain.retainedSources
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
 import org.fossedit.app.model.VideoInfo
@@ -35,7 +36,7 @@ class ProjectLibrary(private val context: Context) {
     }
 
     fun open(id: String): Project = try {
-        store.open(id)
+        store.open(id).also { project -> require(project.recovery.all { media.belongsTo(id, it.stored.source) }) }
     } catch (_: IncompatibleProject) {
         throw MediaFailure(Problem.UNSUPPORTED_PROJECT)
     } catch (_: Exception) {
@@ -63,6 +64,11 @@ class ProjectLibrary(private val context: Context) {
     private fun readGrants() = resolver.persistedUriPermissions.filter { it.isReadPermission }
         .mapNotNull { runCatching { LocalContentUri(it.uri.toString()) }.getOrNull() }.toSet()
 
+    suspend fun readable(id: String, video: VideoInfo): Boolean = try {
+        (media.belongsTo(id, video.source) || video.source in readGrants()) && video.sameMedia(inspector.inspect(video.source))
+    } catch (e: CancellationException) { throw e }
+    catch (_: Exception) { false }
+
     fun persist(media: VideoInfo) = synchronized(grantLock) {
         if (this.media.owns(media.source) || media.source.value.startsWith(ProjectBackup.MISSING)) {
             throw MediaFailure(Problem.WRONG_SOURCE)
@@ -83,11 +89,10 @@ class ProjectLibrary(private val context: Context) {
         }
     }
 
-    private fun links(project: Project) = project.allClips().flatMap { it.spans.asSequence() }
-        .map { it.media.source }.toSet()
-
     fun commit(old: Project?, next: Project, imported: VideoInfo? = null): Boolean = synchronized(grantLock) {
-        require(links(next).all { !media.owns(it) || media.belongsTo(next.id, it) })
+        val retained = next.retainedSources()
+        require(retained.all { !media.owns(it) || media.belongsTo(next.id, it) })
+        require(next.recovery.all { media.belongsTo(next.id, it.stored.source) })
         imported?.let(::persist)
         val synced = try {
             store.commit(old, next)
@@ -100,7 +105,7 @@ class ProjectLibrary(private val context: Context) {
             throw MediaFailure(Problem.PROJECT_WRITE)
         }
         if (synced && old != null) {
-            val removed = links(old) - links(next)
+            val removed = old.retainedSources() - retained
             releaseUnused(removed.filterNot(media::owns).toSet())
             // Never let a best-effort cleanup failure be mistaken for a failed index commit.
             runCatching { media.discard(next.id, removed) }
@@ -111,7 +116,7 @@ class ProjectLibrary(private val context: Context) {
     fun remove(project: Project): Boolean = synchronized(grantLock) {
         val deleted = store.remove(project)
         if (!deleted) return@synchronized false
-        val removed = links(project)
+        val removed = project.retainedSources()
         releaseUnused(removed.filterNot(media::owns).toSet())
         media.discard(project.id, removed)
     }

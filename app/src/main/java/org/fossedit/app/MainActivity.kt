@@ -40,7 +40,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private val legacyStorage = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) exportSelected() else editor.report(Problem.PERMISSION)
+        val pending = session.pending as? EditorAction.ExportMp4
+        session.pending = null
+        if (!granted) editor.report(Problem.PERMISSION) else if (pending != null) editor.submit(pending)
     }
 
     private val notices = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -53,6 +55,12 @@ class MainActivity : ComponentActivity() {
     private fun dispatch(action: EditorAction) {
         if (session.pending != null) return
         val current = editor.state.value
+        if (action is EditorAction.ExportMp4 && Build.VERSION.SDK_INT <= 28 &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            session.pending = action
+            legacyStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
         if (Build.VERSION.SDK_INT >= 33 && current.task == null && WorkKind.forAction(action, current) != null &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             val prefs = getSharedPreferences("editor", MODE_PRIVATE)
@@ -84,20 +92,8 @@ class MainActivity : ComponentActivity() {
                 player = editor.player,
                 onAction = ::dispatch,
                 onImport = { picker.launch(arrayOf("video/*")) },
-                onExport = {
-                    if (Build.VERSION.SDK_INT <= 28 &&
-                        checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                        legacyStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                    } else exportSelected()
-                },
             )
         }
-    }
-
-    private fun exportSelected() {
-        val state = editor.state.value
-        state.project?.let { dispatch(EditorAction.ExportMp4(it.id, it.revision, state.output)) }
-            ?: editor.report(Problem.SELECT_VIDEO)
     }
 
     override fun onStart() {

@@ -49,10 +49,13 @@ import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.domain.ResultOrder
 import org.fossedit.app.domain.SearchItem
 import org.fossedit.app.domain.Section
+import org.fossedit.app.domain.protectableMedia
+import org.fossedit.app.domain.recoveryFor
+import org.fossedit.app.domain.recoverySelection
 import org.fossedit.app.domain.search
 import org.fossedit.app.model.EditorState
 
-internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY }
+internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY }
 
 /** Shared destinations: finding an edit reveals the control; it never performs the edit. */
 internal class Navigation {
@@ -75,6 +78,8 @@ internal class Navigation {
             "project.restore" -> panel = Panel.RESTORE
             "project.delete" -> panel = Panel.DELETE
             "project.relink" -> find = Section.SOURCES
+            "project.recovery" -> find = Section.RECOVERY
+            "project.use_recovery" -> Unit // Highlight the fallback after the relink choices.
             "storage.free_space" -> panel = Panel.CLEAN
             "project.open" -> find = Section.PROJECTS
             "timeline.select" -> find = Section.CLIPS
@@ -94,6 +99,7 @@ internal class Navigation {
                     sourceIndex = item.sourceIndex
                     panel = Panel.RELINK
                 }
+                Section.RECOVERY -> { sourceIndex = item.sourceIndex; panel = Panel.RECOVERY }
                 Section.PREVIEW -> panel = Panel.PREVIEW
                 Section.OUTPUT -> { sourceIndex = item.sourceIndex; panel = Panel.OUTPUT }
                 Section.LEGAL -> panel = Panel.LEGAL
@@ -139,6 +145,7 @@ private fun Section.label() = when (this) {
     Section.MISSING -> R.string.missing_title
     Section.LEGAL -> R.string.licenses
     Section.SOURCES -> R.string.relink
+    Section.RECOVERY -> R.string.recovery_title
     Section.OUTPUT -> R.string.export_settings
 }
 
@@ -160,20 +167,34 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
         tool("project.close", R.string.close_project, R.string.find_close, Section.PROJECTS)
         tool("project.backup", R.string.backup, R.string.find_backup, Section.PROJECTS)
         tool("project.delete", R.string.delete_project, R.string.find_delete, Section.PROJECTS)
-        val sources = p.allMedia()
-        if (sources.isNotEmpty()) tool("project.relink", R.string.relink, R.string.find_relink, Section.PROJECTS)
+        val sources = p.protectableMedia()
+        if (sources.isNotEmpty()) {
+            tool("project.relink", R.string.relink, R.string.find_relink, Section.PROJECTS)
+            tool("project.recovery", R.string.recovery_title, R.string.find_recovery, Section.PROJECTS)
+        }
+        if (p.recoverySelection(state.unavailable) != null) {
+            tool("project.use_recovery", R.string.recovery_fallback, R.string.find_recovery, Section.MISSING)
+        }
         sources.forEachIndexed { index, m ->
-            val status = if (m.source in state.unavailable) R.string.missing_title else R.string.relink
+            val status = if (m.source in state.unavailable || state.recovered?.missing?.contains(m.source) == true)
+                R.string.missing_title else R.string.relink
             val key = java.util.UUID.nameUUIDFromBytes((p.id + m.source.value).toByteArray())
             add(SearchItem("source.$key", Section.SOURCES, m.displayName.ifBlank { getString(R.string.unnamed_video) },
                 "${getString(status)} · ${index + 1} · ${preciseTime(m.durationMs)}", getString(R.string.find_relink), index))
+            val copy = p.recoveryFor(m.source)
+            val cost = copy?.stored?.sizeBytes?.let { android.text.format.Formatter.formatFileSize(this@directory, it) }
+            val label = getString(recoveryTitle(copy?.quality))
+            add(SearchItem("recovery.$key", Section.RECOVERY, m.displayName.ifBlank { getString(R.string.unnamed_video) },
+                "$label · ${cost ?: preciseTime(m.durationMs)} · ${index + 1}", getString(R.string.find_recovery), index))
         }
     }
     tool("project.open", R.string.open_project, R.string.find_open)
     tool("media.import", if (linked) R.string.import_video else R.string.grant_again, R.string.find_import)
     tool("preview.options", R.string.preview_settings, R.string.find_preview)
-    tool("preview.proxies", if (state.proxiesPaused) R.string.proxy_resume else R.string.proxy_make, R.string.find_proxies, Section.PREVIEW)
-    tool("preview.originals", R.string.proxy_original, R.string.find_original, Section.PREVIEW)
+    if (state.recovered == null) {
+        tool("preview.proxies", if (state.proxiesPaused) R.string.proxy_resume else R.string.proxy_make, R.string.find_proxies, Section.PREVIEW)
+        tool("preview.originals", R.string.proxy_original, R.string.find_original, Section.PREVIEW)
+    }
     tool("preview.quality", R.string.preview_quality, R.string.find_quality, Section.PREVIEW)
     tool("preview.rate", R.string.preview_rate, R.string.find_rate, Section.PREVIEW)
     tool("preview.cache", R.string.preview_cache, R.string.find_cache, Section.PREVIEW)
@@ -214,7 +235,7 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
         tool("preview.seek", R.string.seek_description, R.string.find_seek)
         tool("export.mp4", R.string.export_mp4, R.string.find_export)
         tool("export.settings", R.string.export_settings, R.string.find_output)
-        tool("preview.proxy_settings", R.string.proxy_settings, R.string.find_proxy_settings, Section.PREVIEW)
+        if (state.recovered == null) tool("preview.proxy_settings", R.string.proxy_settings, R.string.find_proxy_settings, Section.PREVIEW)
         tool("export.size", R.string.output_resolution, R.string.find_output, Section.OUTPUT)
         tool("export.rate", R.string.output_fps, R.string.find_rate, Section.OUTPUT)
         tool("export.bitrate", R.string.output_bps, R.string.find_output, Section.OUTPUT)
@@ -222,7 +243,8 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
         p.timeline.spans.distinctBy { it.media.source }.forEachIndexed { i, span ->
             val key = java.util.UUID.nameUUIDFromBytes((p.id + span.media.source.value).toByteArray())
             add(SearchItem("details.$key", Section.OUTPUT, span.media.displayName.ifBlank { getString(R.string.unnamed_video) },
-                getString(R.string.original_details, i + 1, p.timeline.sources.size), getString(R.string.find_details), i))
+                getString(if (state.recovered?.missing?.contains(span.media.source) == true) R.string.recovered_details
+                    else R.string.original_details, i + 1, p.timeline.sources.size), getString(R.string.find_details), i))
         }
     }
     p.clips.forEachIndexed { i, clip ->
@@ -248,7 +270,7 @@ internal fun FindDialog(section: Section, state: EditorState, dispatch: (EditorA
     val nav = LocalNavigation.current
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
-    val entries by produceState<List<SearchItem>?>(null, state.project, state.projects, state.unavailable, locale) {
+    val entries by produceState<List<SearchItem>?>(null, state.project, state.projects, state.unavailable, state.recovered, locale) {
         value = withContext(Dispatchers.Default) { context.directory(state) }
     }
     var query by remember(section) { mutableStateOf("") }

@@ -91,7 +91,7 @@ class ProjectMedia(private val root: File, private val authority: String,
             val pending = files.filter { it.extension == "pending" }
             if (pending.isEmpty()) continue
             val retained = if (folder.name in projects) {
-                runCatching { store.open(folder.name).allMedia().map { it.source }.toSet() }.getOrNull() ?: continue
+                runCatching { store.open(folder.name).retainedSources() }.getOrNull() ?: continue
             } else emptySet()
             for (marker in pending) {
                 val source = LocalContentUri("$prefix${folder.name}/${marker.nameWithoutExtension.removePrefix("incoming-")}")

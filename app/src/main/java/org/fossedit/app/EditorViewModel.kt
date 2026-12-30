@@ -43,10 +43,16 @@ import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.PreviewOptions
 import org.fossedit.app.domain.PreviewStatus
+import org.fossedit.app.domain.RecoveryCopy
+import org.fossedit.app.domain.RecoveryQuality
+import org.fossedit.app.domain.RecoverySession
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.Usage
 import org.fossedit.app.domain.WorkKind
+import org.fossedit.app.domain.allows
 import org.fossedit.app.domain.clearTaskReceipt
+import org.fossedit.app.domain.recoveryFor
+import org.fossedit.app.domain.recoverySelection
 import org.fossedit.app.domain.retainProxies
 import org.fossedit.app.media.MediaPlan
 import org.fossedit.app.media.Mp4Exporter
@@ -54,6 +60,7 @@ import org.fossedit.app.media.ProjectLibrary
 import org.fossedit.app.media.ProjectTransfers
 import org.fossedit.app.media.PreviewEngine
 import org.fossedit.app.media.ProxyBuilder
+import org.fossedit.app.media.RecoveryTransfers
 import org.fossedit.app.media.editingCache
 import org.fossedit.app.media.outputCatalog
 import org.fossedit.app.media.VideoInspector
@@ -74,6 +81,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val transfers = ProjectTransfers(application, library)
     private val exporter = Mp4Exporter(application)
     private val proxyBuilder = ProxyBuilder(application, exporter)
+    private val recovery = RecoveryTransfers(application, library, proxyBuilder)
     private var playAfterCheck = false
     private var pausingProxy = false
     private var taskJob: Job? = null
@@ -254,6 +262,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             EditorAction.MeasurePreview -> changePreview(current.preview.copy(probe = null, limited = false, fallback = false), true)
             is EditorAction.BuildProxies -> {
                 val project = current.project ?: return
+                if (current.recovered != null) { report(Problem.RECOVERY_ORIGINAL); return }
                 if (project.id != action.projectId || project.revision != action.revision) return
                 runTask(TaskStep.CHECKING_LINKS, kind = longTask) { control ->
                     stopForSourceChange()
@@ -278,6 +287,46 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             }
             EditorAction.UseOriginals -> useOriginals()
             EditorAction.PauseProxies -> Unit
+            is EditorAction.SetRecovery -> {
+                val project = current.project ?: return
+                if (project.id != action.projectId || project.revision != action.revision) return
+                if (action.source in current.unavailable || current.recovered?.missing?.contains(action.source) == true) {
+                    report(Problem.RECOVERY_ORIGINAL)
+                    return
+                }
+                runTask(TaskStep.RECOVERY_CHECK, kind = longTask) { control ->
+                    if (action.quality == RecoveryQuality.LOW) {
+                        if (current.proxies.isEmpty()) stopForSourceChange()
+                        useOriginals()
+                    }
+                    val (next, synced) = withContext(Dispatchers.IO) {
+                        recovery.change(project, action, control, ::updateProgress)
+                    }
+                    mutableState.update { it.copy(project = next) }
+                    registerProject(next)
+                    if (!synced) return@runTask UserMessage(problem = Problem.PROJECT_SYNC)
+                    if (action.remove != null && withContext(Dispatchers.IO) {
+                        library.media.resolve(action.remove).exists()
+                    }) return@runTask UserMessage(problem = Problem.RECOVERY_CLEANUP)
+                    UserMessage(protectedBytes = next.recoveryFor(action.source)?.stored?.sizeBytes ?: 0L)
+                }
+            }
+            is EditorAction.UseRecovery -> {
+                val project = current.project ?: return
+                if (project.id != action.projectId || project.revision != action.revision || current.unavailable != action.missing) return
+                runTask(TaskStep.RECOVERY_CHECK, kind = longTask) { control ->
+                    val missing = checkSources(project)
+                    if (missing != action.missing) {
+                        load(project, missing, current.positionMs)
+                        return@runTask UserMessage(problem = Problem.RECOVERY_CHANGED)
+                    }
+                    val selected = project.recoverySelection(missing) ?: throw MediaFailure(Problem.RECOVERY)
+                    withContext(Dispatchers.IO) { recovery.verify(project, selected, ::updateProgress) }
+                    control.beginCommit()
+                    load(project, missing, current.positionMs, selected)
+                    null
+                }
+            }
             is EditorAction.NewProject -> runTask(TaskStep.WRITING_EDIT, false) {
                 val next = Project(action.title.trim(), keepCopies = action.keepCopies)
                 save(null, next)
@@ -332,7 +381,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     transfer(current, action, control)
                     if (action is EditorAction.Restore) UserMessage(restored = true) else null
                 }
-            EditorAction.CheckSources -> runTask(TaskStep.CHECKING_LINKS) {
+            EditorAction.CheckSources -> runTask(TaskStep.CHECKING_LINKS, kind = longTask) {
                 val project = requireNotNull(current.project)
                 val missing = checkSources(project)
                 if (current.proxies.isNotEmpty() && !withContext(Dispatchers.IO) { proxyBuilder.usable(current.proxies) }) {
@@ -358,6 +407,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     withContext(Dispatchers.IO) { library.persist(media) }
                     val missing = checkSources(old)
                     load(old, missing, current.positionMs)
+                    if (media.source in missing) return@runTask UserMessage(problem = Problem.WRONG_SOURCE)
                     if (missing.isEmpty()) UserMessage(sourcesRestored = true) else null
                 } else {
                     val project = old ?: Project(media.displayName.take(80).trim().ifBlank {
@@ -371,7 +421,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     control.beginCommit()
                     updateProgress(TaskProgress(TaskStep.WRITING_EDIT, cancellable = false))
                     save(old, next, media)
-                    load(next, emptySet(), project.timeline.durationMs)
+                    load(next, current.recovered?.missing.orEmpty(), project.timeline.durationMs, current.recovered?.copies)
                     null
                 }
             }
@@ -416,7 +466,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     return
                 }
                 runTask(TaskStep.CHECKING_LINKS) { control ->
-                    val supported = withContext(Dispatchers.IO) { inspector.outputCatalog(project.timeline).supported(action.settings) }
+                    val supported = withContext(Dispatchers.IO) {
+                        inspector.outputCatalog(requireNotNull(current.playback), recovered = current.recovered).supported(action.settings)
+                    }
                     if (!supported) throw MediaFailure(Problem.OUTPUT_SETTINGS)
                     control.beginCommit()
                     mutableState.update { it.copy(output = action.settings) }
@@ -427,9 +479,21 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 val project = current.project
                 if (project == null || project.clips.isEmpty() || project.id != action.projectId ||
                     project.revision != action.revision) { report(Problem.SELECT_VIDEO); return }
+                if (!action.allows(current.recovered)) { report(Problem.RECOVERY_WARNING); return }
                 runTask(TaskStep.CHECKING_LINKS, kind = longTask) { control ->
                     val missing = checkSources(project)
-                    if (missing.isNotEmpty()) {
+                    val active = current.recovered
+                    if (active != null) {
+                        if (active.missing != missing) {
+                            load(project, missing, current.positionMs)
+                            return@runTask UserMessage(problem = Problem.RECOVERY_CHANGED)
+                        }
+                        try { withContext(Dispatchers.IO) { recovery.verify(project, active.copies, ::updateProgress) } }
+                        catch (failure: MediaFailure) {
+                            load(project, missing, current.positionMs)
+                            throw failure
+                        }
+                    } else if (missing.isNotEmpty()) {
                         load(project, missing, current.positionMs)
                         return@runTask null
                     }
@@ -443,7 +507,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     needsPrepare = true
                     player.stop()
                     player.clearMediaItems()
-                    exporter.export(project.timeline, action.settings, control, ::updateProgress)
+                    exporter.export(active?.media ?: project.timeline, action.settings, control, ::updateProgress, active)
                 }
             }
             EditorAction.CancelTask -> cancelTask(hidden = false)
@@ -495,7 +559,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         player.clearMediaItems()
         needsPrepare = false
         trimSource = null
-        mutableState.update { it.copy(project = null, unavailable = emptySet(), selectedId = null,
+        mutableState.update { it.copy(project = null, unavailable = emptySet(), recovered = null, selectedId = null,
             proxies = emptyMap(), proxiesPaused = false, output = OutputSettings(),
             positionMs = 0, playing = false, previewReady = false, trimming = false) }
     }
@@ -515,7 +579,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val invalid = withContext(Dispatchers.IO) {
             library.invalidLinks(project) { updateProgress(TaskProgress(TaskStep.CHECKING_LINKS, it, false)) }
         }
-        load(project, invalid, time)
+        load(project, invalid, time, current.recovered?.copies.takeIf { action is EditorAction.ImportVideo })
     }
 
     private fun rememberUse(vararg keys: String) {
@@ -524,7 +588,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     private suspend fun checkSources(project: Project): Set<LocalContentUri> = withContext(Dispatchers.IO) {
         updateProgress(TaskProgress(TaskStep.CHECKING_LINKS))
-        library.invalidLinks(project) { fraction -> updateProgress(TaskProgress(TaskStep.CHECKING_LINKS, fraction)) }
+        val missing = library.invalidLinks(project) { fraction -> updateProgress(TaskProgress(TaskStep.CHECKING_LINKS, fraction)) }
+        if (project.recovery.isEmpty()) missing else recovery.changedOriginals(project, missing, ::updateProgress)
     }
 
     private suspend fun save(old: Project?, next: Project, media: VideoInfo? = null) {
@@ -555,22 +620,26 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 else -> next.history[next.cursor - 1].to
             }.coerceAtMost(next.clips.lastIndex)
             val position = next.timeline.startMs(index.coerceAtLeast(0))
-            load(next, current.unavailable.intersect(next.timeline.sources), position)
             // Undo or redo can bring a previously deleted, now missing source back into scope.
-            if (action == EditorAction.Undo || action == EditorAction.Redo) {
-                val missing = withContext(Dispatchers.IO) {
+            val missing = if (action == EditorAction.Undo || action == EditorAction.Redo) {
+                withContext(Dispatchers.IO) {
                     library.invalidLinks(next) { updateProgress(TaskProgress(TaskStep.CHECKING_LINKS, it, false)) }
                 }
-                mutableState.update { it.copy(unavailable = missing, proxies = if (missing.isEmpty()) it.proxies else emptyMap()) }
-            }
+            } else (current.unavailable + current.recovered?.missing.orEmpty()).intersect(next.timeline.sources)
+            load(next, missing, position, current.recovered?.copies)
             null
         }
     }
 
-    private fun load(project: Project, missing: Set<LocalContentUri>, timeMs: Long) {
+    private fun load(project: Project, missing: Set<LocalContentUri>, timeMs: Long, verified: List<RecoveryCopy>? = null) {
         needsPrepare = true
         probe?.cancel()
-        mutableState.update { it.copy(project = project, unavailable = missing, previewReady = false,
+        val active = verified?.let { previous ->
+            project.recoverySelection(missing)?.takeIf { previous.toSet().containsAll(it) }
+                ?.let { RecoverySession(it, project.timeline) }
+        }
+        mutableState.update { it.copy(project = project, unavailable = if (active == null) missing else emptySet(),
+            recovered = active, previewReady = false,
             output = if (it.project?.id == project.id) it.output else OutputSettings(),
             proxies = if (missing.isEmpty() && it.project?.id == project.id) project.timeline.retainProxies(it.proxies) else emptyMap(),
             proxiesPaused = it.proxiesPaused && it.project?.id == project.id && missing.isEmpty(),
@@ -690,7 +759,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             player.stop()
             trimSource = source
             val file = state.value.proxies[source]?.file
-            player.setMediaItem(if (file == null) MediaItem.fromUri(source.value) else MediaItem.fromUri(Uri.fromFile(file)), time)
+            val effective = state.value.recovered?.copies?.firstOrNull { it.original.source == source }?.stored?.source ?: source
+            player.setMediaItem(if (file == null) MediaItem.fromUri(effective.value) else MediaItem.fromUri(Uri.fromFile(file)), time)
             player.prepare()
         } else player.seekTo(time)
     }
@@ -728,7 +798,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         player.stop()
         player.clearMediaItems()
         val current = state.value
-        val timeline = current.project?.timeline ?: return
+        val timeline = current.playback ?: return
         if (timeline.spans.isEmpty() || current.unavailable.isNotEmpty() || !visible) return
         val position = timeline.position(current.positionMs)
         try {

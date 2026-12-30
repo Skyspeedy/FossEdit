@@ -86,7 +86,6 @@ fun EditorScreen(
     player: Player,
     onAction: (EditorAction) -> Unit,
     onImport: () -> Unit,
-    onExport: () -> Unit,
 ) = CompositionLocalProvider(LocalNavigation provides remember { Navigation() }) {
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8AD4C3), onPrimary = Color(0xFF00382F),
         primaryContainer = Color(0xFF205044), onPrimaryContainer = Color(0xFFB2F4DE),
@@ -95,7 +94,7 @@ fun EditorScreen(
         val nav = LocalNavigation.current
         LaunchedEffect(nav.target) { if (nav.target.isNotEmpty()) { delay(3000); nav.target = "" } }
         val editable = state.task == null && !state.trimming
-        val canvas = project?.timeline?.spans?.firstOrNull()?.media
+        val canvas = state.playback?.spans?.firstOrNull()?.media
         val linked = state.unavailable.isEmpty()
         val scroll = rememberScrollState()
         LaunchedEffect(project?.id, linked) { scroll.scrollTo(0) }
@@ -126,6 +125,7 @@ fun EditorScreen(
                         }
                     }
                 } else if (linked) {
+                    state.recovered?.let { RecoveryBanner(it) }
                     val description = stringResource(R.string.preview_description)
                     Box(Modifier.fillMaxWidth().height(204.dp).background(Color.Black), contentAlignment = Alignment.Center) {
                         AndroidView(factory = { context -> PlayerView(context).apply {
@@ -144,8 +144,7 @@ fun EditorScreen(
                 if (project != null) {
                     TimelinePanel(state, project, onAction, onImport)
                     if (canvas != null) {
-                        Button(onClick = onExport, enabled = editable && linked && state.previewReady,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).spotlight("export.mp4")) { Text(stringResource(R.string.export_mp4)) }
+                        ExportButton(state, editable && linked && state.previewReady, onAction)
                         if (linked) OutlinedButton(onClick = {
                             if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
                             onAction(EditorAction.Visit("export.settings"))
@@ -154,7 +153,8 @@ fun EditorScreen(
                         }, enabled = editable, modifier = Modifier.fillMaxWidth().spotlight("export.settings")) {
                             Text(stringResource(R.string.export_settings))
                         }
-                        Text(stringResource(R.string.output_hint, outputLabel(state.output)), style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(if (state.recovered == null) R.string.output_hint else R.string.recovered_output_hint,
+                            outputLabel(state.output)), style = MaterialTheme.typography.bodySmall)
                         if (linked) OutlinedButton(onClick = { onAction(EditorAction.CheckSources) }, enabled = editable,
                             modifier = Modifier.spotlight("project.check_sources")) {
                             Text(stringResource(R.string.check_links))
@@ -169,6 +169,7 @@ fun EditorScreen(
             }
         }
         if (nav.panel == Panel.PREVIEW) PreviewDialog(state, onAction) { nav.panel = null }
+        if (nav.panel == Panel.RECOVERY) RecoveryDialog(state, onAction)
         if (nav.panel == Panel.OUTPUT || nav.panel == Panel.PROXY) OutputDialog(state, nav.panel == Panel.PROXY, onAction)
         nav.find?.let { FindDialog(it, state, onAction) }
         val task = state.task
@@ -345,6 +346,11 @@ private fun messageText(message: UserMessage): String {
             Problem.TASK_TIMEOUT -> R.string.error_timeout
             Problem.TASK_INTERRUPTED -> R.string.error_interruption
             Problem.TASK_RECEIPT -> R.string.error_receipt
+            Problem.RECOVERY -> R.string.error_recovery
+            Problem.RECOVERY_ORIGINAL -> R.string.error_recovery_original
+            Problem.RECOVERY_CHANGED -> R.string.error_recovery_changed
+            Problem.RECOVERY_WARNING -> R.string.error_recovery_warning
+            Problem.RECOVERY_CLEANUP -> R.string.error_recovery_cleanup
             else -> R.string.error_generic
         })
         message.savedName != null -> stringResource(R.string.export_saved, message.savedName)
@@ -354,6 +360,9 @@ private fun messageText(message: UserMessage): String {
         message.projectSaved -> stringResource(R.string.project_saved)
         message.backupSaved -> stringResource(R.string.backup_saved)
         message.restored -> stringResource(R.string.restored_project)
+        message.protectedBytes == 0L -> stringResource(R.string.recovery_removed)
+        message.protectedBytes != null -> stringResource(R.string.recovery_saved,
+            android.text.format.Formatter.formatFileSize(LocalContext.current, message.protectedBytes))
         message.freed != null -> stringResource(R.string.cache_freed, android.text.format.Formatter.formatFileSize(LocalContext.current, message.freed))
         message.sourcesRestored -> stringResource(R.string.links_ok)
         else -> stringResource(R.string.error_generic)

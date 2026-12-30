@@ -39,6 +39,8 @@ import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.BackupOptions
 import org.fossedit.app.domain.CacheSize
 import org.fossedit.app.domain.Section
+import org.fossedit.app.domain.protectableMedia
+import org.fossedit.app.domain.recoveryFor
 import org.fossedit.app.media.editingCache
 import org.fossedit.app.model.EditorState
 
@@ -93,7 +95,7 @@ internal fun StorageDialogs(state: EditorState, dispatch: (EditorAction) -> Unit
         else -> return
     })
     val source = remember(panel, project, nav.sourceIndex) {
-        if (panel == Panel.RELINK) project?.allMedia()?.getOrNull(nav.sourceIndex) else null
+        if (panel == Panel.RELINK) project?.protectableMedia()?.getOrNull(nav.sourceIndex) else null
     }
     val bytes by produceState<CacheSize?>(null, panel) {
         if (panel == Panel.CLEAN) value = withContext(Dispatchers.IO) { editingCache(context).size() }
@@ -134,6 +136,7 @@ internal fun StorageDialogs(state: EditorState, dispatch: (EditorAction) -> Unit
                     if (source != null) Text(stringResource(R.string.source_info, source.displayName, preciseTime(source.durationMs),
                         source.displayWidth, source.displayHeight))
                     Text(stringResource(R.string.relink_hint))
+                    if (source != null && project?.recoveryFor(source.source) != null) Text(stringResource(R.string.relink_protected))
                 }
             }
             FindButton(if (panel == Panel.RELINK) Section.SOURCES else Section.PROJECTS)

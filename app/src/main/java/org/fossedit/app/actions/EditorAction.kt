@@ -6,6 +6,7 @@ import org.fossedit.app.domain.BackupOptions
 import org.fossedit.app.domain.CacheSize
 import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.PreviewOptions
+import org.fossedit.app.domain.RecoveryQuality
 
 /** A local provider grant, not a path to overwrite or a network URL. */
 @JvmInline
@@ -35,7 +36,8 @@ sealed interface EditorAction {
         override val name = "preview.seek"
     }
 
-    data class ExportMp4(val projectId: String, val revision: Long, val settings: OutputSettings = OutputSettings()) : EditorAction {
+    data class ExportMp4(val projectId: String, val revision: Long, val settings: OutputSettings = OutputSettings(),
+                         val recoverySession: String? = null, val acceptLowResolution: Boolean = false) : EditorAction {
         override val name = "export.mp4"
     }
     data class SetOutput(val projectId: String, val revision: Long, val settings: OutputSettings) : EditorAction {
@@ -55,6 +57,15 @@ sealed interface EditorAction {
     }
     data class Restore(val source: LocalContentUri) : EditorAction { override val name = "project.restore" }
     data class FreeSpace(val shown: CacheSize) : EditorAction { override val name = "storage.free_space" }
+    data class SetRecovery(val projectId: String, val revision: Long, val source: LocalContentUri,
+                           val quality: RecoveryQuality, val remove: LocalContentUri? = null) : EditorAction {
+        init { require((quality == RecoveryQuality.OFF) == (remove != null)) }
+        override val name = "project.recovery"
+    }
+    data class UseRecovery(val projectId: String, val revision: Long, val missing: Set<LocalContentUri>) : EditorAction {
+        init { require(missing.isNotEmpty()) }
+        override val name = "project.use_recovery"
+    }
     data class BuildProxies(val projectId: String, val revision: Long, val settings: OutputSettings = OutputSettings.quickProxy) : EditorAction {
         override val name = "preview.proxies"
     }

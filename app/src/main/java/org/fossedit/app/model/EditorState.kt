@@ -8,6 +8,7 @@ import org.fossedit.app.domain.ProjectEntry
 import org.fossedit.app.domain.Usage
 import org.fossedit.app.domain.PreviewStatus
 import org.fossedit.app.domain.ProxyMap
+import org.fossedit.app.domain.RecoverySession
 
 data class VideoInfo(
     val source: LocalContentUri,
@@ -35,6 +36,7 @@ enum class TaskStep {
     READING, PREPARING, EXPORTING, CHECKING, SAVING, FINISHING, CLEANING, CANCELLING,
     OPENING, WRITING_EDIT, CHECKING_LINKS, RETRY_ENCODER, COPYING, BACKING_UP, RESTORING, DELETING,
     PROXY_SCAN, PROXY_BUILD, PROXY_CHECK, PROXY_RETRY,
+    RECOVERY_BUILD, RECOVERY_CHECK,
 }
 
 data class TaskProgress(
@@ -57,6 +59,7 @@ enum class Problem {
     PROXY_BUILD, PROXY_LIMIT, PROXY_CHECK, PROXY_LOST, CACHE_CLEANUP,
     OUTPUT_SETTINGS, HDR_VIDEO,
     BACKGROUND_START, TASK_TIMEOUT, TASK_INTERRUPTED, TASK_RECEIPT,
+    RECOVERY, RECOVERY_ORIGINAL, RECOVERY_CHANGED, RECOVERY_WARNING, RECOVERY_CLEANUP,
 }
 
 /** Contains safe codes only, never raw exceptions, credentials or personal paths. */
@@ -72,6 +75,7 @@ data class UserMessage(
     val sourcesRestored: Boolean = false,
     val backupSaved: Boolean = false,
     val restored: Boolean = false,
+    val protectedBytes: Long? = null,
     val freed: Long? = null,
 )
 
@@ -80,6 +84,7 @@ data class EditorState(
     val projects: List<ProjectEntry> = emptyList(),
     val selectedId: String? = null,
     val unavailable: Set<LocalContentUri> = emptySet(),
+    val recovered: RecoverySession? = null,
     val trimming: Boolean = false,
     val zoom: Int = 1,
     val snapping: Boolean = true,
@@ -99,6 +104,7 @@ data class EditorState(
     val message: UserMessage? = null,
 ) {
     val selected get() = project?.clips?.firstOrNull { it.id == selectedId }
+    val playback get() = recovered?.media ?: project?.timeline
 }
 
 class MediaFailure(val problem: Problem, val safeCode: String = "") : Exception(problem.name)
