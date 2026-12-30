@@ -2,7 +2,7 @@
 """Background regression path for the existing manual, disposable Android 15 test only."""
 import hashlib
 import re
-from device_update import DEVICE_MOVIE, PACKAGE, bar_contrast, import_chart, install, locate, read_export, shell, tap
+from device_update import DEVICE_MOVIE, PACKAGE, bar_contrast, import_chart, install, locate, read_export, shell, tap, ui
 
 
 def reopen():
@@ -15,6 +15,49 @@ def background_export():
     services = shell('dumpsys', 'activity', 'services', PACKAGE)
     if not re.search(r'isForeground=true foregroundId=10 types=0x0*2000\b', services):
         raise RuntimeError('Expected an active mediaProcessing service after leaving the editor')
+
+
+def export_card(rows):
+    # The compact Android 15 template can hide the step text when it displays a progress bar.
+    # Restrict both the progress assertion and shade taps to the card with the test export title.
+    compact = None
+    for parent in reversed(rows):
+        if parent.get('resource-id', '').endswith((':id/notification_stack_scroller', ':id/notification_panel')):
+            continue
+        nodes = list(parent.iter('node'))
+        titles = [n.get('text') for n in nodes if n.get('resource-id') == 'android:id/title' or
+                  n.get('text') == 'FossEdit · MP4 export']
+        if titles != ['FossEdit · MP4 export']:
+            continue
+        bar = any(n.get('resource-id') == 'android:id/progress' and n.get('class') == 'android.widget.ProgressBar'
+                  for n in nodes)
+        step = any(n.get('text') == 'Exporting MP4' for n in nodes)
+        cancel = next((n for n in nodes if n.get('text', '').lower() == 'cancel'), None)
+        expand = next((n for n in nodes if n.get('resource-id', '').endswith(':id/expand_button') or
+                       re.fullmatch('Expand|Expand notification|Show more', n.get('content-desc', ''), re.I)), None)
+        if (bar or step) and cancel is not None:
+            return cancel, expand, bar, step
+        if (bar or step) and expand is not None and compact is None:
+            compact = None, expand, bar, step
+    if compact is not None:
+        return compact
+    print('Shade node matches:', {label: sum(1 for n in rows if match(n)) for label, match in [
+        ('title', lambda n: n.get('text') == 'FossEdit · MP4 export'),
+        ('bar', lambda n: n.get('class') == 'android.widget.ProgressBar'),
+        ('progress', lambda n: n.get('resource-id') == 'android:id/progress'),
+        ('step', lambda n: n.get('text') == 'Exporting MP4'),
+        ('expand', lambda n: 'expand' in n.get('resource-id', '').lower()),
+        ('cancel', lambda n: n.get('text', '').lower() == 'cancel'),
+        ('failure', lambda n: n.get('text', '').startswith('Task interrupted or failed')),
+    ]})
+    raise RuntimeError('Expected export notification with Android progress and an action')
+
+
+def tap_node(node):
+    left, top, right, bottom = map(int, re.findall(r'-?\d+', node.get('bounds', '')))
+    if left >= right or top >= bottom or node.get('enabled') == 'false':
+        raise RuntimeError('Notification action is not available')
+    shell('input', 'tap', (left + right) // 2, (top + bottom) // 2)
 
 
 def clean_stop():
@@ -50,13 +93,19 @@ def check_background(root, previous, number):
     shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS')
     tap('Export a new MP4')
     locate('You can switch apps. Tap the notification.*')
+    locate('Exporting MP4')
     background_export()
     shell('cmd', 'statusbar', 'expand-notifications')
     locate('FossEdit · MP4 export')
-    if not locate('Cancel', timeout=4, required=False):
-        tap('Expand|Expand notification|Show more')
-    locate('Exporting MP4')
-    tap('Cancel')
+    cancel, expand, bar, step = export_card(ui())
+    if cancel is None:
+        tap_node(expand)
+        locate('Cancel')
+        cancel, _, bar, step = export_card(ui())
+    if cancel is None:
+        raise RuntimeError('Missing Cancel on the expanded MP4 progress card')
+    print('Export notification progress bar:', bar, 'step text:', step)
+    tap_node(cancel)
     shell('cmd', 'statusbar', 'collapse')
     reopen()
     locate('Cancelled before finishing.*')

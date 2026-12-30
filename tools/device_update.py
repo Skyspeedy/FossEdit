@@ -173,7 +173,9 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'Proxy settings', 'Export settings', 'Make proxies', 'Reset to Original', 'Apply', 'H.264',
                    'Suggested: 360 px', 'Suggested: 15 fps', 'Suggested: 1000 kb/s', 'Making a smaller preview video',
                    'Checking the preview copy', 'Checking original video bytes', 'Checking linked videos', 'Exporting MP4',
-                   'Checking MP4', 'Saving new file', 'Stopping safely', 'Finishing save', 'Allow', 'Wait'}
+                   'Checking MP4', 'Saving new file', 'Stopping safely', 'Finishing save', 'Allow', 'Wait',
+                   'FossEdit · MP4 export', 'Finished. Tap to return to FossEdit.', 'Expand', 'Collapse',
+                   'Task interrupted or failed. Open FossEdit to check.', 'Cancelled before finishing.'}
         print('Number of UI nodes:', len(rows))
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
