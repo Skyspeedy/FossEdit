@@ -1,4 +1,4 @@
-# FossEdit — stage 3 prototype
+# FossEdit — stage 4 prototype
 
 An open-source Android video editor in small, user-tested stages. **This is a test build, not a finished editor or an F-Droid release.** Working name and application ID are not cleared for a public production release.
 
@@ -8,16 +8,17 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 - Select a clip, drag the Start/End brackets, split at the playhead, join neighboring clips, hold and drag to reorder, or delete from the timeline. **Undo**, **Redo** and **History** persist in private project data.
 - **2B:** duplicate the selected clip, zoom the time scale up to 16×, switch snapping on/off, and roll a junction by holding and dragging ↔ or tapping it for a slider. A rolling cut moves the boundary without changing total length. Both sides need available footage in the direction you move.
 - **2C:** tap **Find** to search this screen or the whole app. Try `cut` or `splti`. Sort by recent use or A–Z. Search results reveal editing controls; choosing an edit in search does not apply it. Projects and clip results open directly. **Clear recent use** is independent of project undo history.
-- **Preview** has separate resolution and frame-rate targets, Auto, local thumbnail/audio peak caching, and before/after playback readings. Lower preview targets affect rendering; the original still needs to decode. They do not change the MP4.
+- **Preview** has separate resolution and frame-rate targets, Auto, local thumbnail/audio peak caching, and before/after playback readings. Lower rendering targets alone still require decoding the selected playback source. They do not change the MP4.
 - **Stage 3:** choose links or private footage copies when creating a project. **Projects** includes rename, duplicate, close, delete, relink, backup, restore and size-first preview-cache clearing. Edits and history are saved together. Reopen the last project near the last paused position when available.
 - **Relink video** updates references to an original in a new location, including uses in undo/redo. A video with different known properties is rejected. Always check the preview: matching properties alone cannot prove file identity.
 - **Back up project** starts with edits only. Choose **Include full videos** for an independent media backup and **Include undo and redo** for edit history. Backups are unencrypted; a full backup contains entire files including cut footage. **Restore backup** creates a separate project. Without included media, relink each source.
+- **Stage 4:** **Preview → Use low-resolution proxies** makes smaller local videos for playback and trimming, up to 640 × 360 or portrait. **Original** is the default. Pause to play originals and resume later from Preview. Finished proxies can be reused; the current unfinished video restarts. **Projects → Free up space** shows proxy and thumbnail sizes before removal. Normal exports always use full source files. Missing videos need relinking even with cached previews.
 - Preview the ordered cuts with play, pause and seeking. The first piece sets the canvas; other video fits inside it without cropping.
 - Export a **new H.264/AAC MP4** locally in **Movies/FossEdit**; the original is opened read-only.
 - Honest per-step progress, safe cancellation, partial-output cleanup and clear errors.
 - Typed named actions shared by the buttons and future integrations; no AI integration now.
 
-**Sequence:** stage 3 extends the three stage-2 parts. Editing proxies come next; protected recovery copies require working proxies. Pre-rendering needs measurements first. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
+**Sequence:** after editing proxies, stage 5 adds export controls and background tasks. Protected recovery copies require working proxies. Pre-rendering needs measurements first. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
 
 ## Get the APK using only your phone
 

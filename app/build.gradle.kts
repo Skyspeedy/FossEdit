@@ -18,7 +18,7 @@ android {
         targetSdk = 36
         // Keep this workflow and applicationId stable across test updates.
         versionCode = 20_000 + testBuildNumber
-        versionName = "0.3.0.$testBuildNumber"
+        versionName = "0.4.0.$testBuildNumber"
     }
 
     buildTypes {

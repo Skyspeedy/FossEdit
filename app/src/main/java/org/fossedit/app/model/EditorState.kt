@@ -6,6 +6,7 @@ import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.ProjectEntry
 import org.fossedit.app.domain.Usage
 import org.fossedit.app.domain.PreviewStatus
+import org.fossedit.app.domain.ProxyMap
 
 data class VideoInfo(
     val source: LocalContentUri,
@@ -32,14 +33,19 @@ data class VideoInfo(
 enum class TaskStep {
     READING, PREPARING, EXPORTING, CHECKING, SAVING, FINISHING, CLEANING, CANCELLING,
     OPENING, WRITING_EDIT, CHECKING_LINKS, RETRY_ENCODER, COPYING, BACKING_UP, RESTORING, DELETING,
+    PROXY_SCAN, PROXY_BUILD, PROXY_CHECK, PROXY_RETRY,
 }
 
 data class TaskProgress(
     val step: TaskStep,
     val fraction: Float? = null,
     val cancellable: Boolean = true,
+    val item: Int = 0,
+    val items: Int = 0,
 ) {
     init { require(fraction == null || (fraction.isFinite() && fraction in 0f..1f)) }
+    val isProxy get() = step == TaskStep.PROXY_SCAN || step == TaskStep.PROXY_BUILD ||
+        step == TaskStep.PROXY_CHECK || step == TaskStep.PROXY_RETRY
 }
 
 enum class Problem {
@@ -47,6 +53,7 @@ enum class Problem {
     LOW_SPACE, SAVE, OUTPUT_CHECK, PERMISSION, CLEANUP, GENERIC,
     PERSIST_ACCESS, GRANT_LIMIT, PROJECT_READ, PROJECT_WRITE, PROJECT_SYNC, UNSUPPORTED_PROJECT, INVALID_EDIT, WRONG_SOURCE,
     BACKUP, RESTORE, COPY, RELINK, CACHE_CHANGED, DELETE_PROJECT, BACKUP_CLEANUP, PRIVATE_COPY,
+    PROXY_BUILD, PROXY_LIMIT, PROXY_CHECK, PROXY_LOST, CACHE_CLEANUP,
 }
 
 /** Contains safe codes only, never raw exceptions, credentials or personal paths. */
@@ -74,6 +81,8 @@ data class EditorState(
     val snapping: Boolean = true,
     val usage: Usage = Usage(),
     val preview: PreviewStatus = PreviewStatus(),
+    val proxies: ProxyMap = emptyMap(),
+    val proxiesPaused: Boolean = false,
     val task: TaskProgress? = null,
     val taskStartedMs: Long = 0,
     val playing: Boolean = false,

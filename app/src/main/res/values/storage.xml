@@ -12,7 +12,7 @@
     <string name="delete_project_hint">Permanently remove this project, its history and private footage from this phone. Linked originals and exported videos stay in place. This cannot be undone.</string>
     <string name="free_space">Free up space</string>
     <string name="cache_total">Rebuildable cache: %1$s</string>
-    <string name="free_hint">Remove only thumbnails and audio peaks. Originals, private videos, projects, backups and undo history stay in place. Visible previews may regenerate when you pause.</string>
+    <string name="free_hint">Remove only thumbnails, audio peaks and preview proxies. Switch playback to originals. Private project videos, backups and undo history stay in place. Visible previews may regenerate when you pause.</string>
     <string name="backup">Back up project</string>
     <string name="backup_hint">Choose a new local file in Files. Backups contain the project name, video names and edits. They are not encrypted. Keep them private.</string>
     <string name="include_media">Include full videos</string>

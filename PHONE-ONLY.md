@@ -46,6 +46,14 @@ Use two short local SDR videos you can edit. Use throwaway copies for the missin
 5. **Projects → Back up project**. Start with both boxes off. Choose a new local file in Downloads. **Restore backup** should create a separate project needing relinking; history should be empty. Repeat with **Include full videos** and **Include undo and redo** on. Check the restored project plays independently and the saved redo step works. Keep the unencrypted `.fossedit` files private; full backups can include trimmed-out and deleted footage.
 6. Cancel a private copy or backup midway. Verify earlier work still opens. Try restoring an unrelated file; existing projects must stay intact. Delete only a throwaway project and verify its linked original, backup, exports and other projects remain. Keep separate copies of important videos before testing.
 
+## Test stage 4
+
+1. Install over stage 3. Use a short disposable 720p or 1080p SDR video with sound. Open **Preview** and check **Original** is selected for playback. Check **Export: Original** below the MP4 button. Play a section and note the first-frame time, app heap, played time and drops from **Preview**.
+2. Choose **Preview → Use low-resolution proxies**. Keep the editor visible. If time permits, tap **Pause and play original**, then pause playback and choose **Resume proxy creation** in Preview. Completed videos are reused when possible. Cancel a separate attempt; check that originals still play and no new video appeared in Movies.
+3. Finish generating proxies. Check the **Proxy preview** dimensions under the player, seek, split, trim and undo. Listen for sync. Play the same section as step 1, compare measurements and note any heat or lag. Actual speed depends on the phone. Smaller sources can stay original. Test **Preview → Original**, then switch back.
+4. With the proxy visible, export the same timeline. In Files or Photos check the new MP4 keeps the original canvas size, timing, cut order and sound. The input should be unchanged. Use **Projects → Free up space**, check both amounts before confirming, then reopen the project and try Undo and Redo.
+5. With a disposable source only, create a proxy, move that source out of reach in Files and return to FossEdit. If Android loses the link, the app should require relinking before export. Select the same original using **Relink video**, check playback and rebuild the preview. Never rely on proxies as backups.
+
 Record **pass / fail / not tested** for each step and any safe error code. No personal media, filenames, device logs or secrets are needed. Keep each part’s results separate.
 
 ## Owner: building from the phone

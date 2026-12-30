@@ -169,7 +169,7 @@ fun EditorScreen(
             LaunchedEffect(state.taskStartedMs) { delay(250); show = true }
             if (show || task.cancellable) Dialog(onDismissRequest = {},
                 properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
-                TaskPanel(task, state.taskStartedMs) { onAction(EditorAction.CancelTask) }
+                TaskPanel(task, state.taskStartedMs, onAction)
             }
         } else if (!state.trimming) state.message?.let { message ->
             val dismiss = { onAction(EditorAction.DismissMessage) }
@@ -237,7 +237,7 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
 }
 
 @Composable
-private fun TaskPanel(task: TaskProgress, startedMs: Long, cancel: () -> Unit) {
+private fun TaskPanel(task: TaskProgress, startedMs: Long, onAction: (EditorAction) -> Unit) {
     var elapsed by remember(startedMs) { mutableLongStateOf(0) }
     LaunchedEffect(startedMs) {
         while (isActive) { elapsed = (SystemClock.elapsedRealtime() - startedMs).coerceAtLeast(0); delay(1000) }
@@ -261,7 +261,12 @@ private fun TaskPanel(task: TaskProgress, startedMs: Long, cancel: () -> Unit) {
                 TaskStep.BACKING_UP -> R.string.step_backup
                 TaskStep.RESTORING -> R.string.step_restoring
                 TaskStep.DELETING -> R.string.step_deleting
+                TaskStep.PROXY_SCAN -> R.string.step_proxy_scan
+                TaskStep.PROXY_BUILD -> R.string.step_proxy_build
+                TaskStep.PROXY_CHECK -> R.string.step_proxy_check
+                TaskStep.PROXY_RETRY -> R.string.step_proxy_retry
             }), style = MaterialTheme.typography.titleMedium)
+            if (task.items > 0) Text(stringResource(R.string.proxy_progress, task.item, task.items))
             val fraction = task.fraction
             if (fraction == null) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -271,7 +276,16 @@ private fun TaskPanel(task: TaskProgress, startedMs: Long, cancel: () -> Unit) {
                 Text(stringResource(R.string.progress_percent, (fraction * 100).toInt()))
             }
             Text(stringResource(R.string.elapsed_time, ExportPolicy.formatTime(elapsed)))
-            OutlinedButton(onClick = cancel, enabled = task.cancellable,
+            if (task.isProxy) {
+                Text(stringResource(R.string.proxy_pause_hint))
+                OutlinedButton(onClick = { onAction(EditorAction.PauseProxies) }, enabled = task.cancellable) {
+                    Text(stringResource(R.string.proxy_pause))
+                }
+                OutlinedButton(onClick = { onAction(EditorAction.SetPreviewPlaying(true)) }, enabled = task.cancellable) {
+                    Text(stringResource(R.string.proxy_pause_play))
+                }
+            }
+            OutlinedButton(onClick = { onAction(EditorAction.CancelTask) }, enabled = task.cancellable,
                 modifier = Modifier.sizeIn(minHeight = 48.dp)) { Text(stringResource(R.string.cancel)) }
         }
     }
@@ -325,6 +339,11 @@ private fun messageText(message: UserMessage): String {
             Problem.PRIVATE_COPY -> R.string.error_private_copy
             Problem.CACHE_CHANGED -> R.string.error_cache_changed
             Problem.DELETE_PROJECT -> R.string.error_delete_project
+            Problem.PROXY_BUILD -> R.string.error_proxy_build
+            Problem.PROXY_LIMIT -> R.string.error_proxy_limit
+            Problem.PROXY_CHECK -> R.string.error_proxy_check
+            Problem.PROXY_LOST -> R.string.error_proxy_lost
+            Problem.CACHE_CLEANUP -> R.string.error_cache_cleanup
             else -> R.string.error_generic
         })
         message.savedName != null -> stringResource(R.string.export_saved, message.savedName)

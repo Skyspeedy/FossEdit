@@ -14,4 +14,4 @@ Read [RULES.md](../RULES.md).
 
 ## Planned stage gate
 
-Test proxy generation/cancel/failure/cleanup, playback/source switching, stale caches and missing-original relinking/errors. Verify export uses originals and compare phone performance. No recovery copies yet. Record results, commit and wait for the phone test.
+Test proxy generation/cancel/failure/cleanup, playback/source switching, stale caches and missing-original relinking/errors. Verify export uses originals and compare phone performance. No recovery copies yet. Record results, commit and track physical phone checks under the [current continuation instruction](../APPROVED-CHANGES.md).

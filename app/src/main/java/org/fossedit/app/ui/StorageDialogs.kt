@@ -37,8 +37,9 @@ import org.fossedit.app.R
 import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.BackupOptions
+import org.fossedit.app.domain.CacheSize
 import org.fossedit.app.domain.Section
-import org.fossedit.app.media.previewCache
+import org.fossedit.app.media.editingCache
 import org.fossedit.app.model.EditorState
 
 private class ChooseLocal : ActivityResultContracts.OpenDocument() {
@@ -94,13 +95,13 @@ internal fun StorageDialogs(state: EditorState, dispatch: (EditorAction) -> Unit
     val source = remember(panel, project, nav.sourceIndex) {
         if (panel == Panel.RELINK) project?.allMedia()?.getOrNull(nav.sourceIndex) else null
     }
-    val bytes by produceState<Long?>(null, panel) {
-        if (panel == Panel.CLEAN) value = withContext(Dispatchers.IO) { previewCache(context).size() }
+    val bytes by produceState<CacheSize?>(null, panel) {
+        if (panel == Panel.CLEAN) value = withContext(Dispatchers.IO) { editingCache(context).size() }
     }
     var video by remember(panel) { mutableStateOf(false) }
     var history by remember(panel) { mutableStateOf(false) }
     val allowed = when (panel) {
-        Panel.CLEAN -> (bytes ?: 0) > 0
+        Panel.CLEAN -> (bytes?.total ?: 0) > 0
         Panel.RESTORE -> true
         Panel.RELINK -> source != null
         else -> project != null
@@ -113,7 +114,11 @@ internal fun StorageDialogs(state: EditorState, dispatch: (EditorAction) -> Unit
             when (panel) {
                 Panel.CLEAN -> {
                     val size = bytes
-                    if (size != null) Text(stringResource(R.string.cache_total, Formatter.formatFileSize(context, size)))
+                    if (size != null) {
+                        Text(stringResource(R.string.cache_total, Formatter.formatFileSize(context, size.total)))
+                        Text(stringResource(R.string.cache_details, Formatter.formatFileSize(context, size.tiles),
+                            Formatter.formatFileSize(context, size.proxies)))
+                    }
                     Text(stringResource(R.string.free_hint))
                 }
                 Panel.DELETE -> Text(stringResource(R.string.delete_project_hint), color = MaterialTheme.colorScheme.error)

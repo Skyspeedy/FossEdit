@@ -1,5 +1,9 @@
 # FossEdit public upload audit
 
+## Stage 4 — editing proxies
+
+- Reviewed cache and source selection, Media3 generation and validation, playback controls, errors, cleanup, tests, build labels and documentation. The four new files are Kotlin proxy policy/cache, Android encoder coordination, localized strings and synthetic JVM tests. Generated footage, cache keys, real media, private project data and partial files are excluded. The MP4 publisher takes an original timeline; the preview cache is never an export destination. No permissions, dependency or signer changes. Only stage labels change in the manual signed-build workflow and packaging.
+
 ## Stage 3 — projects and storage
 
 - Reviewed 99 text files including changes to Kotlin, XML, compatibility/backup tests, docs, build labels, packaging, ignore rules and file checks. The seven new files are the portable backup codec, private copy store/provider, transfer coordinator, storage dialogs, resource strings and synthetic test source. The source and APK preflights check the private/non-grantable provider and reject backup and temporary data extensions. No new permission. In the manual test workflow only the APK and report labels changed; distribution is still six allowlisted files plus separate reports. Test signing remains pinned and main-only.

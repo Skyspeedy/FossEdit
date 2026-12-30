@@ -95,6 +95,6 @@ class PreviewCache(private val dir: File, private val space: () -> Long = { dir.
         const val MAX_FILE = 128L * 1024 + PreviewSlice.BUCKETS + 16
         val keyPattern = Regex("[a-f0-9]{64}")
         val owned = Regex("(?:[a-f0-9]{64}\\.tile|tile-[0-9]+\\.part)")
-        val lock = Any()
+        val lock = previewFilesLock
     }
 }

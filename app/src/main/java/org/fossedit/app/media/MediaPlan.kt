@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.fossedit.app.media
 
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -10,19 +11,26 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import org.fossedit.app.domain.Timeline
+import org.fossedit.app.domain.ProxyMap
+import org.fossedit.app.domain.ProxySize
+import org.fossedit.app.model.VideoInfo
 
 /** Shared clip boundaries, order and canvas for ExoPlayer and Transformer. */
 @OptIn(UnstableApi::class)
 class MediaPlan(private val timeline: Timeline) {
     private val canvas = timeline.spans.first().media
-    val items = timeline.spans.mapIndexed { index, span ->
-        MediaItem.Builder().setMediaId(index.toString()).setUri(span.media.source.value)
+    /** Only the player may request substitutes; composition() never takes preview choices. */
+    fun items(proxies: ProxyMap = emptyMap()) = timeline.spans.mapIndexed { index, span ->
+        val proxy = proxies[span.media.source]
+        val uri = if (proxy == null) Uri.parse(span.media.source.value) else Uri.fromFile(proxy.file)
+        MediaItem.Builder().setMediaId(index.toString()).setUri(uri)
             .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionMs(span.fromMs).setEndPositionMs(span.untilMs).build())
             .build()
     }
 
     fun composition(): Composition {
+        val items = items()
         val edited = items.mapIndexed { index, item ->
             val span = timeline.spans[index]
             val builder = EditedMediaItem.Builder(item).setDurationUs(span.media.durationMs * 1000)
@@ -37,5 +45,18 @@ class MediaPlan(private val timeline: Timeline) {
         val sequence = if (timeline.hasAudio) EditedMediaItemSequence.withAudioAndVideoFrom(edited)
             else EditedMediaItemSequence.withVideoFrom(edited)
         return Composition.Builder(sequence).build()
+    }
+
+    companion object {
+        /** Generate the entire file once so a trim can extend in either direction without re-encoding. */
+        fun proxy(original: VideoInfo, size: ProxySize): Composition {
+            val fit = Presentation.createForWidthAndHeight(size.width, size.height, Presentation.LAYOUT_SCALE_TO_FIT)
+            val item = EditedMediaItem.Builder(MediaItem.fromUri(original.source.value))
+                .setDurationUs(original.durationMs * 1000)
+                .setEffects(Effects(emptyList(), listOf(fit))).build()
+            val sequence = if (original.hasAudio) EditedMediaItemSequence.withAudioAndVideoFrom(listOf(item))
+                else EditedMediaItemSequence.withVideoFrom(listOf(item))
+            return Composition.Builder(sequence).build()
+        }
     }
 }

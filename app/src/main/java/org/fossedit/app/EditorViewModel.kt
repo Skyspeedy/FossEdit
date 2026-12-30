@@ -2,6 +2,7 @@
 package org.fossedit.app
 
 import android.app.Application
+import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -43,12 +44,14 @@ import org.fossedit.app.domain.PreviewOptions
 import org.fossedit.app.domain.PreviewStatus
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.Usage
+import org.fossedit.app.domain.retainProxies
 import org.fossedit.app.media.MediaPlan
 import org.fossedit.app.media.Mp4Exporter
 import org.fossedit.app.media.ProjectLibrary
 import org.fossedit.app.media.ProjectTransfers
 import org.fossedit.app.media.PreviewEngine
-import org.fossedit.app.media.previewCache
+import org.fossedit.app.media.ProxyBuilder
+import org.fossedit.app.media.editingCache
 import org.fossedit.app.media.VideoInspector
 import org.fossedit.app.model.EditorState
 import org.fossedit.app.model.MediaFailure
@@ -66,6 +69,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val library = ProjectLibrary(application)
     private val transfers = ProjectTransfers(application, library)
     private val exporter = Mp4Exporter(application)
+    private val proxyBuilder = ProxyBuilder(application, exporter)
+    private var playAfterCheck = false
+    private var pausingProxy = false
     private var taskJob: Job? = null
     private var taskControl: TaskControl? = null
     private var interrupted = false
@@ -108,6 +114,17 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    if (state.value.proxies.isNotEmpty()) {
+                        val failed = this@apply
+                        viewModelScope.launch {
+                            yield()
+                            if (player === failed && !cleared && state.value.proxies.isNotEmpty()) {
+                                useOriginals()
+                                report(Problem.PROXY_LOST)
+                            }
+                        }
+                        return
+                    }
                     if (effectPipeline && !state.value.preview.fallback) {
                         // Rebuild without a video graph: setting an empty effects list still uses the GPU path.
                         val failed = this@apply
@@ -140,7 +157,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         .putInt("side", prefs.side ?: -1).putInt("rate", prefs.rate ?: -1).putBoolean("tiles", prefs.cache).apply()
                 }
             }
-            val cleaned = exporter.cleanInterrupted() or withContext(Dispatchers.IO) { library.cleanInterrupted() }
+            val cleaned = exporter.cleanInterrupted() or withContext(Dispatchers.IO) {
+                library.cleanInterrupted() or editingCache(application).proxies.cleanInterrupted()
+            }
             val recent = withContext(Dispatchers.IO) {
                 val prefs = application.getSharedPreferences("resume", 0)
                 val id = prefs.getString("project", null)
@@ -190,6 +209,15 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     fun submit(action: EditorAction) {
         if (cleared) return
         val current = state.value
+        if (current.task?.isProxy == true && (action == EditorAction.PauseProxies || action == EditorAction.SetPreviewPlaying(true))) {
+            if (current.task.cancellable) {
+                mutableState.update { it.copy(proxiesPaused = true) }
+                pausingProxy = true
+                playAfterCheck = action is EditorAction.SetPreviewPlaying
+                cancelTask(hidden = false)
+            }
+            return
+        }
         if (current.task != null && action != EditorAction.CancelTask && action != EditorAction.DismissMessage) return
         if (current.trimming && action !is EditorAction.PreviewTrim && action !is EditorAction.Trim &&
             action !is EditorAction.PreviewRoll && action !is EditorAction.Roll &&
@@ -212,6 +240,32 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 changePreview(current.preview.copy(options = action.options, fallback = false))
             }
             EditorAction.MeasurePreview -> changePreview(current.preview.copy(probe = null, limited = false, fallback = false), true)
+            is EditorAction.BuildProxies -> {
+                val project = current.project ?: return
+                if (project.id != action.projectId || project.revision != action.revision) return
+                runTask(TaskStep.CHECKING_LINKS) { control ->
+                    stopForSourceChange()
+                    mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false) }
+                    val invalid = checkSources(project)
+                    if (invalid.isNotEmpty()) {
+                        load(project, invalid, current.positionMs)
+                        return@runTask null
+                    }
+                    val videos = withContext(Dispatchers.IO) {
+                        proxyBuilder.build(project.timeline, control, ::updateProgress)
+                    }
+                    val missing = checkSources(project)
+                    if (missing.isNotEmpty()) {
+                        load(project, missing, current.positionMs)
+                        return@runTask null
+                    }
+                    control.beginCommit()
+                    mutableState.update { it.copy(proxies = videos, preview = it.preview.applyQuality(true)) }
+                    null
+                }
+            }
+            EditorAction.UseOriginals -> useOriginals()
+            EditorAction.PauseProxies -> Unit
             is EditorAction.NewProject -> runTask(TaskStep.WRITING_EDIT, false) {
                 val next = Project(action.title.trim(), keepCopies = action.keepCopies)
                 save(null, next)
@@ -228,6 +282,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             is EditorAction.OpenProject -> runTask(TaskStep.OPENING) {
                 val project = withContext(Dispatchers.IO) { library.open(action.id) }
                 val missing = checkSources(project)
+                mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false) }
                 load(project, missing, 0)
                 rememberUse("project.${project.id}")
                 null
@@ -247,11 +302,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 if (!clean) UserMessage(problem = Problem.DELETE_PROJECT) else null
             }
             is EditorAction.FreeSpace -> runTask(TaskStep.CLEANING, false) {
+                if (current.proxies.isNotEmpty()) stopForSourceChange()
+                mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false) }
                 val cleared = withContext(Dispatchers.IO) {
-                    try { previewCache(getApplication()).clear(action.shownBytes) }
-                    catch (_: Exception) { throw MediaFailure(Problem.CLEANUP) }
+                    try { editingCache(getApplication()).clear(action.shown) }
+                    catch (_: Exception) { throw MediaFailure(Problem.CACHE_CLEANUP) }
                 }
-                if (cleared) UserMessage(freed = action.shownBytes) else UserMessage(problem = Problem.CACHE_CHANGED)
+                if (cleared) UserMessage(freed = action.shown.total) else UserMessage(problem = Problem.CACHE_CHANGED)
             }
             is EditorAction.Backup -> runTask(TaskStep.BACKING_UP) { control ->
                 val project = requireNotNull(current.project)
@@ -266,6 +323,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             EditorAction.CheckSources -> runTask(TaskStep.CHECKING_LINKS) {
                 val project = requireNotNull(current.project)
                 val missing = checkSources(project)
+                if (current.proxies.isNotEmpty() && !withContext(Dispatchers.IO) { proxyBuilder.usable(current.proxies) }) {
+                    mutableState.update { it.copy(proxies = emptyMap()) }
+                    load(project, missing, current.positionMs)
+                    return@runTask UserMessage(problem = Problem.PROXY_LOST)
+                }
                 load(project, missing, current.positionMs)
                 if (missing.isEmpty()) UserMessage(sourcesRestored = true) else null
             }
@@ -325,6 +387,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             EditorAction.CancelTrim -> if (current.trimming) preparePreview()
             is EditorAction.SetPreviewPlaying -> {
                 if (!current.previewReady) return
+                if (action.playing && current.proxies.isNotEmpty()) {
+                    verifyProxyPlayback(play = true)
+                    return
+                }
                 if (action.playing && player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)
                 player.playWhenReady = action.playing
                 if (!action.playing) updatePlayhead()
@@ -340,6 +406,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         load(project, missing, current.positionMs)
                         return@runTask null
                     }
+                    // Never export a changed file under a stale proxy preview.
+                    if (current.proxies.isNotEmpty() && !withContext(Dispatchers.IO) {
+                        proxyBuilder.matchesOriginals(current.proxies, ::updateProgress)
+                    }) {
+                        useOriginals()
+                        return@runTask UserMessage(problem = Problem.PROXY_LOST)
+                    }
                     needsPrepare = true
                     player.stop()
                     player.clearMediaItems()
@@ -352,6 +425,43 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun stopForSourceChange() {
+        probe?.cancel()
+        player.pause()
+        player.stop()
+        player.clearMediaItems()
+        needsPrepare = true
+        frameStart = null
+    }
+
+    private fun useOriginals() {
+        val active = state.value.proxies.isNotEmpty()
+        mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false,
+            preview = if (active) it.preview.applyQuality(true) else it.preview) }
+        if (active) {
+            stopForSourceChange()
+            if (visible && state.value.task == null) preparePreview()
+        }
+    }
+
+    private fun verifyProxyPlayback(play: Boolean) {
+        val current = state.value
+        val project = current.project ?: return
+        runTask(TaskStep.CHECKING_LINKS) {
+            val missing = checkSources(project)
+            if (missing.isNotEmpty()) {
+                load(project, missing, current.positionMs)
+            } else if (!withContext(Dispatchers.IO) {
+                if (play) proxyBuilder.usable(current.proxies)
+                else proxyBuilder.matchesOriginals(current.proxies, ::updateProgress)
+            }) {
+                useOriginals()
+                return@runTask UserMessage(problem = Problem.PROXY_LOST)
+            } else playAfterCheck = play
+            null
+        }
+    }
+
     private fun closeProject() {
         probe?.cancel()
         player.pause()
@@ -360,6 +470,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         needsPrepare = false
         trimSource = null
         mutableState.update { it.copy(project = null, unavailable = emptySet(), selectedId = null,
+            proxies = emptyMap(), proxiesPaused = false,
             positionMs = 0, playing = false, previewReady = false, trimming = false) }
     }
 
@@ -369,6 +480,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
         if (!synced) report(Problem.PROJECT_SYNC)
         registerProject(project)
+        if (action is EditorAction.Relink) mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false) }
         val time = when (action) {
             is EditorAction.ImportVideo -> current.project?.timeline?.durationMs ?: 0L
             is EditorAction.Relink -> current.positionMs
@@ -423,7 +535,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 val missing = withContext(Dispatchers.IO) {
                     library.invalidLinks(next) { updateProgress(TaskProgress(TaskStep.CHECKING_LINKS, it, false)) }
                 }
-                mutableState.update { it.copy(unavailable = missing) }
+                mutableState.update { it.copy(unavailable = missing, proxies = if (missing.isEmpty()) it.proxies else emptyMap()) }
             }
             null
         }
@@ -433,6 +545,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         needsPrepare = true
         probe?.cancel()
         mutableState.update { it.copy(project = project, unavailable = missing, previewReady = false,
+            proxies = if (missing.isEmpty() && it.project?.id == project.id) project.timeline.retainProxies(it.proxies) else emptyMap(),
+            proxiesPaused = it.proxiesPaused && it.project?.id == project.id && missing.isEmpty(),
             preview = if (it.project?.id != project.id) PreviewStatus(it.preview.options).applyQuality() else it.preview,
             positionMs = timeMs, selectedId = project.timeline.clipAt(timeMs)?.id, trimming = false) }
     }
@@ -536,7 +650,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             player.pause()
             trimSource = source
             mutableState.update { it.copy(trimming = true, previewReady = false) }
-            player.setMediaItem(MediaItem.fromUri(source.value), time)
+            val file = state.value.proxies[source]?.file
+            player.setMediaItem(if (file == null) MediaItem.fromUri(source.value) else MediaItem.fromUri(Uri.fromFile(file)), time)
             player.prepare()
         } else player.seekTo(time)
     }
@@ -547,6 +662,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onEditorHidden() {
         visible = false
+        playAfterCheck = false
         probe?.cancel()
         frameStart = null
         player.pause()
@@ -558,7 +674,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onEditorVisible() {
         visible = true
-        if (needsPrepare && state.value.task == null) preparePreview()
+        if (needsPrepare && state.value.task == null) {
+            if (state.value.proxies.isNotEmpty()) verifyProxyPlayback(play = false) else preparePreview()
+        }
     }
 
     private fun preparePreview() {
@@ -581,8 +699,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 old.release()
                 effectPipeline = quality.effects
             }
-            if (effectPipeline) player.setVideoEffects(previewEngine.effects(quality, timeline))
-            player.setMediaItems(MediaPlan(timeline).items, position.index, position.localMs)
+            if (effectPipeline) player.setVideoEffects(previewEngine.effects(quality, timeline, current.proxies))
+            player.setMediaItems(MediaPlan(timeline).items(current.proxies), position.index, position.localMs)
             frameStart = SystemClock.elapsedRealtime()
             player.prepare()
         } catch (_: Exception) {
@@ -623,8 +741,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     if (it.message?.problem == Problem.PROJECT_SYNC) it else it.copy(message = message ?: it.message)
                 }
             } catch (_: CancellationException) {
-                mutableState.update { it.copy(message = control.savedName?.let { name -> UserMessage(savedName = name) }
-                    ?: UserMessage(cancelled = !interrupted, interrupted = interrupted)) }
+                if (!pausingProxy) {
+                    mutableState.update { it.copy(message = control.savedName?.let { name -> UserMessage(savedName = name) }
+                        ?: UserMessage(cancelled = !interrupted, interrupted = interrupted)) }
+                }
             } catch (failure: MediaFailure) {
                 mutableState.update { it.copy(message = UserMessage(problem = failure.problem,
                     code = failure.safeCode, savedName = control.savedName)) }
@@ -646,6 +766,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 taskControl = null
                 mutableState.update { it.copy(task = null, taskStartedMs = 0) }
                 if (!cleared && visible && needsPrepare) preparePreview()
+                if (!cleared && visible && playAfterCheck && state.value.message == null && player.mediaItemCount > 0) {
+                    if (player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)
+                    player.play()
+                }
+                playAfterCheck = false
+                pausingProxy = false
             }
         }
         taskJob = execution

@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="preview_settings">Preview</string>
-    <string name="preview_hint">Preview only. The original video still has to decode. Auto uses the first frame, memory, storage and decoder support. Manual choices override Auto. Export quality stays the same.</string>
+    <string name="preview_hint">These rendering targets apply after decoding. Auto uses the first frame, memory, storage and decoder support. Manual choices override Auto. Export quality stays the same.</string>
     <string name="preview_quality">Short side limit (pixels)</string>
     <string name="preview_rate">Frame rate target (fps)</string>
     <string name="preview_cache">Thumbnails and waveforms</string>

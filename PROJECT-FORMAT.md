@@ -25,7 +25,11 @@ Recheck persisted access, readability, duration, dimensions, rotation, audio pre
 - During import, an `incoming-<media UUID>.part` is the unfinished stream and `.pending` is a receipt for a staged file. At startup, remove only interrupted streams and receipt-marked orphans. Check the saved project and both history branches first; keep staged files if its index is unreadable. Never clear project media as cache.
 - `FEBA` v1 `.fossedit` backups are **not encrypted or compressed**. See [ProjectBackup.kt](app/src/main/java/org/fossedit/app/domain/ProjectBackup.kt). They use bounded counts, numeric references and a CRC32 trailer for accidental damage. No provider URIs, pathnames for extraction, current IDs, usage or cache files are serialized. Media display names are labels only. Each included full original is streamed once in chunks of at most 128 KiB. History and videos default off independently.
 - Restore checks framing, counts, media bounds, history replay in both directions, trailing bytes, checksum and included footage before committing a new ID. Edits-only restores use generated unlinked records until the owner identifies the originals. The checksum is not proof of authenticity. Never overwrite an existing project on restore. Keep the explicit schema gate for future word timing/provenance.
-- **Free up space** requires the current cache size to match the amount shown. Only owned thumbnail/peak records and their pending files are eligible; active exports, project data, private footage and backups are outside that directory.
+- **Free up space** requires the current cache size to match the amount shown. Only owned thumbnail/peak records, stage-4 proxies and their temporary files are eligible; active exports, project data, private footage and backups are outside those directories.
+
+## Stage 4 playback sources
+
+No index or archive schema change. Only ExoPlayer can take a map from original references to preview files. The exported composition is built from the original spans without that map. The proxy choice lasts for the open project session; closing, reopening or relinking resets it. Full-length proxy files allow source-relative trims across previous cut boundaries. A clip with no matching proxy plays from the original. Reuse checks source bytes, cached file bytes, track layout, codec, dimensions and duration. When a proxy is active, export rechecks original bytes before using the full source. Do not treat a cache entry as recovery data or as evidence that the original is available.
 
 ## Future update gate
 

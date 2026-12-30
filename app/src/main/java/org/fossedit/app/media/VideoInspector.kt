@@ -13,6 +13,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.ExportPolicy
+import org.fossedit.app.domain.ProxySize
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
@@ -61,21 +62,28 @@ class VideoInspector(private val context: Context) {
     }
 
     suspend fun checkOutput(file: File, timeline: Timeline) {
+        val canvas = timeline.spans.first().media
+        checkMp4(file, canvas.displayWidth, canvas.displayHeight, timeline.durationMs, timeline.hasAudio,
+            max(120L, timeline.spans.size * 40L).coerceAtMost(1000L))
+    }
+
+    suspend fun checkProxy(file: File, info: VideoInfo, size: ProxySize) {
+        checkMp4(file, size.width, size.height, info.durationMs, info.hasAudio, 80L)
+    }
+
+    private suspend fun checkMp4(file: File, width: Int, height: Int, duration: Long, audio: Boolean, tolerance: Long) {
         currentCoroutineContext().ensureActive()
         if (!file.isFile || file.length() == 0L) throw MediaFailure(Problem.OUTPUT_CHECK)
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(file.absolutePath)
             val result = readTracks(extractor)
-            val canvas = timeline.spans.first().media
             val rotated = result.rotation % 180 != 0
-            val dimensionsMatch = (if (rotated) result.height else result.width) == canvas.displayWidth &&
-                (if (rotated) result.width else result.height) == canvas.displayHeight
-            val durationTolerance = max(120L, timeline.spans.size * 40L).coerceAtMost(1000L)
+            val dimensionsMatch = (if (rotated) result.height else result.width) == width &&
+                (if (rotated) result.width else result.height) == height
             if (result.videos != 1 || result.videoMime != "video/avc" || !dimensionsMatch ||
-                result.hdrOrProtected || result.durationMs <= 0 || abs(result.durationMs - timeline.durationMs) > durationTolerance ||
-                result.audios != (if (timeline.hasAudio) 1 else 0) ||
-                (timeline.hasAudio && result.audioMime != "audio/mp4a-latm")
+                result.hdrOrProtected || result.durationMs <= 0 || abs(result.durationMs - duration) > tolerance ||
+                result.audios != (if (audio) 1 else 0) || (audio && result.audioMime != "audio/mp4a-latm")
             ) throw MediaFailure(Problem.OUTPUT_CHECK)
             currentCoroutineContext().ensureActive()
         } catch (error: MediaFailure) {

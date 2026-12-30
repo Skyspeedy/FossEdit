@@ -168,6 +168,8 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
     tool("project.open", R.string.open_project, R.string.find_open)
     tool("media.import", if (linked) R.string.import_video else R.string.grant_again, R.string.find_import)
     tool("preview.options", R.string.preview_settings, R.string.find_preview)
+    tool("preview.proxies", if (state.proxiesPaused) R.string.proxy_resume else R.string.proxy_make, R.string.find_proxies, Section.PREVIEW)
+    tool("preview.originals", R.string.proxy_original, R.string.find_original, Section.PREVIEW)
     tool("preview.quality", R.string.preview_quality, R.string.find_quality, Section.PREVIEW)
     tool("preview.rate", R.string.preview_rate, R.string.find_rate, Section.PREVIEW)
     tool("preview.cache", R.string.preview_cache, R.string.find_cache, Section.PREVIEW)

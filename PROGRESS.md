@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** The Android 15 emulator update test passed across 2A #1 and #2, 2B #3 and 2C #4. Signed stage 3 #5 passed CI and downloaded APK checks. Next: Android 15 storage check and stage 4 proxies. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Android 15 emulator checks passed for stages 2 and 3. Working on stage 4 editing proxies. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -30,8 +30,8 @@
 | 2A | Stable test signer; projects, durable links, basic cuts and saved history | Signed builds #1 and #2 verified; phone update test pending |
 | 2B | Duplicate, zoom, snapping, rolling cuts | Signed build #3 verified; phone checks pending |
 | 2C | Search, sorting, preview controls, caching | Signed build #4 verified; phone checks/measurements pending. Pre-render deferred. |
-| 3 | Autosave/full projects/storage/backup/relink | Signed build #5 verified; phone tests pending |
-| 4 | Proxies; normal exports from originals | Not started |
+| 3 | Autosave/full projects/storage/backup/relink | Signed #5 verified; emulator storage test passed; phone tests pending |
+| 4 | Proxies; normal exports from originals | In local validation |
 | 5 | Export controls/background tasks; recovery only after proxies | Not started |
 | 6 | Transforms/time edits/transitions | Not started |
 | 7 | Audio/sound effects/manual bleep | Not started |
@@ -235,3 +235,11 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 
 - [Manual run #5](https://github.com/Skyspeedy/FossEdit/actions/runs/52816793222) on a standard GitHub-hosted `ubuntu-24.04` runner, source `d064a3894eccbb047d06a8bd87ad6884873e7106`. [Download stage 3 #5](https://github.com/Skyspeedy/FossEdit/actions/runs/52816793222/artifacts/18267149801) (expires 2027-01-13 18:52 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52816793222/artifacts/18268317249): **59 tests passed**, none failed or ignored. Lint: 0 errors, 26 warnings and 2 hints.
 - Verified the six-file distribution, exact source pointer, licenses, ZIP integrity, checksum, package `org.fossedit.app.debug`, version **20005** and the same sole pinned v2/v3 signer. APK **15,337,834 bytes**, SHA-256 `f0b3a395828e6c90763d3088467364a50fbc60df8de6469dd7851ca4eae153ec`. The manual emulator workflow now has a separate `storage` path using just #4 and #5.
+- **[Android 15 storage test passed](https://github.com/Skyspeedy/FossEdit/actions/runs/52818029685)**, harness `b09e757593fb67e49e299a682ec87fcb1830592d`. The emulator updated from #4 to #5 with a generated clip, migrated the project, force-stopped and resumed with Redo. Wrote a full backup through the document picker. Moved the original, restored a separate copy, cleared preview cache, redid the duplicate and exported a decodable 640 × 360 MP4 (16 s ±0.25 s, audio and video). Deleted the restored project, explicitly relinked the older project, redid the duplicate and verified the source bytes. The original document identifier might survive the same-volume rename. No backups or media were uploaded. Downloaded APK inspection also confirmed `exported=false` and `grantUriPermissions=false` for the private provider.
+
+### Stage 4 — low-resolution editing proxies
+
+- Add an explicit playback choice in Preview, defaulting to Original. Build only from verified full sources in the live timeline. Use one complete preview copy per eligible source so trim, roll, split and duplicate share the same timestamps. Keep original references in the project, history, backups and normal export plan.
+- Use a bounded private, size-first cache. Check the input content on generation/reuse and the output bytes on reuse, validate dimensions, duration, codec and track presence. Offer pause or cancellation with incomplete-file cleanup; keep completed entries during a pause and restart the interrupted video on resume. Missing originals still need relinking.
+- Compare playback and export with larger generated footage on Android 15, track the separate RMX3834 measurements and phone checklist. Recovery copies require working proxies and belong to stage 5.
+- Implemented the above playback and cache paths. Local **65 JVM tests passed**, including orientation and sizing, small files, mixed cuts and duplicates, unchanged saved full-quality references, relinking and source changes, corrupt cache hits, cancellation, process interruption, storage pressure, active-file protection and size-first cleanup. **8 Python checks**, API 36 resource linking, Kotlin/Compose compilation, 257 string references and workflow lint passed. The upload review covered 103 text files. Performance on the phone remains unmeasured.

@@ -8,7 +8,7 @@
 
 1. [Approved changes](APPROVED-CHANGES.md): the user's latest scope and dependency decisions.
 2. [Rules for every stage](RULES.md).
-3. [Stage index](stages/README.md), then [stage 3](stages/03-projects-storage-recovery.md) and applicable [stage 2](stages/02-timeline-and-undo.md) requirements.
+3. [Stage index](stages/README.md), then [stage 4](stages/04-proxies.md) and applicable [storage](stages/03-projects-storage-recovery.md) and [timeline](stages/02-timeline-and-undo.md) requirements.
 4. [PROGRESS.md](PROGRESS.md): implementation, build/test evidence, permissions and the phone-test gate.
 
 ## Current work and boundaries

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="proxy_title">Playback source</string>
+    <string name="proxy_original">Original</string>
+    <string name="proxy_make">Use low-resolution proxies</string>
+    <string name="proxy_resume">Resume proxy creation</string>
+    <string name="proxy_count">Using proxies: %1$d of %2$d eligible videos</string>
+    <string name="proxy_hint">Make smaller editing copies of complete videos, including cut footage, up to 640 × 360 or portrait. This can take time. Smaller clips stay original. The private cache holds up to 256 MiB and can be cleared in Projects. Reopening starts with originals. Proxies are not backups.</string>
+    <string name="proxy_small">Add a larger video to make a smaller preview. Videos that already fit or have an unsupported shape use the original.</string>
+    <string name="proxy_missing">Relink missing videos before creating proxies or exporting.</string>
+    <string name="proxy_active">Proxy preview · %1$d × %2$d</string>
+    <string name="proxy_mixed">Original preview · No proxy for this clip</string>
+    <string name="proxy_progress">Video %1$d of %2$d</string>
+    <string name="proxy_pause_hint">Pausing keeps finished proxies. The current video restarts when you resume.</string>
+    <string name="proxy_pause">Pause proxy creation</string>
+    <string name="proxy_pause_play">Pause and play original</string>
+    <string name="proxy_paused">Proxies paused · Resume in Preview</string>
+    <string name="step_proxy_scan">Checking original video bytes</string>
+    <string name="step_proxy_build">Making a smaller preview video</string>
+    <string name="step_proxy_check">Checking the preview copy</string>
+    <string name="step_proxy_retry">Retrying the preview with a software encoder</string>
+    <string name="error_proxy_build">Could not create a smaller preview. Check the originals, free space and codec support. Playback uses originals.</string>
+    <string name="error_proxy_limit">The preview copies do not fit within the 256 MiB cache. Use originals or try a project with less source footage.</string>
+    <string name="error_proxy_check">The original changed or the preview copy failed its video, audio or duration check. Check videos and try again.</string>
+    <string name="error_proxy_lost">The preview copy is unavailable or the source changed. Switched to originals. Check the preview before exporting.</string>
+    <string name="error_cache_cleanup">Could not remove all temporary preview files. Try Free up space again.</string>
+    <string name="cache_details">Thumbnails and peaks: %1$s · Preview proxies: %2$s</string>
+    <string name="find_proxies">proxy proxies low resolution smaller copies playback lag resume vista previa</string>
+    <string name="find_original">original playback reset source full resolution disable proxy fuente original</string>
+</resources>

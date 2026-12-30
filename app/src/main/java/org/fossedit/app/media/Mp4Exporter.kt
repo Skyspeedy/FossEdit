@@ -65,39 +65,7 @@ class Mp4Exporter(private val context: Context) {
             }
             temp = outputFile
             val composition = withContext(Dispatchers.Default) { MediaPlan(timeline).composition() }
-            try {
-                transform(composition, outputFile, progress)
-            } catch (failure: ExportException) {
-                val code = failure.errorCode
-                val info = failure.codecInfo
-                if (info == null || !info.isVideo || info.isDecoder ||
-                    (code != ExportException.ERROR_CODE_ENCODER_INIT_FAILED &&
-                        code != ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED)) {
-                    throw MediaFailure(Problem.ENCODE, code.toString())
-                }
-                // Retry a failed hardware initialization once, with identical output constraints.
-                val software = withContext(Dispatchers.IO) {
-                    val mime = MimeTypes.VIDEO_H264
-                    val encoders = EncoderUtil.getSupportedEncoders(mime)
-                    val failed = info.name ?: EncoderSelector.DEFAULT.selectEncoderInfos(mime).firstOrNull()?.name
-                    if (encoders.none { it.name == failed && EncoderUtil.isHardwareAccelerated(it, mime) }) {
-                        throw MediaFailure(Problem.ENCODE, code.toString())
-                    }
-                    val candidates = encoders.filterNot { EncoderUtil.isHardwareAccelerated(it, mime) }
-                    if (candidates.isEmpty()) throw MediaFailure(Problem.ENCODE, code.toString())
-                    if (outputFile.exists() && !outputFile.delete()) throw MediaFailure(Problem.CLEANUP)
-                    ImmutableList.copyOf(candidates)
-                }
-                control.checkCancelled()
-                progress(TaskProgress(TaskStep.RETRY_ENCODER))
-                try {
-                    transform(composition, outputFile, progress, EncoderSelector { mime ->
-                        if (mime == MimeTypes.VIDEO_H264) software else ImmutableList.of()
-                    })
-                } catch (retry: ExportException) {
-                    throw MediaFailure(Problem.ENCODE, retry.errorCode.toString())
-                }
-            }
+            encode(composition, outputFile, control, progress)
             progress(TaskProgress(TaskStep.CHECKING))
             withContext(Dispatchers.IO) { inspector.checkOutput(outputFile, timeline) }
             return outputs.save(outputFile, control, progress)
@@ -108,8 +76,47 @@ class Mp4Exporter(private val context: Context) {
         }
     }
 
+    /** Encode to an app-owned temporary file only. Publishing to Movies is exclusive to export(). */
+    internal suspend fun encode(composition: Composition, outputFile: File, control: TaskControl,
+                                progress: (TaskProgress) -> Unit, spaceCheck: () -> Unit = {}) {
+        try {
+            transform(composition, outputFile, progress, spaceCheck)
+        } catch (failure: ExportException) {
+            val code = failure.errorCode
+            val info = failure.codecInfo
+            if (info == null || !info.isVideo || info.isDecoder ||
+                (code != ExportException.ERROR_CODE_ENCODER_INIT_FAILED &&
+                    code != ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED)) {
+                throw MediaFailure(Problem.ENCODE, code.toString())
+            }
+            // Retry a failed hardware initialization once, with identical output constraints.
+            val software = withContext(Dispatchers.IO) {
+                val mime = MimeTypes.VIDEO_H264
+                val encoders = EncoderUtil.getSupportedEncoders(mime)
+                val failed = info.name ?: EncoderSelector.DEFAULT.selectEncoderInfos(mime).firstOrNull()?.name
+                if (encoders.none { it.name == failed && EncoderUtil.isHardwareAccelerated(it, mime) }) {
+                    throw MediaFailure(Problem.ENCODE, code.toString())
+                }
+                val candidates = encoders.filterNot { EncoderUtil.isHardwareAccelerated(it, mime) }
+                if (candidates.isEmpty()) throw MediaFailure(Problem.ENCODE, code.toString())
+                if (outputFile.exists() && !outputFile.delete()) throw MediaFailure(Problem.CLEANUP)
+                ImmutableList.copyOf(candidates)
+            }
+            control.checkCancelled()
+            progress(TaskProgress(TaskStep.RETRY_ENCODER))
+            try {
+                transform(composition, outputFile, progress, spaceCheck, EncoderSelector { mime ->
+                    if (mime == MimeTypes.VIDEO_H264) software else ImmutableList.of()
+                })
+            } catch (retry: ExportException) {
+                throw MediaFailure(Problem.ENCODE, retry.errorCode.toString())
+            }
+        }
+    }
+
     /** Transformer API calls stay on Main; Media3 performs encoding on its own worker threads. */
     private suspend fun transform(plan: Composition, file: File, progress: (TaskProgress) -> Unit,
+                                  spaceCheck: () -> Unit,
                                   encoder: EncoderSelector = EncoderSelector.DEFAULT) =
         withContext(Dispatchers.Main.immediate) {
             coroutineScope {
@@ -153,11 +160,13 @@ class Mp4Exporter(private val context: Context) {
                                 val available = active.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE
                                 progress(TaskProgress(if (encoder === EncoderSelector.DEFAULT) TaskStep.EXPORTING else TaskStep.RETRY_ENCODER,
                                     if (available) holder.progress.coerceIn(0, 100) / 100f else null))
-                                val lowSpace = withContext(Dispatchers.IO) {
-                                    context.cacheDir.usableSpace < ExportPolicy.MIN_FREE_BYTES
-                                }
-                                if (lowSpace) {
-                                    if (completion.isActive) completion.resumeWithException(MediaFailure(Problem.LOW_SPACE))
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        spaceCheck()
+                                        if (context.cacheDir.usableSpace < ExportPolicy.MIN_FREE_BYTES) throw MediaFailure(Problem.LOW_SPACE)
+                                    }
+                                } catch (e: MediaFailure) {
+                                    if (completion.isActive) completion.resumeWithException(e)
                                     break
                                 }
                                 delay(300)

@@ -49,6 +49,7 @@ import org.fossedit.app.domain.PreviewQuality
 import org.fossedit.app.domain.PreviewSample
 import org.fossedit.app.domain.PreviewSlice
 import org.fossedit.app.domain.Section
+import org.fossedit.app.domain.proxyInputs
 import org.fossedit.app.media.PreviewTiles
 import org.fossedit.app.media.TileImage
 import org.fossedit.app.model.EditorState
@@ -69,6 +70,8 @@ internal fun PreviewDialog(state: EditorState, dispatch: (EditorAction) -> Unit,
     val options = status.options
     AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(R.string.preview_settings)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProxyOptions(state, dispatch, dismiss)
+            HorizontalDivider()
             Text(stringResource(R.string.preview_hint), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.in_use, qualityText(status.quality)), color = MaterialTheme.colorScheme.primary)
             if (status.fallback) Text(stringResource(R.string.preview_direct), color = MaterialTheme.colorScheme.error)
@@ -96,6 +99,29 @@ internal fun PreviewDialog(state: EditorState, dispatch: (EditorAction) -> Unit,
         }
     }, confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.close)) } },
         dismissButton = { FindButton(Section.PREVIEW) })
+}
+
+@Composable
+private fun ProxyOptions(state: EditorState, dispatch: (EditorAction) -> Unit, dismiss: () -> Unit) {
+    val project = state.project
+    val eligible = remember(project?.timeline) { project?.timeline?.proxyInputs()?.size ?: 0 }
+    val active = state.proxies.isNotEmpty()
+    val ready = project != null && state.unavailable.isEmpty() && state.task == null && eligible > 0
+    Text(stringResource(R.string.proxy_title), style = MaterialTheme.typography.titleMedium)
+    FilterChip(!active, { dispatch(EditorAction.UseOriginals); dismiss() },
+        modifier = Modifier.spotlight("preview.originals"), label = { Text(stringResource(R.string.proxy_original)) })
+    FilterChip(active, {
+        project?.let { dispatch(EditorAction.BuildProxies(it.id, it.revision)) }
+        dismiss()
+    }, enabled = ready, modifier = Modifier.spotlight("preview.proxies"), label = {
+        Text(stringResource(if (state.proxiesPaused) R.string.proxy_resume else R.string.proxy_make))
+    })
+    if (active) Text(stringResource(R.string.proxy_count, state.proxies.size, eligible))
+    Text(stringResource(when {
+        state.unavailable.isNotEmpty() -> R.string.proxy_missing
+        eligible == 0 -> R.string.proxy_small
+        else -> R.string.proxy_hint
+    }), style = MaterialTheme.typography.bodySmall)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -138,6 +164,16 @@ private fun Reading(label: Int, sample: PreviewSample) {
 @Composable
 internal fun PreviewStrip(state: EditorState) {
     val timeline = state.project?.timeline ?: return
+    if (state.proxies.isNotEmpty() || state.proxiesPaused) {
+        val current = timeline.spans.getOrNull(timeline.position(state.positionMs).index)
+        val proxy = state.proxies[current?.media?.source]
+        val label = when {
+            state.proxiesPaused -> stringResource(R.string.proxy_paused)
+            proxy != null -> stringResource(R.string.proxy_active, proxy.size.width, proxy.size.height)
+            else -> stringResource(R.string.proxy_mixed)
+        }
+        Text(label, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+    }
     if (state.preview.fallback) Text(stringResource(R.string.preview_direct), style = MaterialTheme.typography.bodySmall)
     if (!state.preview.options.cache) return
     val context = LocalContext.current.applicationContext

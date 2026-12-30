@@ -64,7 +64,7 @@ data class Clip(val spans: List<Span>, val id: String = newId()) {
 
 data class PlayPosition(val index: Int, val localMs: Long)
 
-/** Sole ordered cut list shared by the player and exporter. No preview-only substitutions. */
+/** Sole ordered cut list shared by player and exporter. Holds only original-quality sources. */
 class Timeline(val clips: List<Clip>) {
     init {
         // Check counts before flattening references from a restored project.

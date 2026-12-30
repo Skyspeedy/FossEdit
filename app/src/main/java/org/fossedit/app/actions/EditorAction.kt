@@ -3,6 +3,7 @@ package org.fossedit.app.actions
 
 import java.net.URI
 import org.fossedit.app.domain.BackupOptions
+import org.fossedit.app.domain.CacheSize
 import org.fossedit.app.domain.PreviewOptions
 
 /** A local provider grant, not a path to overwrite or a network URL. */
@@ -49,7 +50,10 @@ sealed interface EditorAction {
         override val name = "project.backup"
     }
     data class Restore(val source: LocalContentUri) : EditorAction { override val name = "project.restore" }
-    data class FreeSpace(val shownBytes: Long) : EditorAction { override val name = "storage.free_space" }
+    data class FreeSpace(val shown: CacheSize) : EditorAction { override val name = "storage.free_space" }
+    data class BuildProxies(val projectId: String, val revision: Long) : EditorAction { override val name = "preview.proxies" }
+    data object UseOriginals : EditorAction { override val name = "preview.originals" }
+    data object PauseProxies : EditorAction { override val name = "preview.pause_proxies" }
     data class OpenProject(val id: String) : EditorAction { override val name = "project.open" }
     data object CheckSources : EditorAction { override val name = "project.check_sources" }
     data class Visit(val key: String) : EditorAction { override val name = "search.visit" }
