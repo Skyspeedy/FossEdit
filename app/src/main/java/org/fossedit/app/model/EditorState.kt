@@ -31,7 +31,7 @@ data class VideoInfo(
 
 enum class TaskStep {
     READING, PREPARING, EXPORTING, CHECKING, SAVING, FINISHING, CLEANING, CANCELLING,
-    OPENING, WRITING_EDIT, CHECKING_LINKS, RETRY_ENCODER,
+    OPENING, WRITING_EDIT, CHECKING_LINKS, RETRY_ENCODER, COPYING, BACKING_UP, RESTORING, DELETING,
 }
 
 data class TaskProgress(
@@ -46,6 +46,7 @@ enum class Problem {
     BUSY, SELECT_VIDEO, LOCAL_VIDEO, READ_VIDEO, UNSUPPORTED_VIDEO, PREVIEW, ENCODE,
     LOW_SPACE, SAVE, OUTPUT_CHECK, PERMISSION, CLEANUP, GENERIC,
     PERSIST_ACCESS, GRANT_LIMIT, PROJECT_READ, PROJECT_WRITE, PROJECT_SYNC, UNSUPPORTED_PROJECT, INVALID_EDIT, WRONG_SOURCE,
+    BACKUP, RESTORE, COPY, RELINK, CACHE_CHANGED, DELETE_PROJECT, BACKUP_CLEANUP, PRIVATE_COPY,
 }
 
 /** Contains safe codes only, never raw exceptions, credentials or personal paths. */
@@ -58,6 +59,9 @@ data class UserMessage(
     val cleaned: Boolean = false,
     val projectSaved: Boolean = false,
     val sourcesRestored: Boolean = false,
+    val backupSaved: Boolean = false,
+    val restored: Boolean = false,
+    val freed: Long? = null,
 )
 
 data class EditorState(

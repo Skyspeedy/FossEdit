@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKIP = {".git", ".gradle", ".kotlin", ".idea", "build", "__pycache__", "dist", "out"}
 FORBIDDEN_EXTENSIONS = {
     ".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".asc", ".gpg", ".kdbx",
-    ".apk", ".aab", ".apks", ".zip", ".password", ".pass", ".sqlite", ".db", ".fossedit", ".pending",
+    ".apk", ".aab", ".apks", ".zip", ".password", ".pass", ".sqlite", ".db", ".fossedit", ".pending", ".part", ".tile",
     ".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".3gp", ".wav", ".m4a", ".mp3",
     ".aac", ".flac", ".ogg", ".srt", ".vtt", ".jpg", ".jpeg", ".png", ".gif", ".heic",
 }
@@ -109,6 +109,11 @@ def main() -> int:
     if any(p.get(ANDROID + "name") != "android.permission.WRITE_EXTERNAL_STORAGE" or p.get(ANDROID + "maxSdkVersion") != "28" for p in permissions):
         problems.append("Unexpected application permission")
     application = manifest.find("application")
+    providers = application.findall('provider') if application is not None else []
+    if (len(providers) != 1 or providers[0].get(ANDROID + 'name') != '.media.ProjectMediaProvider'
+            or providers[0].get(ANDROID + 'authorities') != '${applicationId}.projectmedia'
+            or any(providers[0].get(ANDROID + attr) != 'false' for attr in ['exported', 'grantUriPermissions'])):
+        problems.append('Project media must remain private and non-grantable')
     if application is None or application.get(ANDROID + "allowBackup") != "false" or application.get(ANDROID + "fullBackupContent") != "false" or application.get(ANDROID + "dataExtractionRules") != "@xml/data_extraction_rules":
         problems.append("Explicit no-backup application configuration required")
     rules = ET.parse(ROOT / "app/src/main/res/xml/data_extraction_rules.xml").getroot()

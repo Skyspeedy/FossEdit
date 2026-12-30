@@ -23,6 +23,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.FossEdit"
         android:usesCleartextTraffic="false">
+        <provider
+            android:name=".media.ProjectMediaProvider"
+            android:authorities="${applicationId}.projectmedia"
+            android:exported="false"
+            android:grantUriPermissions="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

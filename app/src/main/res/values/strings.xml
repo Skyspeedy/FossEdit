@@ -3,7 +3,7 @@
 <resources>
     <string name="app_name">FossEdit (test)</string>
     <string name="title">FossEdit</string>
-    <string name="stage_label">FossEdit · 2C test · %1$d</string>
+    <string name="stage_label">FossEdit · 3 test · %1$d</string>
     <string name="intro">Import a local video to start a project, or open one from this phone. Your originals stay unchanged.</string>
     <string name="import_video">Import video</string>
     <string name="export_mp4">Export a new MP4</string>
@@ -32,8 +32,8 @@
     <string name="progress_unknown">Amount unknown — progress is not estimated</string>
     <string name="elapsed_time">Elapsed: %1$s</string>
     <string name="export_saved">Saved %1$s in Movies/FossEdit.</string>
-    <string name="task_cancelled">Cancelled. No new MP4 was saved.</string>
-    <string name="task_interrupted">Stopped because the editor was left. Keep FossEdit visible during export in this stage, then try again.</string>
+    <string name="task_cancelled">Cancelled before finishing.</string>
+    <string name="task_interrupted">Stopped because the editor was left. Keep FossEdit visible until the task finishes, then try again.</string>
     <string name="error_title">Could not complete this action</string>
     <string name="error_busy">Wait for the current task to stop before trying again.</string>
     <string name="error_select_video">Import a video first.</string>
@@ -48,7 +48,7 @@
     <string name="error_permission">On Android 8–9, allow storage access to save a new MP4 in Movies. Import uses access only to the file you select.</string>
     <string name="error_cleanup">An unfinished file or temporary file could not be removed. Check Movies/FossEdit for incomplete files before retrying. The original was not changed.</string>
     <string name="error_generic">The action failed safely. Check storage, reopen the app and retry with a supported local video.</string>
-    <string name="legacy_cleanup_notice">An interrupted export was cleaned up. Open the project to retry.</string>
+    <string name="legacy_cleanup_notice">Removed unfinished temporary files from an interrupted task. Open the project to retry.</string>
     <string name="legal_summary">Copyright © 2026 FossEdit contributors. GPL-3.0-or-later. No warranty. You may share and modify this free software under its license.</string>
     <string name="licenses">Licenses and source</string>
     <string name="close">Close</string>

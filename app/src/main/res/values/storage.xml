@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="keep_copies">Keep private video copies</string>
+    <string name="copy_hint">Use extra space to keep footage in this project. Originals stay unchanged.</string>
+    <string name="link_hint">Link to originals to save space. Keep the videos in place.</string>
+    <string name="future_only">This setting applies to future imports and relinks. To copy every linked video, use Duplicate project.</string>
+    <string name="copy_project">Duplicate project</string>
+    <string name="duplicate_hint">Includes edit history. Existing private footage always gets independent copies. Turn on private copies to include all linked videos too.</string>
+    <string name="close_project">Close project</string>
+    <string name="delete_project">Delete project</string>
+    <string name="delete_project_hint">Permanently remove this project, its history and private footage from this phone. Linked originals and exported videos stay in place. This cannot be undone.</string>
+    <string name="free_space">Free up space</string>
+    <string name="cache_total">Rebuildable cache: %1$s</string>
+    <string name="free_hint">Remove only thumbnails and audio peaks. Originals, private videos, projects, backups and undo history stay in place. Visible previews may regenerate when you pause.</string>
+    <string name="backup">Back up project</string>
+    <string name="backup_hint">Choose a new local file in Files. Backups contain the project name, video names and edits. They are not encrypted. Keep them private.</string>
+    <string name="include_media">Include full videos</string>
+    <string name="include_history">Include undo and redo</string>
+    <string name="backup_size">Includes complete videos, even footage you trimmed out. Expect roughly their original size. All included files must be readable.</string>
+    <string name="backup_links">Edits only. You must relink each video after restoring. Save footage separately before removing this app or project.</string>
+    <string name="backup_private">History can include deleted clips and their video names. With full videos enabled, their footage is included too.</string>
+    <string name="restore">Restore backup</string>
+    <string name="restore_hint">Choose a FossEdit backup from this phone. Restore creates a separate project. Included footage will use additional private storage.</string>
+    <string name="relink">Relink video</string>
+    <string name="source_info">%1$s · %2$s · %3$d × %4$d</string>
+    <string name="relink_hint">Choose this same video in its new location. Its duration, picture size, rotation, audio presence and known file size must match. Check the preview afterward. This updates all uses, including history. It cannot be undone with Undo.</string>
+    <string name="step_copying">Copying a video into the project</string>
+    <string name="step_backup">Writing project backup</string>
+    <string name="step_restoring">Restoring project and any included footage</string>
+    <string name="step_deleting">Removing project and private copies</string>
+    <string name="backup_saved">Project backup saved to the file you chose.</string>
+    <string name="restored_project">Restored as a separate project. Relink any missing videos before preview or export.</string>
+    <string name="cache_freed">Removed %1$s of rebuildable preview data.</string>
+    <string name="error_backup">Could not make this backup. Check the selected videos and free space. Choose a new file in local storage that supports writing and syncing.</string>
+    <string name="error_backup_cleanup">The backup did not finish and the partial file could not be removed. Discard only the new unfinished backup in Files.</string>
+    <string name="error_restore">Could not restore this backup. Check that it is a complete FossEdit backup and that there is enough local space.</string>
+    <string name="error_copy">Could not copy the footage. Check available space and access to all included videos.</string>
+    <string name="error_relink">This file does not match the saved video. Choose the original in its new location.</string>
+    <string name="error_private_copy">This video already has a private project copy. Only links and missing copies need relinking.</string>
+    <string name="error_cache_changed">The cache size changed. Open Free up space again to check the current size.</string>
+    <string name="error_delete_project">Project removal could not be confirmed. Check Projects again. Do not clear app data.</string>
+    <string name="find_free">clear storage space cache thumbnails borrar caché espacio</string>
+    <string name="find_restore">backup restore recover import project restaurar copia</string>
+    <string name="find_backup">backup archive save portable export project copia seguridad</string>
+    <string name="find_relink">missing source connect video replace moved relink vincular original</string>
+    <string name="find_copy_project">copy as clone private storage duplicate duplicar proyecto</string>
+    <string name="find_close">exit leave cerrar proyecto</string>
+</resources>

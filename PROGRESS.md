@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** 2A #1 and #2, 2B #3 and 2C #4 passed CI and downloaded APK verification. Android 15 update check next, followed by stage 3. No stage-2 phone results yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
+- **Phase:** The Android 15 emulator update test passed across 2A #1 and #2, 2B #3 and 2C #4. Stage 3 storage and backup work is in local validation. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -30,7 +30,7 @@
 | 2A | Stable test signer; projects, durable links, basic cuts and saved history | Signed builds #1 and #2 verified; phone update test pending |
 | 2B | Duplicate, zoom, snapping, rolling cuts | Signed build #3 verified; phone checks pending |
 | 2C | Search, sorting, preview controls, caching | Signed build #4 verified; phone checks/measurements pending. Pre-render deferred. |
-| 3 | Autosave/full projects/storage/backup/relink | Not started |
+| 3 | Autosave/full projects/storage/backup/relink | Implemented; validating storage, updates and backup behavior |
 | 4 | Proxies; normal exports from originals | Not started |
 | 5 | Export controls/background tasks; recovery only after proxies | Not started |
 | 6 | Transforms/time edits/transitions | Not started |
@@ -221,3 +221,12 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - [Emulator attempt #1](https://github.com/Skyspeedy/FossEdit/actions/runs/52808259664) verified all four downloads but could not start the test because `adb` was absent from the runner command path. Explicitly install and use the Android SDK platform-tools directory. No app behavior was tested in that attempt.
 - [Attempt #2](https://github.com/Skyspeedy/FossEdit/actions/runs/52810011284) reached ADB but timed out before an emulator connected. Use an explicit temporary AVD directory, reduce the data partition, disable Vulkan and report filtered pre-install startup errors if needed. No APK was installed in this attempt.
 - [Attempt #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52811972844) booted Android 15, then failed copying the generated chart directly to Downloads. Install #1 first, ensure shared storage and Downloads are available, then copy from the emulator’s temporary folder. Capture only allowlisted diagnostic categories on failure.
+- **[Android 15 emulator attempt #4 passed](https://github.com/Skyspeedy/FossEdit/actions/runs/52813847251)**, harness `15ba12384ba849c40ae700e3ad5aa4591928ec96`, standard hosted `ubuntu-24.04`. Verified all four fixed APK hashes and signers. Installed 20001, imported a generated 8-second test chart with silence in Files, undid import, updated to 20002, reopened and redid it. Rebooted and reopened the linked timeline without reselecting the video. Installed 20003, duplicated and undid; installed 20004 and redid. Checked audio peaks and typo search for Split. The separate MP4 had decodable video and audio and was within 0.25 s of 16 s. The input SHA-256 still matched. This covers the synthetic emulator case only; the physical RMX3834, A/V sync, gestures, accessibility and performance still need separate checks.
+
+### Stage 3 — projects, storage and backups
+
+- Extend the transactional autosave path with last-project/paused-position resume, rename, duplicate, close and confirmed delete. Keep old projects linked until the user chooses otherwise. Index v3 adds a per-project preference; preserve the two previous schema readers, clip and delta formats, and the current Undo/Redo cursor.
+- Keep optional full copies outside cache and automatic Android backup, accessed through a private, read-only provider. Stage and check media before publishing the index. Clean up interrupted transfers conservatively on startup. **Free up space** checks the displayed cache size again before removing recognized preview files only.
+- Stream a portable `.fossedit` backup to a new local document. History and footage are separate opt-ins; both default off. Restore to a new project, validate both history branches, reject damaged data and require relinking when media is omitted. Relinking uses explicit selection and metadata checks, not proof of byte identity. Details: [project compatibility](PROJECT-FORMAT.md) and [phone tests](PHONE-ONLY.md).
+- Local validation: **59 JVM tests** passed, including versioned fixtures, missing-media relinking across undo/redo, default and full backups, truncated/damaged/unknown archives, cancellation, simulated low space, interrupted transfer cleanup with a saved redo branch and unreadable projects, stale delete and cache-size confirmations. **8 Python checks**, workflow lint, API 36 resource link, Kotlin/Compose compilation and 230 string references passed. The optional Termux terminal-color library warning was nonfatal.
+- Still to verify on RMX3834: file picker/provider behavior, in-place migration, interrupted operations, private-copy playback, backup and restore with real files, relinking and cache cleanup. No recovery-copy feature in stage 3.

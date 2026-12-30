@@ -16,6 +16,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.fossedit.app.R
@@ -42,27 +45,46 @@ internal fun ProjectMenu(state: EditorState, enabled: Boolean, onAction: (Editor
         if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
         nav.find = Section.PROJECTS
     }, enabled = enabled) { Text(stringResource(R.string.projects)) }
+    StorageDialogs(state, onAction)
     val current = nav.panel
-    if (current != Panel.NEW && current != Panel.SAVE) return
-    val title = stringResource(if (current == Panel.NEW) R.string.new_project else R.string.save_project)
+    val title = stringResource(when (current) {
+        Panel.NEW -> R.string.new_project
+        Panel.COPY -> R.string.copy_project
+        Panel.SAVE -> R.string.save_project
+        else -> return
+    })
     var name by remember(current) { mutableStateOf(if (current == Panel.SAVE) project?.title.orEmpty() else "") }
+    var copies by remember(current) { mutableStateOf(current != Panel.NEW && project?.keepCopies == true) }
     AlertDialog(onDismissRequest = { nav.panel = null }, title = { Text(title) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(name, { name = it.take(80) }, singleLine = true,
                 label = { Text(stringResource(R.string.project_title)) })
+            val storage = stringResource(R.string.keep_copies)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(storage, Modifier.weight(1f))
+                Switch(copies, { copies = it }, modifier = Modifier.semantics { contentDescription = storage })
+            }
+            Text(stringResource(if (copies) R.string.copy_hint else R.string.link_hint))
+            if (current == Panel.SAVE) Text(stringResource(R.string.future_only))
+            if (current == Panel.COPY) Text(stringResource(R.string.duplicate_hint))
             Text(stringResource(R.string.project_note))
             FindButton(Section.PROJECTS)
         }
     }, confirmButton = {
         TextButton(onClick = {
             nav.panel = null
-            onAction(if (current == Panel.NEW) EditorAction.NewProject(name) else EditorAction.SaveProject(name))
+            onAction(when (current) {
+                Panel.NEW -> EditorAction.NewProject(name, copies)
+                Panel.COPY -> EditorAction.CopyProject(name, copies)
+                else -> EditorAction.SaveProject(name, copies)
+            })
         }, enabled = name.isNotBlank() && enabled) { Text(title) }
     }, dismissButton = { TextButton(onClick = { nav.panel = null }) { Text(stringResource(R.string.close)) } })
 }
 
 @Composable
 internal fun MissingSources(state: EditorState, enabled: Boolean, onImport: () -> Unit, onAction: (EditorAction) -> Unit) {
+    val nav = LocalNavigation.current
     val missing = state.project?.timeline?.spans.orEmpty().map { it.media }
         .filter { it.source in state.unavailable }.distinctBy { it.source }
     Card(Modifier.fillMaxWidth()) {
@@ -72,6 +94,7 @@ internal fun MissingSources(state: EditorState, enabled: Boolean, onImport: () -
             for (media in missing.take(3)) Text(media.displayName.ifBlank { stringResource(R.string.unnamed_video) })
             FindButton(Section.MISSING, enabled)
             Text(stringResource(R.string.missing_note))
+            Button(onClick = { nav.find = Section.SOURCES }, enabled = enabled) { Text(stringResource(R.string.relink)) }
             Button(onClick = onImport, enabled = enabled, modifier = Modifier.spotlight("media.import")) { Text(stringResource(R.string.grant_again)) }
             OutlinedButton(onClick = { onAction(EditorAction.CheckSources) }, enabled = enabled,
                 modifier = Modifier.spotlight("project.check_sources")) {

@@ -45,6 +45,10 @@ The code uses Media3's unstable Transformer APIs deliberately, with explicit opt
 
 The workflow intentionally has no push trigger, build scans, cache upload, dependency-graph submission, release publishing or signing-key upload. Android Gradle downloads tools/dependencies from their official repositories. F-Droid source-build/license review is still separate from a GitHub build and is not claimed complete.
 
+## Stage 3 local storage
+
+The [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files) handles local originals and portable backups. Use [CreateDocument](https://developer.android.com/reference/androidx/activity/result/contract/ActivityResultContracts.CreateDocument) to request a new file. Require an empty, seekable output, flush and sync, and try [deleteDocument](https://developer.android.com/reference/android/provider/DocumentsContract#deleteDocument(android.content.ContentResolver,%20android.net.Uri)) for a failed write to the newly created file. A forcibly stopped process can leave a partial backup; a complete checksum and end of stream are required on restore. Private copies use an app-only [content provider](https://developer.android.com/guide/topics/manifest/provider-element), with no external grants or storage permission. No extra dependency or server is needed.
+
 ## Android 15 update check
 
 The separate manual [device check](.github/workflows/android-device.yml) runs only on a fresh standard GitHub Ubuntu runner. It downloads fixed, short-lived test artifacts, verifies APK digests and the public certificate pin, then installs in ascending order on a temporary Android 15 x86_64 emulator. It needs read permission for those artifacts, no signing environment or private app data. The script rejects a local run. Its FFmpeg-generated test chart and silence, emulator storage and UI XML live only on the runner. Nothing is uploaded. This is a regression check, separate from physical phone testing. The pinned test requires the artifacts to still be available.

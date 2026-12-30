@@ -37,6 +37,15 @@ Use two short local SDR videos you can edit. Use throwaway copies for the missin
 4. **Compare preview settings:** choose **Preview → Source** for both controls, start a new measurement, play the same 10 seconds and pause. Note first-frame ms, app heap MiB and decoder drops plus played time. Select **360** and **15**, start a new measurement and repeat from the same point. Compare readings; smaller numbers are not guaranteed. Restore both to **Auto**. No need to deliberately heat up the phone.
 5. Export in a lower preview setting. Compare the MP4 dimensions, cuts, sound and timing with the source-quality preview. Keep the original. If the phone says it switched to direct playback, note that separately.
 
+## Test stage 3
+
+1. Install over 2C. Reopen an earlier project, make a small edit and undo once. Close the app, then reopen and try **Redo**. Check **Projects → Save project** can rename it. **Close project** returns to the start screen.
+2. Make two throwaway projects with the same short sample video. Leave one linked, and enable **Keep private video copies** in the other before importing. Changing this switch later applies to future imports and relinks. **Duplicate project** with the switch on to copy all current and history sources into a new project.
+3. Using only a disposable sample, move it in Files. Reopen both projects. The private copy should play independently. If the linked one needs help, use **Relink video**, choose the missing item, then select the moved file. Try a different-length file first; it should be rejected. Check the correct one in preview, undo, redo and export.
+4. Pause to build a thumbnail. Check **Projects → Free up space** shows the amount first. Clean it, then reopen and verify both projects, private footage and history still work. The visible thumbnail can regenerate.
+5. **Projects → Back up project**. Start with both boxes off. Choose a new local file in Downloads. **Restore backup** should create a separate project needing relinking; history should be empty. Repeat with **Include full videos** and **Include undo and redo** on. Check the restored project plays independently and the saved redo step works. Keep the unencrypted `.fossedit` files private; full backups can include trimmed-out and deleted footage.
+6. Cancel a private copy or backup midway. Verify earlier work still opens. Try restoring an unrelated file; existing projects must stay intact. Delete only a throwaway project and verify its linked original, backup, exports and other projects remain. Keep separate copies of important videos before testing.
+
 Record **pass / fail / not tested** for each step and any safe error code. No personal media, filenames, device logs or secrets are needed. Keep each part’s results separate.
 
 ## Owner: building from the phone

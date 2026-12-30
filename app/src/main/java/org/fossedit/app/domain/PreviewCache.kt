@@ -34,7 +34,11 @@ class PreviewCache(private val dir: File, private val space: () -> Long = { dir.
     private fun target(key: String) = File(dir, "$key.tile").also { require(keyPattern.matches(key)) }
     private fun files() = dir.listFiles().orEmpty().filter { it.isFile && owned.matches(it.name) }
     fun size(): Long = synchronized(lock) { files().sumOf { it.length() } }
-    fun clear() = synchronized(lock) { for (file in files()) if (!file.delete() && file.exists()) throw IOException() }
+    fun clear(shownBytes: Long = size()): Boolean = synchronized(lock) {
+        if (shownBytes != size()) return@synchronized false
+        for (file in files()) if (!file.delete() && file.exists()) throw IOException()
+        true
+    }
 
     fun get(key: String): Tile? = synchronized(lock) {
         val file = target(key)

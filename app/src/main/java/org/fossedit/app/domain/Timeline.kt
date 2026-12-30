@@ -66,6 +66,11 @@ data class PlayPosition(val index: Int, val localMs: Long)
 
 /** Sole ordered cut list shared by the player and exporter. No preview-only substitutions. */
 class Timeline(val clips: List<Clip>) {
+    init {
+        // Check counts before flattening references from a restored project.
+        require(clips.size <= MAX_SPANS && clips.sumOf { it.spans.size.toLong() } <= MAX_SPANS)
+        require(clips.distinctBy { it.id }.size == clips.size)
+    }
     val spans = clips.flatMap { it.spans }
     val durationMs = spans.fold(0L) { sum, span -> Math.addExact(sum, span.lengthMs) }
     val hasAudio = spans.any { it.media.hasAudio }
@@ -75,8 +80,7 @@ class Timeline(val clips: List<Clip>) {
     private val clipStarts = clips.runningFold(0L) { t, c -> t + c.lengthMs }
 
     init {
-        require(durationMs <= Long.MAX_VALUE / 1000 && spans.size <= MAX_SPANS)
-        require(clips.distinctBy { it.id }.size == clips.size)
+        require(durationMs <= Long.MAX_VALUE / 1000)
     }
 
     fun startMs(index: Int) = clipStarts[index]
@@ -163,6 +167,7 @@ data class Project(
     val history: List<Change> = emptyList(),
     val cursor: Int = 0,
     val limit: Int = DEFAULT_LIMIT,
+    val keepCopies: Boolean = false,
 ) {
     init {
         require(validId(id) && revision >= 0 && title.isNotBlank() && title.length <= 80)
@@ -174,6 +179,39 @@ data class Project(
     val entry get() = ProjectEntry(id, title)
 
     fun allClips() = (clips.asSequence() + history.asSequence().flatMap { it.before + it.after }).distinctBy { it.id }
+
+    fun allMedia() = allClips().flatMap { it.spans.asSequence() }.map { it.media }.distinctBy { it.source }.toList()
+
+    /** A link is shared by the live cut and both history branches. Replace immutable records together. */
+    fun relink(old: LocalContentUri, replacement: VideoInfo): Project {
+        val referenced = allClips().flatMap { it.spans.asSequence() }.map { it.media }.filter { it.source == old }.toList()
+        require(referenced.isNotEmpty() && referenced.all { it.copy(source = replacement.source).sameMedia(replacement) })
+        require(allMedia().none { it.source == replacement.source && !it.sameMedia(replacement) })
+        return mapMedia(mapOf(old to replacement)).copy(revision = revision + 1)
+    }
+
+    fun mapMedia(replacements: Map<LocalContentUri, VideoInfo>): Project {
+        val mapped = allClips().associate { clip ->
+            val spans = clip.spans.map { span -> replacements[span.media.source]?.let { span.copy(media = it) } ?: span }
+            clip.id to if (spans == clip.spans) clip else Clip(spans)
+        }
+        fun replace(list: List<Clip>) = list.map { mapped.getValue(it.id) }
+        return copy(clips = replace(clips), history = history.map { change ->
+            val before = replace(change.before)
+            val after = replace(change.after)
+            if (before == change.before && after == change.after) change
+            else Change(change.action, change.from, change.to, before, after)
+        })
+    }
+
+    fun validateHistory() {
+        fun verify(clips: List<Clip>, delta: Change, forward: Boolean) = delta.applyTo(clips, forward).also { list ->
+            require(list.sumOf { it.spans.size } <= Timeline.MAX_SPANS && list.distinctBy { it.id }.size == list.size)
+            require(list.fold(0L) { ms, clip -> Math.addExact(ms, clip.lengthMs) } <= Long.MAX_VALUE / 1000)
+        }
+        history.take(cursor).asReversed().fold(clips) { list, delta -> verify(list, delta, false) }
+        history.drop(cursor).fold(clips) { list, delta -> verify(list, delta, true) }
+    }
 
     fun append(media: VideoInfo): Project = record(Change(EditorAction.ImportVideo(media.source).name,
         clips.size, clips.size, emptyList(), listOf(Clip(listOf(Span(media))))))

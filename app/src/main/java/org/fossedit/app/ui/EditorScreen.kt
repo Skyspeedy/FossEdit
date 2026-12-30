@@ -257,6 +257,10 @@ private fun TaskPanel(task: TaskProgress, startedMs: Long, cancel: () -> Unit) {
                 TaskStep.OPENING -> R.string.step_opening
                 TaskStep.WRITING_EDIT -> R.string.step_writing_edit
                 TaskStep.CHECKING_LINKS -> R.string.step_checking_links
+                TaskStep.COPYING -> R.string.step_copying
+                TaskStep.BACKING_UP -> R.string.step_backup
+                TaskStep.RESTORING -> R.string.step_restoring
+                TaskStep.DELETING -> R.string.step_deleting
             }), style = MaterialTheme.typography.titleMedium)
             val fraction = task.fraction
             if (fraction == null) {
@@ -313,6 +317,14 @@ private fun messageText(message: UserMessage): String {
             Problem.UNSUPPORTED_PROJECT -> R.string.error_project_version
             Problem.INVALID_EDIT -> R.string.error_edit
             Problem.WRONG_SOURCE -> R.string.error_wrong_source
+            Problem.BACKUP -> R.string.error_backup
+            Problem.BACKUP_CLEANUP -> R.string.error_backup_cleanup
+            Problem.RESTORE -> R.string.error_restore
+            Problem.COPY -> R.string.error_copy
+            Problem.RELINK -> R.string.error_relink
+            Problem.PRIVATE_COPY -> R.string.error_private_copy
+            Problem.CACHE_CHANGED -> R.string.error_cache_changed
+            Problem.DELETE_PROJECT -> R.string.error_delete_project
             else -> R.string.error_generic
         })
         message.savedName != null -> stringResource(R.string.export_saved, message.savedName)
@@ -320,6 +332,9 @@ private fun messageText(message: UserMessage): String {
         message.cancelled -> stringResource(R.string.task_cancelled)
         message.cleaned -> stringResource(R.string.legacy_cleanup_notice)
         message.projectSaved -> stringResource(R.string.project_saved)
+        message.backupSaved -> stringResource(R.string.backup_saved)
+        message.restored -> stringResource(R.string.restored_project)
+        message.freed != null -> stringResource(R.string.cache_freed, android.text.format.Formatter.formatFileSize(LocalContext.current, message.freed))
         message.sourcesRestored -> stringResource(R.string.links_ok)
         else -> stringResource(R.string.error_generic)
     }

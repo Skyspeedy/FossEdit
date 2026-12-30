@@ -28,6 +28,10 @@ for permission in manifest.findall("uses-permission"):
     raise SystemExit(f"FAIL: APK has an unexpected permission: {safe_name}")
 assert manifest.find("uses-sdk").get(android + "minSdkVersion") == "26"
 application = manifest.find("application")
+media = [p for p in application.findall('provider') if p.get(android + 'authorities') == manifest.get('package') + '.projectmedia']
+assert len(media) == 1 and media[0].get(android + 'name') == 'org.fossedit.app.media.ProjectMediaProvider'
+assert media[0].get(android + 'exported') == 'false' and media[0].get(android + 'grantUriPermissions', 'false') == 'false'
+assert not media[0].findall('grant-uri-permission'), 'Project media grants must not be exported'
 assert application.get(android + "allowBackup") == "false", "App backup must be disabled"
 assert application.get(android + "fullBackupContent") == "false", "Legacy full backup must be disabled"
 assert application.get(android + "dataExtractionRules"), "Explicit Android 12+ extraction rules required"
@@ -38,5 +42,6 @@ with zipfile.ZipFile(apk) as archive:
     assert "res/xml/data_extraction_rules.xml" in names, "Missing packaged extraction rules"
     for name in names:
         assert not re.fullmatch(r'project\.index|(?:clip|delta)-[0-9a-f-]{36}', Path(name).name), 'Private project record in APK'
-        assert not name.lower().endswith((".keystore", ".jks", ".p12", ".pfx", ".pass", ".pem", ".key", ".mp4", ".mov", ".wav", ".m4a")), "Forbidden APK payload"
+        assert not name.lower().endswith((".keystore", ".jks", ".p12", ".pfx", ".pass", ".pem", ".key", ".mp4", ".mov", ".wav", ".m4a",
+                                          ".fossedit", ".pending", ".part", ".tile", ".gpg")), "Forbidden APK payload"
 print("PASS: built APK has the expected restricted permissions, Android 8 minimum and license assets; no video/private-key payload.")

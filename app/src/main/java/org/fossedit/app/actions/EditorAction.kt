@@ -2,6 +2,7 @@
 package org.fossedit.app.actions
 
 import java.net.URI
+import org.fossedit.app.domain.BackupOptions
 import org.fossedit.app.domain.PreviewOptions
 
 /** A local provider grant, not a path to overwrite or a network URL. */
@@ -36,8 +37,19 @@ sealed interface EditorAction {
         override val name = "export.mp4"
     }
 
-    data class NewProject(val title: String) : EditorAction { override val name = "project.new" }
-    data class SaveProject(val title: String) : EditorAction { override val name = "project.save" }
+    data class NewProject(val title: String, val keepCopies: Boolean = false) : EditorAction { override val name = "project.new" }
+    data class SaveProject(val title: String, val keepCopies: Boolean) : EditorAction { override val name = "project.save" }
+    data class CopyProject(val title: String, val keepCopies: Boolean) : EditorAction { override val name = "project.copy" }
+    data class DeleteProject(val id: String, val revision: Long) : EditorAction { override val name = "project.delete" }
+    data object CloseProject : EditorAction { override val name = "project.close" }
+    data class Relink(val projectId: String, val revision: Long, val old: LocalContentUri, val new: LocalContentUri) : EditorAction {
+        override val name = "project.relink"
+    }
+    data class Backup(val projectId: String, val revision: Long, val destination: LocalContentUri, val options: BackupOptions) : EditorAction {
+        override val name = "project.backup"
+    }
+    data class Restore(val source: LocalContentUri) : EditorAction { override val name = "project.restore" }
+    data class FreeSpace(val shownBytes: Long) : EditorAction { override val name = "storage.free_space" }
     data class OpenProject(val id: String) : EditorAction { override val name = "project.open" }
     data object CheckSources : EditorAction { override val name = "project.check_sources" }
     data class Visit(val key: String) : EditorAction { override val name = "search.visit" }

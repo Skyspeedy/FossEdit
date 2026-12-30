@@ -5,7 +5,7 @@ import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
 
-enum class Section { EDITOR, PROJECTS, CLIPS, HISTORY, PREVIEW, MISSING, LEGAL }
+enum class Section { EDITOR, PROJECTS, CLIPS, HISTORY, PREVIEW, MISSING, LEGAL, SOURCES }
 enum class ResultOrder { ALPHABETICAL, RECENT }
 
 /** Only action keys and generated IDs go into recents; never persist a query, title or URI. */
@@ -23,7 +23,7 @@ data class Usage(val keys: List<String> = emptyList()) {
 }
 
 data class SearchItem(val key: String, val section: Section, val title: String, val detail: String = "",
-                      val aliases: String = "") {
+                      val aliases: String = "", val sourceIndex: Int = -1) {
     internal val words = words("$title $detail $aliases ${key.substringBefore('.')}")
 }
 

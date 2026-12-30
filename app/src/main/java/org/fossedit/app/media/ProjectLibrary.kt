@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.system.Os
-import android.system.OsConstants
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -15,6 +13,7 @@ import kotlinx.coroutines.ensureActive
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.IncompatibleProject
 import org.fossedit.app.domain.Project
+import org.fossedit.app.domain.ProjectBackup
 import org.fossedit.app.domain.ProjectStore
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
@@ -24,15 +23,16 @@ import org.fossedit.app.model.VideoInfo
 class ProjectLibrary(private val context: Context) {
     private val resolver = context.contentResolver
     private val inspector = VideoInspector(context)
-    private val store by lazy {
-        ProjectStore(File(context.noBackupFilesDir, "projects")) { directory ->
-            check(directory.isDirectory)
-            val fd = Os.open(directory.path, OsConstants.O_RDONLY, 0)
-            try { Os.fsync(fd) } finally { Os.close(fd) }
-        }
-    }
+    private val store by lazy { ProjectStore(File(context.noBackupFilesDir, "projects"), ::syncFolder) }
+    val media by lazy { context.projectMedia() }
 
     fun list() = store.list()
+
+    fun cleanInterrupted(): Boolean = synchronized(grantLock) {
+        if (started) return@synchronized false
+        started = true
+        media.cleanIncomplete(store)
+    }
 
     fun open(id: String): Project = try {
         store.open(id)
@@ -45,7 +45,7 @@ class ProjectLibrary(private val context: Context) {
     suspend fun invalidLinks(project: Project, progress: (Float) -> Unit): Set<LocalContentUri> {
         val sources = project.timeline.sources
         val inspected = mutableMapOf<LocalContentUri, VideoInfo>()
-        val granted = readGrants()
+        val granted = readGrants() + sources.filter { media.belongsTo(project.id, it) }
         sources.forEachIndexed { index, source ->
             currentCoroutineContext().ensureActive()
             if (source in granted) try {
@@ -64,6 +64,9 @@ class ProjectLibrary(private val context: Context) {
         .mapNotNull { runCatching { LocalContentUri(it.uri.toString()) }.getOrNull() }.toSet()
 
     fun persist(media: VideoInfo) = synchronized(grantLock) {
+        if (this.media.owns(media.source) || media.source.value.startsWith(ProjectBackup.MISSING)) {
+            throw MediaFailure(Problem.WRONG_SOURCE)
+        }
         val grants = readGrants()
         if (media.source in grants) return@synchronized
         // Android evicts old grants when the per-app quota is exceeded. Protect older projects.
@@ -84,6 +87,7 @@ class ProjectLibrary(private val context: Context) {
         .map { it.media.source }.toSet()
 
     fun commit(old: Project?, next: Project, imported: VideoInfo? = null): Boolean = synchronized(grantLock) {
+        require(links(next).all { !media.owns(it) || media.belongsTo(next.id, it) })
         imported?.let(::persist)
         val synced = try {
             store.commit(old, next)
@@ -95,8 +99,21 @@ class ProjectLibrary(private val context: Context) {
             }
             throw MediaFailure(Problem.PROJECT_WRITE)
         }
-        if (synced && old != null) releaseUnused(links(old) - links(next))
+        if (synced && old != null) {
+            val removed = links(old) - links(next)
+            releaseUnused(removed.filterNot(media::owns).toSet())
+            // Never let a best-effort cleanup failure be mistaken for a failed index commit.
+            runCatching { media.discard(next.id, removed) }
+        }
         synced
+    }
+
+    fun remove(project: Project): Boolean = synchronized(grantLock) {
+        val deleted = store.remove(project)
+        if (!deleted) return@synchronized false
+        val removed = links(project)
+        releaseUnused(removed.filterNot(media::owns).toSet())
+        media.discard(project.id, removed)
     }
 
     private fun releaseUnused(candidates: Set<LocalContentUri>) {
@@ -107,5 +124,8 @@ class ProjectLibrary(private val context: Context) {
         }
     }
 
-    private companion object { val grantLock = Any() }
+    private companion object {
+        val grantLock = Any()
+        var started = false
+    }
 }

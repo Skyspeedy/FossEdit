@@ -32,7 +32,7 @@ data class TileImage(val bitmap: Bitmap?, val peaks: ByteArray)
 
 /** Decode at most one small tile at a time, only while the timeline is idle. */
 class PreviewTiles(private val context: Context) {
-    private val cache by lazy { PreviewCache(File(context.cacheDir, "preview-tiles")) }
+    private val cache by lazy { previewCache(context) }
     private val unknownVersion = System.nanoTime()
 
     suspend fun load(slice: PreviewSlice): TileImage? = withContext(Dispatchers.IO) {
@@ -164,3 +164,5 @@ class PreviewTiles(private val context: Context) {
 
     private companion object { val decoder = Mutex() }
 }
+
+internal fun previewCache(context: Context) = PreviewCache(File(context.cacheDir, "preview-tiles"))

@@ -58,10 +58,9 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
             }
         }
         val project = Project(index.title, id, index.revision, index.order.map(::clip),
-            history, index.cursor, index.limit)
+            history, index.cursor, index.limit, index.keepCopies)
         // Reject inconsistent history now rather than silently discarding it on the next edit.
-        history.take(project.cursor).asReversed().fold(project.clips) { list, change -> change.applyTo(list, false) }
-        history.drop(project.cursor).fold(project.clips) { list, change -> change.applyTo(list, true) }
+        project.validateHistory()
         project
     }
 
@@ -117,6 +116,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
             writeUTF(next.title); writeLong(next.revision); writeInt(next.cursor)
             writeIds(next.clips.map { it.id }); writeIds(next.history.map { it.id })
             writeInt(next.limit)
+            writeBoolean(next.keepCopies)
         }
         // The switch is the commit point. If a directory sync fails, retain even the old
         // records: the app can reopen either revision after a sudden power loss.
@@ -128,6 +128,19 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
             }?.forEach { it.delete() }
         }
         true
+    }
+
+    /** Remove only the exact open project. An uncertain schema or foreign extension prevents deletion. */
+    fun remove(project: Project): Boolean = synchronized(lock) {
+        val folder = File(root, project.id)
+        if (open(project.id) != project) throw IOException()
+        val entries = folder.listFiles() ?: throw IOException()
+        if (entries.any { !it.isFile || (it.name != HEAD && !ownedRecord.matches(it.name) &&
+                !Regex("change-[0-9]+\\.pending").matches(it.name)) }) throw IncompatibleProject()
+        val deleted = File(root, "deleted-${newId()}")
+        Files.move(folder.toPath(), deleted.toPath(), ATOMIC_MOVE)
+        if (runCatching { syncDirectory(root) }.isFailure) return@synchronized false
+        deleted.deleteRecursively()
     }
 
     /** Only release a grant if no saved clip, undo or redo in any readable project needs it. */
@@ -143,9 +156,9 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
     }
 
     private data class Index(val title: String, val revision: Long, val cursor: Int, val order: List<String>,
-                             val changes: List<String>, val limit: Int)
+                             val changes: List<String>, val limit: Int, val keepCopies: Boolean)
 
-    private fun Project.index() = Index(title, revision, cursor, clips.map { it.id }, history.map { it.id }, limit)
+    private fun Project.index() = Index(title, revision, cursor, clips.map { it.id }, history.map { it.id }, limit, keepCopies)
 
     private fun readIndex(folder: File): Index = read(File(folder, HEAD), INDEX, INDEX_VERSION) { version ->
         val title = readUTF()
@@ -153,9 +166,10 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         val cursor = readInt()
         val order = ids(Timeline.MAX_SPANS)
         val history = ids(Project.MAX_HISTORY)
-        // Schema 1 had a fixed history limit. Upgrade in memory; write v2 only on a successful save.
+        // Schemas 1 and 2 only linked to originals. Migrate in memory before the first successful save.
         val limit = if (version == 1) 50 else readInt()
-        Index(title, revision, cursor, order, history, limit)
+        val copies = if (version >= 3) readBoolean() else false
+        Index(title, revision, cursor, order, history, limit, copies)
     }
 
     private fun DataInputStream.count(max: Int) = readInt().also { require(it in 0..max) }
@@ -205,7 +219,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         private const val INDEX = 0x46454958 // FEIX
         private const val CLIP = 0x4645434c // FECL
         private const val DELTA = 0x4645444c // FEDL
-        private const val INDEX_VERSION = 2
+        private const val INDEX_VERSION = 3
         private const val MAX_RECORD = 8 * 1024 * 1024
     }
 }

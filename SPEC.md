@@ -2,18 +2,18 @@
 
 **User setup:** no computer; RMX3834 phone running Android 15.
 
-**Current sequence: stage 2A → 2B → 2C.** Stage 1 passed the core phone checks. [Approved changes](APPROVED-CHANGES.md) override original timing. The user authorized private setup of two test-only GitHub Actions environment secrets and gave standing approval for continued audited work. Continue in order without pausing for approval or phone results. Keep the phone-test record accurate for each build.
+**Current sequence: stage 3 → 4 → 5.** Stage 1 passed the core phone checks. The stage-2 signed builds are available for separate tests. [Approved changes](APPROVED-CHANGES.md) override original timing. Continue through the whole roadmap in order without pausing for approval or phone results. Keep the phone-test record accurate for each build, and respect explicit feature dependencies.
 
 ## Read in this order
 
 1. [Approved changes](APPROVED-CHANGES.md): the user's latest scope and dependency decisions.
 2. [Rules for every stage](RULES.md).
-3. [Stage index](stages/README.md), then the active part of [stage 2](stages/02-timeline-and-undo.md).
+3. [Stage index](stages/README.md), then [stage 3](stages/03-projects-storage-recovery.md) and applicable [stage 2](stages/02-timeline-and-undo.md) requirements.
 4. [PROGRESS.md](PROGRESS.md): implementation, build/test evidence, permissions and the phone-test gate.
 
 ## Current work and boundaries
 
-First establish one stable test signer, separate from all future release signing. Then build 2A: projects with durable read access, handling missing originals, trim, split, join, reorder, delete, persistent undo/redo, and update-compatible project data. Follow with 2B (duplicate, zoom, snapping, rolling cuts) and 2C (search, sorting, preview controls, caching). Pre-rendering is deferred until measurements justify it.
+Stage 3 extends saved edits and durable links with project management, private original-quality copies, backup/restore, relinking and safe, size-first cache cleanup. Stage 4 adds opt-in low-resolution editing proxies while normal exports keep using the originals. Recovery-copy features depend on working proxies. Pre-rendering is deferred until measurements justify it.
 
 ## Completed stage 1 scope
 

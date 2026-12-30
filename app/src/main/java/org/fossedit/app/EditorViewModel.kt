@@ -46,7 +46,9 @@ import org.fossedit.app.domain.Usage
 import org.fossedit.app.media.MediaPlan
 import org.fossedit.app.media.Mp4Exporter
 import org.fossedit.app.media.ProjectLibrary
+import org.fossedit.app.media.ProjectTransfers
 import org.fossedit.app.media.PreviewEngine
+import org.fossedit.app.media.previewCache
 import org.fossedit.app.media.VideoInspector
 import org.fossedit.app.model.EditorState
 import org.fossedit.app.model.MediaFailure
@@ -62,6 +64,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     val state = mutableState.asStateFlow()
     private val inspector = VideoInspector(application)
     private val library = ProjectLibrary(application)
+    private val transfers = ProjectTransfers(application, library)
     private val exporter = Mp4Exporter(application)
     private var taskJob: Job? = null
     private var taskControl: TaskControl? = null
@@ -137,7 +140,29 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                         .putInt("side", prefs.side ?: -1).putInt("rate", prefs.rate ?: -1).putBoolean("tiles", prefs.cache).apply()
                 }
             }
-            if (exporter.cleanInterrupted()) UserMessage(cleaned = true) else null
+            val cleaned = exporter.cleanInterrupted() or withContext(Dispatchers.IO) { library.cleanInterrupted() }
+            val recent = withContext(Dispatchers.IO) {
+                val prefs = application.getSharedPreferences("resume", 0)
+                val id = prefs.getString("project", null)
+                if (projects.any { it.id == id && it.readable }) {
+                    runCatching { library.open(requireNotNull(id)) to prefs.getLong("position", 0L) }.getOrNull()
+                } else null
+            }
+            if (recent != null) {
+                val (project, time) = recent
+                // Resume only a successfully saved, readable project. Never guess a replacement.
+                val invalid = withContext(Dispatchers.IO) { library.invalidLinks(project) {} }
+                load(project, invalid, time.coerceIn(0, project.timeline.durationMs))
+            }
+            viewModelScope.launch(Dispatchers.IO) {
+                val prefs = application.getSharedPreferences("resume", 0)
+                state.map { if (!it.playing && !it.trimming && it.task == null) it.project?.id.orEmpty() to it.positionMs else null }
+                    .distinctUntilChanged().collect { selection ->
+                        if (selection != null) prefs.edit().putString("project", selection.first)
+                            .putLong("position", selection.second).apply()
+                    }
+            }
+            if (cleaned) UserMessage(cleaned = true) else null
         }
         viewModelScope.launch {
             while (isActive) {
@@ -188,14 +213,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             }
             EditorAction.MeasurePreview -> changePreview(current.preview.copy(probe = null, limited = false, fallback = false), true)
             is EditorAction.NewProject -> runTask(TaskStep.WRITING_EDIT, false) {
-                val next = Project(action.title.trim())
+                val next = Project(action.title.trim(), keepCopies = action.keepCopies)
                 save(null, next)
                 load(next, emptySet(), 0)
                 null
             }
             is EditorAction.SaveProject -> runTask(TaskStep.WRITING_EDIT, false) {
                 val project = requireNotNull(current.project)
-                val next = project.copy(title = action.title.trim(), revision = project.revision + 1)
+                val next = project.copy(title = action.title.trim(), revision = project.revision + 1, keepCopies = action.keepCopies)
                 save(project, next)
                 mutableState.update { it.copy(project = next) }
                 UserMessage(projectSaved = true)
@@ -207,6 +232,37 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 rememberUse("project.${project.id}")
                 null
             }
+            EditorAction.CloseProject -> closeProject()
+            is EditorAction.DeleteProject -> runTask(TaskStep.DELETING, false) {
+                val project = requireNotNull(current.project)
+                require(project.id == action.id && project.revision == action.revision)
+                player.stop()
+                player.clearMediaItems()
+                needsPrepare = true
+                val clean = withContext(NonCancellable + Dispatchers.IO) {
+                    try { library.remove(project) } catch (_: Exception) { throw MediaFailure(Problem.DELETE_PROJECT) }
+                }
+                closeProject()
+                mutableState.update { it.copy(projects = it.projects.filterNot { p -> p.id == project.id }) }
+                if (!clean) UserMessage(problem = Problem.DELETE_PROJECT) else null
+            }
+            is EditorAction.FreeSpace -> runTask(TaskStep.CLEANING, false) {
+                val cleared = withContext(Dispatchers.IO) {
+                    try { previewCache(getApplication()).clear(action.shownBytes) }
+                    catch (_: Exception) { throw MediaFailure(Problem.CLEANUP) }
+                }
+                if (cleared) UserMessage(freed = action.shownBytes) else UserMessage(problem = Problem.CACHE_CHANGED)
+            }
+            is EditorAction.Backup -> runTask(TaskStep.BACKING_UP) { control ->
+                val project = requireNotNull(current.project)
+                withContext(Dispatchers.IO) { transfers.backup(project, action, control, ::updateProgress) }
+                UserMessage(backupSaved = true)
+            }
+            is EditorAction.Restore, is EditorAction.Relink, is EditorAction.CopyProject ->
+                runTask(if (action is EditorAction.Restore) TaskStep.RESTORING else TaskStep.READING) { control ->
+                    transfer(current, action, control)
+                    if (action is EditorAction.Restore) UserMessage(restored = true) else null
+                }
             EditorAction.CheckSources -> runTask(TaskStep.CHECKING_LINKS) {
                 val project = requireNotNull(current.project)
                 val missing = checkSources(project)
@@ -214,6 +270,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 if (missing.isEmpty()) UserMessage(sourcesRestored = true) else null
             }
             is EditorAction.ImportVideo -> runTask(TaskStep.READING) { control ->
+                if (current.project?.keepCopies == true && current.unavailable.isEmpty()) {
+                    transfer(current, action, control)
+                    return@runTask null
+                }
                 val media = withContext(Dispatchers.IO) { inspector.inspect(action.source) }
                 val old = current.project
                 if (old != null && current.unavailable.isNotEmpty()) {
@@ -292,6 +352,34 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun closeProject() {
+        probe?.cancel()
+        player.pause()
+        player.stop()
+        player.clearMediaItems()
+        needsPrepare = false
+        trimSource = null
+        mutableState.update { it.copy(project = null, unavailable = emptySet(), selectedId = null,
+            positionMs = 0, playing = false, previewReady = false, trimming = false) }
+    }
+
+    private suspend fun transfer(current: EditorState, action: EditorAction, control: TaskControl) {
+        val (project, synced) = withContext(Dispatchers.IO) {
+            transfers.save(current.project, action, control, ::updateProgress)
+        }
+        if (!synced) report(Problem.PROJECT_SYNC)
+        registerProject(project)
+        val time = when (action) {
+            is EditorAction.ImportVideo -> current.project?.timeline?.durationMs ?: 0L
+            is EditorAction.Relink -> current.positionMs
+            else -> 0L
+        }
+        val invalid = withContext(Dispatchers.IO) {
+            library.invalidLinks(project) { updateProgress(TaskProgress(TaskStep.CHECKING_LINKS, it, false)) }
+        }
+        load(project, invalid, time)
+    }
+
     private fun rememberUse(vararg keys: String) {
         mutableState.update { it.copy(usage = it.usage.touch(*keys)) }
     }
@@ -304,6 +392,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun save(old: Project?, next: Project, media: VideoInfo? = null) {
         val synced = withContext(NonCancellable + Dispatchers.IO) { library.commit(old, next, media) }
         if (!synced) report(Problem.PROJECT_SYNC)
+        registerProject(next)
+    }
+
+    private fun registerProject(next: Project) {
         rememberUse("project.${next.id}")
         mutableState.update { state -> state.copy(projects = listOf(next.entry) + state.projects.filterNot { it.id == next.id }) }
     }

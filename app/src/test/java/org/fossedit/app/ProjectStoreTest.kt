@@ -188,6 +188,41 @@ class ProjectStoreTest {
         assertEquals(old.clips, store.open(projectId).edit(EditorAction.Undo).clips)
     }
 
+    @Test fun oldProjectsStayLinkedAndNewCopyPreferenceSurvivesUndo() {
+        fixture(2)
+        val old = store.open(projectId)
+        assertFalse(old.keepCopies)
+        val next = old.copy(keepCopies = true, revision = old.revision + 1)
+        store.commit(old, next)
+        assertTrue(store.open(projectId).edit(EditorAction.Redo).keepCopies)
+    }
+
+    @Test fun frozenV3IndexLoadsWithPrivateMediaPreferenceAndExistingRedo() {
+        fixture(3)
+        val restored = store.open(projectId)
+        assertTrue(restored.keepCopies)
+        assertTrue(restored.canRedo)
+        store.commit(restored, restored.edit(EditorAction.Redo))
+        assertEquals(Span(a, 100, 4100), store.open(projectId).clips.single().first)
+    }
+
+    @Test fun deleteRequiresAnExactKnownVersionAndDoesNotTouchOtherProjects() {
+        val one = Project("One").append(a)
+        val two = Project("Two").append(a)
+        store.commit(null, one)
+        store.commit(null, two)
+        val three = one.append(b)
+        store.commit(one, three)
+        assertThrows(IOException::class.java) { store.remove(one) }
+        val foreign = File(temp.root, one.id).resolve("future-data").apply { writeText("keep") }
+        assertThrows(IncompatibleProject::class.java) { store.remove(three) }
+        assertEquals("keep", foreign.readText())
+        assertTrue(foreign.delete())
+        assertTrue(store.remove(three))
+        assertEquals(listOf(two.entry), store.list())
+        assertEquals(setOf(b.source), store.unused(setOf(a.source, b.source)))
+    }
+
     // Frozen layout independent of ProjectStore's writer. Keep these fixtures across upgrades.
     private val projectId = "00000000-0000-4000-8000-000000000001"
     private val clipId = "00000000-0000-4000-8000-000000000002"
@@ -207,6 +242,7 @@ class ProjectStoreTest {
             writeBytes("FEIX"); writeInt(version); writeUTF("Frozen 2A"); writeLong(2); writeInt(0)
             writeInt(0); writeInt(1); writeUTF(deltaId)
             if (version != 1) writeInt(20)
+            if (version == 3) writeBoolean(true)
         }
         record("clip-$clipId") {
             writeBytes("FECL"); writeInt(1); writeInt(1)

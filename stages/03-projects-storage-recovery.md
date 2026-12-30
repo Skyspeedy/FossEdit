@@ -20,4 +20,4 @@ Read [RULES.md](../RULES.md). Earlier persistent history must remain intact.
 
 ## Planned stage gate
 
-Test autosave/reopen/crash handling, link-versus-copy choices, moved/missing originals, relinking, low-space failures and backup/restore. Show cleanup sizes first; prove cleanup preserves originals, project copies and history. No recovery-copy generation yet. Record results, commit and wait for the phone test.
+Test autosave/reopen/crash handling, link-versus-copy choices, moved/missing originals, relinking, low-space failures and backup/restore. Show cleanup sizes first; prove cleanup preserves originals, project copies and history. No recovery-copy generation yet. Record results, commit and track phone checks separately under the [current continuation instruction](../APPROVED-CHANGES.md).

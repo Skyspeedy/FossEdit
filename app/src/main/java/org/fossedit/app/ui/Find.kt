@@ -52,13 +52,14 @@ import org.fossedit.app.domain.Section
 import org.fossedit.app.domain.search
 import org.fossedit.app.model.EditorState
 
-internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL }
+internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN }
 
 /** Shared destinations: finding an edit reveals the control; it never performs the edit. */
 internal class Navigation {
     var find by mutableStateOf<Section?>(null)
     var panel by mutableStateOf<Panel?>(null)
     var target by mutableStateOf("")
+    var sourceIndex by mutableStateOf(-1)
 
     fun open(item: SearchItem, dispatch: (EditorAction) -> Unit) {
         find = null
@@ -68,6 +69,13 @@ internal class Navigation {
         when (item.key) {
             "project.new" -> panel = Panel.NEW
             "project.save" -> panel = Panel.SAVE
+            "project.copy" -> panel = Panel.COPY
+            "project.close" -> dispatch(EditorAction.CloseProject)
+            "project.backup" -> panel = Panel.BACKUP
+            "project.restore" -> panel = Panel.RESTORE
+            "project.delete" -> panel = Panel.DELETE
+            "project.relink" -> find = Section.SOURCES
+            "storage.free_space" -> panel = Panel.CLEAN
             "project.open" -> find = Section.PROJECTS
             "timeline.select" -> find = Section.CLIPS
             "history.show", "history.clear", "history.limit" -> panel = Panel.HISTORY
@@ -80,6 +88,10 @@ internal class Navigation {
                     target = "timeline.select"
                 }
                 Section.HISTORY -> panel = Panel.HISTORY
+                Section.SOURCES -> {
+                    sourceIndex = item.sourceIndex
+                    panel = Panel.RELINK
+                }
                 Section.PREVIEW -> panel = Panel.PREVIEW
                 Section.LEGAL -> panel = Panel.LEGAL
                 Section.EDITOR -> Unit
@@ -123,6 +135,7 @@ private fun Section.label() = when (this) {
     Section.PREVIEW -> R.string.preview_settings
     Section.MISSING -> R.string.missing_title
     Section.LEGAL -> R.string.licenses
+    Section.SOURCES -> R.string.relink
 }
 
 internal val notices = mapOf("legal.notice" to "NOTICE.md", "legal.gpl" to "LICENSE", "legal.apache" to "APACHE-2.0.txt")
@@ -135,7 +148,23 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
         add(SearchItem(key, section, getString(name), getString(section.label()), getString(aliases)))
     }
     tool("project.new", R.string.new_project, R.string.find_new, Section.PROJECTS)
-    if (p != null) tool("project.save", R.string.save_project, R.string.find_save, Section.PROJECTS)
+    tool("project.restore", R.string.restore, R.string.find_restore, Section.PROJECTS)
+    tool("storage.free_space", R.string.free_space, R.string.find_free, Section.PROJECTS)
+    if (p != null) {
+        tool("project.save", R.string.save_project, R.string.find_save, Section.PROJECTS)
+        tool("project.copy", R.string.copy_project, R.string.find_copy_project, Section.PROJECTS)
+        tool("project.close", R.string.close_project, R.string.find_close, Section.PROJECTS)
+        tool("project.backup", R.string.backup, R.string.find_backup, Section.PROJECTS)
+        tool("project.delete", R.string.delete_project, R.string.find_delete, Section.PROJECTS)
+        val sources = p.allMedia()
+        if (sources.isNotEmpty()) tool("project.relink", R.string.relink, R.string.find_relink, Section.PROJECTS)
+        sources.forEachIndexed { index, m ->
+            val status = if (m.source in state.unavailable) R.string.missing_title else R.string.relink
+            val key = java.util.UUID.nameUUIDFromBytes((p.id + m.source.value).toByteArray())
+            add(SearchItem("source.$key", Section.SOURCES, m.displayName.ifBlank { getString(R.string.unnamed_video) },
+                "${getString(status)} · ${index + 1} · ${preciseTime(m.durationMs)}", getString(R.string.find_relink), index))
+        }
+    }
     tool("project.open", R.string.open_project, R.string.find_open)
     tool("media.import", if (linked) R.string.import_video else R.string.grant_again, R.string.find_import)
     tool("preview.options", R.string.preview_settings, R.string.find_preview)

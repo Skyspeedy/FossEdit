@@ -1,5 +1,10 @@
 # FossEdit public upload audit
 
+## Stage 3 — projects and storage
+
+- Reviewed 99 text files including changes to Kotlin, XML, compatibility/backup tests, docs, build labels, packaging, ignore rules and file checks. The seven new files are the portable backup codec, private copy store/provider, transfer coordinator, storage dialogs, resource strings and synthetic test source. The source and APK preflights check the private/non-grantable provider and reject backup and temporary data extensions. No new permission. In the manual test workflow only the APK and report labels changed; distribution is still six allowlisted files plus separate reports. Test signing remains pinned and main-only.
+- The device harness fixes used the SDK's platform-tools, private temporary emulator storage and generated chart, with filtered startup diagnostics. The manual emulator check successfully exercised the existing four APKs without signing or uploading any files. See [PROGRESS.md](PROGRESS.md).
+
 ## Android 15 update check
 
 - Added a separate manual owner-branch-only `android-device.yml` and `tools/device_update.py`. Its only action is the same pinned checkout without persistent credentials. Read-only contents and Actions permissions; the automatic GitHub token is scoped to retrieving previously signed public test artifacts. No signing environment, secret references, release actions, uploads or persistent cache. The standard hosted runner temporarily enables KVM for its user and installs the Android SDK emulator image and distribution FFmpeg. All APKs, generated video, UI dumps and emulator data stay on the ephemeral runner. The log is limited to test milestones and failures, never raw UI dumps, screenshots or data files.
