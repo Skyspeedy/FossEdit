@@ -39,6 +39,7 @@ import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.actions.Edge
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.ExportPolicy
+import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.PreviewOptions
 import org.fossedit.app.domain.PreviewStatus
@@ -52,6 +53,7 @@ import org.fossedit.app.media.ProjectTransfers
 import org.fossedit.app.media.PreviewEngine
 import org.fossedit.app.media.ProxyBuilder
 import org.fossedit.app.media.editingCache
+import org.fossedit.app.media.outputCatalog
 import org.fossedit.app.media.VideoInspector
 import org.fossedit.app.model.EditorState
 import org.fossedit.app.model.MediaFailure
@@ -245,14 +247,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 if (project.id != action.projectId || project.revision != action.revision) return
                 runTask(TaskStep.CHECKING_LINKS) { control ->
                     stopForSourceChange()
-                    mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false) }
+                    mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false, proxySettings = action.settings) }
                     val invalid = checkSources(project)
                     if (invalid.isNotEmpty()) {
                         load(project, invalid, current.positionMs)
                         return@runTask null
                     }
                     val videos = withContext(Dispatchers.IO) {
-                        proxyBuilder.build(project.timeline, control, ::updateProgress)
+                        proxyBuilder.build(project.timeline, action.settings, control, ::updateProgress)
                     }
                     val missing = checkSources(project)
                     if (missing.isNotEmpty()) {
@@ -282,7 +284,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             is EditorAction.OpenProject -> runTask(TaskStep.OPENING) {
                 val project = withContext(Dispatchers.IO) { library.open(action.id) }
                 val missing = checkSources(project)
-                mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false) }
+                mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false, output = OutputSettings()) }
                 load(project, missing, 0)
                 rememberUse("project.${project.id}")
                 null
@@ -396,6 +398,21 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 if (!action.playing) updatePlayhead()
             }
             is EditorAction.SeekPreview -> current.project?.let { seek(it, action.positionMs) }
+            is EditorAction.SetOutput -> {
+                val project = current.project ?: return
+                if (project.id != action.projectId || project.revision != action.revision || project.clips.isEmpty()) return
+                if (action.settings == OutputSettings()) {
+                    mutableState.update { it.copy(output = action.settings) }
+                    return
+                }
+                runTask(TaskStep.CHECKING_LINKS) { control ->
+                    val supported = withContext(Dispatchers.IO) { inspector.outputCatalog(project.timeline).supported(action.settings) }
+                    if (!supported) throw MediaFailure(Problem.OUTPUT_SETTINGS)
+                    control.beginCommit()
+                    mutableState.update { it.copy(output = action.settings) }
+                    null
+                }
+            }
             is EditorAction.ExportMp4 -> {
                 val project = current.project
                 if (project == null || project.clips.isEmpty() || project.id != action.projectId ||
@@ -416,8 +433,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     needsPrepare = true
                     player.stop()
                     player.clearMediaItems()
-                    val name = exporter.export(project.timeline, control, ::updateProgress)
-                    UserMessage(savedName = name)
+                    exporter.export(project.timeline, action.settings, control, ::updateProgress)
                 }
             }
             EditorAction.CancelTask -> cancelTask(hidden = false)
@@ -470,7 +486,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         needsPrepare = false
         trimSource = null
         mutableState.update { it.copy(project = null, unavailable = emptySet(), selectedId = null,
-            proxies = emptyMap(), proxiesPaused = false,
+            proxies = emptyMap(), proxiesPaused = false, output = OutputSettings(),
             positionMs = 0, playing = false, previewReady = false, trimming = false) }
     }
 
@@ -545,6 +561,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         needsPrepare = true
         probe?.cancel()
         mutableState.update { it.copy(project = project, unavailable = missing, previewReady = false,
+            output = if (it.project?.id == project.id) it.output else OutputSettings(),
             proxies = if (missing.isEmpty() && it.project?.id == project.id) project.timeline.retainProxies(it.proxies) else emptyMap(),
             proxiesPaused = it.proxiesPaused && it.project?.id == project.id && missing.isEmpty(),
             preview = if (it.project?.id != project.id) PreviewStatus(it.preview.options).applyQuality() else it.preview,

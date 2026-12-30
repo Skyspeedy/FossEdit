@@ -146,7 +146,15 @@ fun EditorScreen(
                     if (canvas != null) {
                         Button(onClick = onExport, enabled = editable && linked && state.previewReady,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).spotlight("export.mp4")) { Text(stringResource(R.string.export_mp4)) }
-                        Text(stringResource(R.string.output_hint), style = MaterialTheme.typography.bodySmall)
+                        if (linked) OutlinedButton(onClick = {
+                            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+                            onAction(EditorAction.Visit("export.settings"))
+                            nav.sourceIndex = -1
+                            nav.panel = Panel.OUTPUT
+                        }, enabled = editable, modifier = Modifier.fillMaxWidth().spotlight("export.settings")) {
+                            Text(stringResource(R.string.export_settings))
+                        }
+                        Text(stringResource(R.string.output_hint, outputLabel(state.output)), style = MaterialTheme.typography.bodySmall)
                         if (linked) OutlinedButton(onClick = { onAction(EditorAction.CheckSources) }, enabled = editable,
                             modifier = Modifier.spotlight("project.check_sources")) {
                             Text(stringResource(R.string.check_links))
@@ -161,6 +169,7 @@ fun EditorScreen(
             }
         }
         if (nav.panel == Panel.PREVIEW) PreviewDialog(state, onAction) { nav.panel = null }
+        if (nav.panel == Panel.OUTPUT || nav.panel == Panel.PROXY) OutputDialog(state, nav.panel == Panel.PROXY, onAction)
         nav.find?.let { FindDialog(it, state, onAction) }
         val task = state.task
         if (task != null) {
@@ -301,6 +310,7 @@ private fun MessagePanel(message: UserMessage, dismiss: () -> Unit) {
                 Text(stringResource(R.string.export_saved, message.savedName))
             }
             Text(messageText(message))
+            message.copiedVideo?.let { copied -> Text(stringResource(if (copied) R.string.video_copied else R.string.video_encoded)) }
             TextButton(onClick = dismiss, modifier = Modifier.sizeIn(minHeight = 48.dp)) { Text(stringResource(R.string.dismiss)) }
         }
     }
@@ -344,6 +354,8 @@ private fun messageText(message: UserMessage): String {
             Problem.PROXY_CHECK -> R.string.error_proxy_check
             Problem.PROXY_LOST -> R.string.error_proxy_lost
             Problem.CACHE_CLEANUP -> R.string.error_cache_cleanup
+            Problem.OUTPUT_SETTINGS -> R.string.output_unsupported
+            Problem.HDR_VIDEO -> R.string.error_hdr
             else -> R.string.error_generic
         })
         message.savedName != null -> stringResource(R.string.export_saved, message.savedName)

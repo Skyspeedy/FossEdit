@@ -10,6 +10,7 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
+import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.domain.ProxyMap
 import org.fossedit.app.domain.ProxySize
@@ -29,14 +30,19 @@ class MediaPlan(private val timeline: Timeline) {
             .build()
     }
 
-    fun composition(): Composition {
+    fun composition(settings: OutputSettings, copyVideo: Boolean): Composition {
         val items = items()
+        val size = settings.size(canvas)
         val edited = items.mapIndexed { index, item ->
             val span = timeline.spans[index]
-            val builder = EditedMediaItem.Builder(item).setDurationUs(span.media.durationMs * 1000)
-            if (items.size > 1) {
+            // Only an exact, independently verified sync sample can skip start-of-cut decoding.
+            val input = if (copyVideo && items.size == 1) item.buildUpon().setClippingConfiguration(
+                item.clippingConfiguration.buildUpon().setStartsAtKeyFrame(true).build()).build() else item
+            val builder = EditedMediaItem.Builder(input).setDurationUs(span.media.durationMs * 1000)
+            settings.rate?.let { builder.setFrameRate(it) }
+            if (items.size > 1 || settings.side != null) {
                 // As in the preview, fit inside the first clip's displayed rectangle, never crop.
-                val fit = Presentation.createForWidthAndHeight(canvas.displayWidth, canvas.displayHeight,
+                val fit = Presentation.createForWidthAndHeight(size.width, size.height,
                     Presentation.LAYOUT_SCALE_TO_FIT)
                 builder.setEffects(Effects(emptyList(), listOf(fit)))
             }
@@ -49,10 +55,11 @@ class MediaPlan(private val timeline: Timeline) {
 
     companion object {
         /** Generate the entire file once so a trim can extend in either direction without re-encoding. */
-        fun proxy(original: VideoInfo, size: ProxySize): Composition {
+        fun proxy(original: VideoInfo, size: ProxySize, rate: Int?): Composition {
             val fit = Presentation.createForWidthAndHeight(size.width, size.height, Presentation.LAYOUT_SCALE_TO_FIT)
             val item = EditedMediaItem.Builder(MediaItem.fromUri(original.source.value))
                 .setDurationUs(original.durationMs * 1000)
+                .apply { rate?.let { setFrameRate(it) } }
                 .setEffects(Effects(emptyList(), listOf(fit))).build()
             val sequence = if (original.hasAudio) EditedMediaItemSequence.withAudioAndVideoFrom(listOf(item))
                 else EditedMediaItemSequence.withVideoFrom(listOf(item))

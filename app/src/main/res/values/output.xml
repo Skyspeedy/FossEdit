@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="export_settings">Export settings</string>
+    <string name="proxy_settings">Proxy settings</string>
+    <string name="h264">H.264</string>
+    <string name="h265">H.265</string>
+    <string name="side_value">%1$d px</string>
+    <string name="fps_value">%1$d fps</string>
+    <string name="bps_value">%1$d kb/s</string>
+    <string name="original_summary">Original · %1$s</string>
+    <string name="custom_summary">%1$s · Short edge: %2$s · Frame cap: %3$s · Bitrate: %4$s</string>
+    <string name="read_formats">Reading original files and checking encoders…</string>
+    <string name="read_formats_failed">Could not read all the original formats or encoder limits. Close settings and tap Check videos.</string>
+    <string name="original_details">Original file %1$d of %2$d</string>
+    <string name="previous_file">Previous file</string>
+    <string name="next_file">Next file</string>
+    <string name="not_reported">Unknown</string>
+    <string name="source_fps">%1$.2f fps</string>
+    <string name="file_bps">about %1$d kb/s including audio</string>
+    <string name="details_line">%1$d × %2$d · %3$s · %4$s\nBitrate: %5$s · Size: %6$s · Length: %7$s</string>
+    <string name="output_codec">MP4 video codec</string>
+    <string name="output_resolution">Resolution · short edge</string>
+    <string name="output_fps">Frame rate limit</string>
+    <string name="output_bps">Video quality · target bitrate</string>
+    <string name="setting_value">%1$s: %2$s</string>
+    <string name="suggested_setting">Suggested: %1$s</string>
+    <string name="no_other_values">No other supported values at these settings.</string>
+    <string name="export_slider_hint">Original keeps the first clip’s canvas and source timing. Bitrate is automatic when re-encoding. Resolution fits the canvas without cropping. Higher values cannot add detail to the original.</string>
+    <string name="proxy_slider_hint">Original plays the source files. Set a smaller short edge to adjust frame rate and bitrate. These settings only affect preview. Increasing them cannot add detail.</string>
+    <string name="proxy_quality_hint">Proxies fit a 16:9 or portrait box up to the chosen size. They include full videos, even sections you cut. Smaller videos stay original. The cache holds up to 256 MiB. These copies are not backups.</string>
+    <string name="output_limits">Only supported steps are shown. A frame limit drops frames without speeding up the video. Bitrate varies with the scene. Estimates can differ from the finished file. Allow space for temporary files.</string>
+    <string name="copy_possible">This cut starts at a keyframe. FossEdit will try to copy the compressed video without losing quality. Sound may be re-encoded.</string>
+    <string name="encode_required">This combination needs video encoding. Original does not guarantee a bit-for-bit copy.</string>
+    <string name="format_hint">Sound uses AAC when present. This build accepts SDR video. Other containers and HDR conversion need separate tools. Encoder availability depends on the phone.</string>
+    <string name="output_unsupported">These settings are unavailable for the current clips, MP4 format or phone encoders. Try a smaller resolution, a different codec or Reset to Original.</string>
+    <string name="error_hdr">HDR video detected. This build cannot verify HDR colour through preview and export. Choose an SDR video. No tone mapping was applied.</string>
+    <string name="output_estimate">Estimated MP4 size: %1$s</string>
+    <string name="proxy_estimate">Estimated proxy storage: %1$s</string>
+    <string name="reset_original">Reset to Original</string>
+    <string name="apply_settings">Apply</string>
+    <string name="build_custom_proxy">Make proxies</string>
+    <string name="video_copied">Video copied without re-encoding.</string>
+    <string name="video_encoded">Video re-encoded.</string>
+    <string name="find_output">MP4 H.264 AVC H.265 HEVC AAC quality export size resolution bitrate fps settings original file details frame rate calidad</string>
+    <string name="find_proxy_settings">proxy preview settings quality size frame rate bitrate original copies resolution calidad</string>
+    <string name="find_details">original source video properties duration details size codec bitrate resolution fps archivo</string>
+</resources>

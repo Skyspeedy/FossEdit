@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Android 15 emulator checks passed for stages 2 and 3. Stage 4 signed build #6 passed CI and download verification; checking playback and full-resolution export. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Android 15 emulator checks passed for stages 2, 3 and 4. Stage 5 starts with source details and export controls. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -31,8 +31,10 @@
 | 2B | Duplicate, zoom, snapping, rolling cuts | Signed build #3 verified; phone checks pending |
 | 2C | Search, sorting, preview controls, caching | Signed build #4 verified; phone checks/measurements pending. Pre-render deferred. |
 | 3 | Autosave/full projects/storage/backup/relink | Signed #5 verified; emulator storage test passed; phone tests pending |
-| 4 | Proxies; normal exports from originals | Signed #6 verified; phone checks pending |
-| 5 | Export controls/background tasks; recovery only after proxies | Not started |
+| 4 | Proxies; normal exports from originals | Signed #6 verified; Android 15 emulator passed, phone checks pending |
+| 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Local validation |
+| 5B | Background export, notifications and interruption handling | Next |
+| 5C | Protected recovery choices after proxies | Follows 5B |
 | 6 | Transforms/time edits/transitions | Not started |
 | 7 | Audio/sound effects/manual bleep | Not started |
 | 8 | Timed overlays | Not started |
@@ -249,3 +251,16 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - [Manual run #6](https://github.com/Skyspeedy/FossEdit/actions/runs/52821956874) passed on the standard hosted runner, source `16e0dbf0c7014bd6b11fcba208576e873ac59ba3`. [Download stage 4 #6](https://github.com/Skyspeedy/FossEdit/actions/runs/52821956874/artifacts/18268694523) (expires 2027-01-13 19:22 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52821956874/artifacts/18268434855): **65 tests passed**, none failed or ignored. Lint: 0 errors, 33 warnings and 2 hints.
 - Verified the six-file distribution, source, licenses, integrity, checksum, package `org.fossedit.app.debug`, version **20006** and single pinned v2/v3 signer. APK **15,382,890 bytes**, SHA-256 `0434586720675eaaee9ffb1fe4ace7b9e28bf4f7f6ed7a03731800b892af4b5d`.
 - Prepared the `proxies` Android 15 path for #5 → #6. A one-pixel bar chart tests original detail as well as frame dimensions. Local FFmpeg control: source and direct H.264 encode both gave contrast 255; a 720p → 360p → 720p scale gave 0. This control does not test the app.
+- **[Android 15 proxy test passed](https://github.com/Skyspeedy/FossEdit/actions/runs/52823680418)**, harness `de887c9760721ddeead54728461330a7a8e59df4`. Installed #5 then updated to #6 with a 1280 × 720 generated clip. Generated and played the 640 × 360 proxy, redid the duplicate, switched to Original and back to proxies. Exported a separate decodable 1280 × 720 MP4 with audio and video, 16 s ±0.25 s. The one-pixel contrast test passed at 2 and 10 seconds. Moved the original outside the document provider, saw the missing-source and relink controls despite a cached proxy, cleared the cache, relinked, undid the duplicate and checked the original bytes. This is a synthetic Android 15 emulator result, not an RMX3834 performance or reliability result.
+
+### Stage 5 plan
+
+1. Read file details on demand from original tracks. Add separate quality controls for MP4 export and proxies, with Original defaults, estimates and supported combinations. Keep AAC plus H.264 or H.265, check output and distinguish compressed sample copy from encoding. Keep edit-list trimming off. Handle HDR explicitly and reject unverified color conversion.
+2. Add user-initiated local background tasks with progress, cancellation, notifications, platform timeouts and cleanup. Check interruptions and Android 8–15 permission behavior.
+3. After working proxies, implement separately protected, verified recovery choices, relinking first, explicit low-resolution export warnings and separate removal rules. Keep actual phone tests and recovery dependency evidence distinct.
+
+### Stage 5A — original details and quality controls
+
+- Added on-demand original file details, per-format encoder and MP4 support checks, independent proxy and export defaults, marked sliders with reset, size estimates and shared search. Keep output settings in the open session, revalidate for the current timeline, vary preview keys by settings, and never write these choices to edit history. H.264 by default, H.265 where supported, AAC for audio. Detected HDR has a specific unsupported message; no silent tone mapping. Original is not a promise of identical quality after encoding.
+- Permit video copy on a matching single cut with a sync sample exactly at its start. Force encoding for the other cases, including frame-cap-only changes. Keep edit-list trimming off. Check target format, dimensions, capped frame count, audio and timing before publishing. Report Media3’s actual video conversion result when known.
+- Initial checks: **71 local JVM tests passed**, including encoder intersection, rotated dimensions, unsupported settings, exact vs nearby sync starts, full-source vs cut duration estimates, frame caps, independent cache keys and mixed-source previews. Passed 8 Python checks, signed-workflow lint, 301 string references, API 36 resource linking and Kotlin/Compose compilation. A separate Android 15 test and RMX3834 checklist cover playback, export, trimming and the original references. No phone results yet.

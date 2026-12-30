@@ -1,4 +1,4 @@
-# FossEdit — stage 4 prototype
+# FossEdit — stage 5A prototype
 
 An open-source Android video editor in small, user-tested stages. **This is a test build, not a finished editor or an F-Droid release.** Working name and application ID are not cleared for a public production release.
 
@@ -14,11 +14,12 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 - **Back up project** starts with edits only. Choose **Include full videos** for an independent media backup and **Include undo and redo** for edit history. Backups are unencrypted; a full backup contains entire files including cut footage. **Restore backup** creates a separate project. Without included media, relink each source.
 - **Stage 4:** **Preview → Use low-resolution proxies** makes smaller local videos for playback and trimming, up to 640 × 360 or portrait. **Original** is the default. Pause to play originals and resume later from Preview. Finished proxies can be reused; the current unfinished video restarts. **Projects → Free up space** shows proxy and thumbnail sizes before removal. Normal exports always use full source files. Missing videos need relinking even with cached previews.
 - Preview the ordered cuts with play, pause and seeking. The first piece sets the canvas; other video fits inside it without cropping.
-- Export a **new H.264/AAC MP4** locally in **Movies/FossEdit**; the original is opened read-only.
+- **5A:** **Export settings** shows the resolution, frame rate, bitrate, codec, size and duration of each original on the timeline, when known. Adjust the short edge, frame-rate limit and target bitrate, or **Reset to Original → Apply**. **Preview → Proxy settings** has its own controls. Each defaults to Original. Changes last for the open project session; recheck settings if you change the first clip or add files.
+- Export a **new MP4** locally in **Movies/FossEdit**; the original is opened read-only. H.264 is the default. H.265 is selectable with compatible clips and devices; sound uses AAC. Check the confirmation for video sample copy or re-encoding when reported by Media3.
 - Honest per-step progress, safe cancellation, partial-output cleanup and clear errors.
 - Typed named actions shared by the buttons and future integrations; no AI integration now.
 
-**Sequence:** after editing proxies, stage 5 adds export controls and background tasks. Protected recovery copies require working proxies. Pre-rendering needs measurements first. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
+**Sequence:** stage 5A adds quality controls. Background tasks and protected recovery choices follow separately in 5B and 5C. Pre-rendering needs measurements first. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
 
 ## Get the APK using only your phone
 
@@ -33,7 +34,7 @@ The manual GitHub Actions workflow uses a standard GitHub-hosted Ubuntu runner a
 - Android **8+** (API 26); one tested phone does not establish compatibility with every Android version or codec.
 - Start with a short, ordinary SDR camera clip, one video track and at most one audio track. HDR/protected/ambiguous multi-track input is rejected rather than silently changed. Other formats depend on this phone's codecs.
 - Keep FossEdit visible during export. Leaving cancels unfinished cancellable work; the short final publishing step may finish if already started. A process kill does not resume export. Reopen saved work through **Projects**.
-- Media3 may copy compatible H.264/AAC samples without re-encoding, or encode when needed. Export is not a promise of bit-identical input or universal codec support. A failed hardware video encoder setup can retry in software under the same constraints. Format fallbacks are rejected; temporary output receives basic track/duration/dimension checks, not a full visual or privacy audit.
+- Original preserves the first canvas and sets no frame cap. Re-encoding uses automatic bitrate unless you set a target. A target is not an exact file size. Only a single unchanged-format video cut starting on a verified sync sample is eligible for video copy. Other cuts can need encoding. A failed hardware video encoder setup can retry in software under the same constraints. Format fallbacks are rejected; temporary output receives track, duration, dimension and selected frame-cap checks, not a full visual or privacy audit.
 - Temporary space **and** space for the new MP4 are required. Low-space checks are best-effort; cancellation/error cleanup failures are shown rather than hidden.
 - Default metadata removal is **not implemented/verified yet**. Treat test exports as potentially identifying. See [PRIVACY.md](PRIVACY.md).
 - The app manifest intentionally has **no Internet permission**, accounts, analytics, ads or API keys. No user video is used in CI. Android 8–9 alone request legacy write permission to save the new local file; newer Android versions do not need it.

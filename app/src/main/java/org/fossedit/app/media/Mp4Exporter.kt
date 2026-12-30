@@ -2,9 +2,12 @@
 package org.fossedit.app.media
 
 import android.content.Context
+import android.media.metrics.LogSessionId
 import androidx.annotation.OptIn
+import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Codec
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EncoderSelector
@@ -14,6 +17,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.TransformationRequest
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.google.common.collect.ImmutableList
 import java.io.File
 import kotlin.coroutines.resume
@@ -28,12 +32,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.fossedit.app.domain.ExportPolicy
+import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
 import org.fossedit.app.model.TaskProgress
 import org.fossedit.app.model.TaskStep
+import org.fossedit.app.model.UserMessage
 
 @OptIn(UnstableApi::class)
 class Mp4Exporter(private val context: Context) {
@@ -51,10 +57,14 @@ class Mp4Exporter(private val context: Context) {
         outputs.cleanInterruptedOutputs() || cleaned
     }
 
-    suspend fun export(timeline: Timeline, control: TaskControl, progress: (TaskProgress) -> Unit): String {
+    suspend fun export(timeline: Timeline, settings: OutputSettings, control: TaskControl,
+                       progress: (TaskProgress) -> Unit): UserMessage {
         var temp: File? = null
         try {
             progress(TaskProgress(TaskStep.PREPARING))
+            val catalog = withContext(Dispatchers.IO) { inspector.outputCatalog(timeline) }
+            if (!catalog.supported(settings)) throw MediaFailure(Problem.OUTPUT_SETTINGS)
+            val copyVideo = catalog.canCopyVideo(settings)
             val outputFile = withContext(Dispatchers.IO) {
                 if (context.cacheDir.usableSpace < ExportPolicy.MIN_FREE_BYTES) throw MediaFailure(Problem.LOW_SPACE)
                 if (!folder.isDirectory && !folder.mkdirs()) throw MediaFailure(Problem.SAVE)
@@ -64,11 +74,19 @@ class Mp4Exporter(private val context: Context) {
                 }
             }
             temp = outputFile
-            val composition = withContext(Dispatchers.Default) { MediaPlan(timeline).composition() }
-            encode(composition, outputFile, control, progress)
+            val composition = withContext(Dispatchers.Default) { MediaPlan(timeline).composition(settings, copyVideo) }
+            val result = encode(composition, outputFile, control, progress, settings, catalog.candidates(settings), copyVideo)
             progress(TaskProgress(TaskStep.CHECKING))
-            withContext(Dispatchers.IO) { inspector.checkOutput(outputFile, timeline) }
-            return outputs.save(outputFile, control, progress)
+            if (!settings.validFrameCount(result.videoFrameCount, timeline.durationMs, timeline.spans.size)) {
+                throw MediaFailure(Problem.OUTPUT_CHECK)
+            }
+            withContext(Dispatchers.IO) { inspector.checkOutput(outputFile, timeline, settings) }
+            val name = outputs.save(outputFile, control, progress)
+            return UserMessage(savedName = name, copiedVideo = when (result.videoConversionProcess) {
+                ExportResult.CONVERSION_PROCESS_TRANSMUXED -> true
+                ExportResult.CONVERSION_PROCESS_TRANSCODED -> false
+                else -> null
+            })
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 temp?.let { if (it.exists() && !it.delete()) throw MediaFailure(Problem.CLEANUP) }
@@ -78,9 +96,21 @@ class Mp4Exporter(private val context: Context) {
 
     /** Encode to an app-owned temporary file only. Publishing to Movies is exclusive to export(). */
     internal suspend fun encode(composition: Composition, outputFile: File, control: TaskControl,
-                                progress: (TaskProgress) -> Unit, spaceCheck: () -> Unit = {}) {
-        try {
-            transform(composition, outputFile, progress, spaceCheck)
+                                progress: (TaskProgress) -> Unit, settings: OutputSettings, allowed: List<String>,
+                                copyVideo: Boolean = false, spaceCheck: () -> Unit = {}): ExportResult {
+        val mime = settings.codec.mime
+        val encoders = withContext(Dispatchers.IO) {
+            EncoderUtil.getSupportedEncoders(mime).filter { it.name in allowed }
+                .sortedByDescending { EncoderUtil.isHardwareAccelerated(it, mime) }
+        }
+        if (!copyVideo && encoders.isEmpty()) throw MediaFailure(Problem.OUTPUT_SETTINGS)
+        suspend fun attempt(software: Boolean): ExportResult {
+            val selected = ImmutableList.copyOf(if (software) encoders.filterNot { EncoderUtil.isHardwareAccelerated(it, mime) } else encoders)
+            val selector = EncoderSelector { type -> if (type == mime) selected else ImmutableList.of() }
+            return transform(composition, outputFile, progress, spaceCheck, selector, settings, copyVideo, software)
+        }
+        return try {
+            attempt(false)
         } catch (failure: ExportException) {
             val code = failure.errorCode
             val info = failure.codecInfo
@@ -90,24 +120,18 @@ class Mp4Exporter(private val context: Context) {
                 throw MediaFailure(Problem.ENCODE, code.toString())
             }
             // Retry a failed hardware initialization once, with identical output constraints.
-            val software = withContext(Dispatchers.IO) {
-                val mime = MimeTypes.VIDEO_H264
-                val encoders = EncoderUtil.getSupportedEncoders(mime)
-                val failed = info.name ?: EncoderSelector.DEFAULT.selectEncoderInfos(mime).firstOrNull()?.name
+            withContext(Dispatchers.IO) {
+                val failed = info.name ?: encoders.firstOrNull()?.name
                 if (encoders.none { it.name == failed && EncoderUtil.isHardwareAccelerated(it, mime) }) {
                     throw MediaFailure(Problem.ENCODE, code.toString())
                 }
-                val candidates = encoders.filterNot { EncoderUtil.isHardwareAccelerated(it, mime) }
-                if (candidates.isEmpty()) throw MediaFailure(Problem.ENCODE, code.toString())
+                if (encoders.all { EncoderUtil.isHardwareAccelerated(it, mime) }) throw MediaFailure(Problem.ENCODE, code.toString())
                 if (outputFile.exists() && !outputFile.delete()) throw MediaFailure(Problem.CLEANUP)
-                ImmutableList.copyOf(candidates)
             }
             control.checkCancelled()
             progress(TaskProgress(TaskStep.RETRY_ENCODER))
             try {
-                transform(composition, outputFile, progress, spaceCheck, EncoderSelector { mime ->
-                    if (mime == MimeTypes.VIDEO_H264) software else ImmutableList.of()
-                })
+                attempt(true)
             } catch (retry: ExportException) {
                 throw MediaFailure(Problem.ENCODE, retry.errorCode.toString())
             }
@@ -116,17 +140,17 @@ class Mp4Exporter(private val context: Context) {
 
     /** Transformer API calls stay on Main; Media3 performs encoding on its own worker threads. */
     private suspend fun transform(plan: Composition, file: File, progress: (TaskProgress) -> Unit,
-                                  spaceCheck: () -> Unit,
-                                  encoder: EncoderSelector = EncoderSelector.DEFAULT) =
+                                  spaceCheck: () -> Unit, encoder: EncoderSelector, settings: OutputSettings,
+                                  copyVideo: Boolean, retry: Boolean): ExportResult =
         withContext(Dispatchers.Main.immediate) {
             coroutineScope {
                 var transformer: Transformer? = null
                 var monitor: Job? = null
                 try {
-                    suspendCancellableCoroutine<Unit> { completion ->
+                    suspendCancellableCoroutine<ExportResult> { completion ->
                         val listener = object : Transformer.Listener {
                             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                                if (completion.isActive) completion.resume(Unit)
+                                if (completion.isActive) completion.resume(exportResult)
                             }
 
                             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
@@ -141,24 +165,40 @@ class Mp4Exporter(private val context: Context) {
                                 if (completion.isActive) completion.resumeWithException(MediaFailure(Problem.ENCODE, "fallback"))
                             }
                         }
+                        val video = VideoEncoderSettings.Builder().apply { settings.bitrate?.let { setBitrate(it) } }.build()
+                        val factory: Codec.EncoderFactory = DefaultEncoderFactory.Builder(context)
+                            .setVideoEncoderSelector(encoder).setRequestedVideoEncoderSettings(video)
+                            .setEnableFallback(false).setEnableFormatFallback(false).build()
+                        // Media3's frame cap is applied to decoded video. A rate-only edit must also decode.
+                        val strict = object : Codec.EncoderFactory by factory {
+                            override fun videoNeedsEncoding() = !copyVideo || factory.videoNeedsEncoding()
+
+                            override fun createForVideoEncoding(format: Format, logSessionId: LogSessionId?): Codec {
+                                // The decoder drops frames, but the encoder request can still carry the input rate.
+                                val cap = settings.rate?.toFloat()
+                                val request = if (cap != null && (format.frameRate <= 0 || format.frameRate > cap)) {
+                                    format.buildUpon().setFrameRate(cap).build()
+                                } else format
+                                return factory.createForVideoEncoding(request, logSessionId)
+                            }
+                        }
                         val active = Transformer.Builder(context)
-                            .setVideoMimeType(MimeTypes.VIDEO_H264)
+                            .setVideoMimeType(settings.codec.mime)
                             .setAudioMimeType(MimeTypes.AUDIO_AAC)
                             .setUsePlatformDiagnostics(false)
-                            .setEncoderFactory(DefaultEncoderFactory.Builder(context)
-                                .setVideoEncoderSelector(encoder)
-                                .setEnableFallback(false).setEnableFormatFallback(false).build())
+                            .setEncoderFactory(strict)
                             .addListener(listener)
                             .build()
                         transformer = active
-                        progress(TaskProgress(TaskStep.EXPORTING))
+                        val step = if (retry) TaskStep.RETRY_ENCODER else TaskStep.EXPORTING
+                        progress(TaskProgress(step))
                         // Do not enable MP4 edit-list trimming: it can retain hidden, cut footage.
                         active.start(plan, file.absolutePath)
                         monitor = launch {
                             val holder = ProgressHolder()
                             while (isActive && completion.isActive) {
                                 val available = active.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE
-                                progress(TaskProgress(if (encoder === EncoderSelector.DEFAULT) TaskStep.EXPORTING else TaskStep.RETRY_ENCODER,
+                                progress(TaskProgress(step,
                                     if (available) holder.progress.coerceIn(0, 100) / 100f else null))
                                 try {
                                     withContext(Dispatchers.IO) {

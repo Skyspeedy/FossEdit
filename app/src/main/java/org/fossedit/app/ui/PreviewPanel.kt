@@ -44,6 +44,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import org.fossedit.app.R
 import org.fossedit.app.actions.EditorAction
+import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.PreviewOptions
 import org.fossedit.app.domain.PreviewQuality
 import org.fossedit.app.domain.PreviewSample
@@ -104,19 +105,28 @@ internal fun PreviewDialog(state: EditorState, dispatch: (EditorAction) -> Unit,
 @Composable
 private fun ProxyOptions(state: EditorState, dispatch: (EditorAction) -> Unit, dismiss: () -> Unit) {
     val project = state.project
-    val eligible = remember(project?.timeline) { project?.timeline?.proxyInputs()?.size ?: 0 }
+    val nav = LocalNavigation.current
     val active = state.proxies.isNotEmpty()
+    val preset = if (active || state.proxiesPaused) state.proxySettings else OutputSettings.quickProxy
+    val eligible = remember(project?.timeline, preset) { project?.timeline?.proxyInputs(preset.side ?: 360)?.size ?: 0 }
     val ready = project != null && state.unavailable.isEmpty() && state.task == null && eligible > 0
     Text(stringResource(R.string.proxy_title), style = MaterialTheme.typography.titleMedium)
     FilterChip(!active, { dispatch(EditorAction.UseOriginals); dismiss() },
         modifier = Modifier.spotlight("preview.originals"), label = { Text(stringResource(R.string.proxy_original)) })
     FilterChip(active, {
-        project?.let { dispatch(EditorAction.BuildProxies(it.id, it.revision)) }
+        project?.let { dispatch(EditorAction.BuildProxies(it.id, it.revision, preset)) }
         dismiss()
     }, enabled = ready, modifier = Modifier.spotlight("preview.proxies"), label = {
         Text(stringResource(if (state.proxiesPaused) R.string.proxy_resume else R.string.proxy_make))
     })
     if (active) Text(stringResource(R.string.proxy_count, state.proxies.size, eligible))
+    if (project != null && project.clips.isNotEmpty() && state.unavailable.isEmpty()) {
+        OutlinedButton(onClick = {
+            dispatch(EditorAction.Visit("preview.proxy_settings"))
+            nav.panel = Panel.PROXY
+        }) { Text(stringResource(R.string.proxy_settings)) }
+        if (active || state.proxiesPaused) Text(outputLabel(preset), style = MaterialTheme.typography.bodySmall)
+    }
     Text(stringResource(when {
         state.unavailable.isNotEmpty() -> R.string.proxy_missing
         eligible == 0 -> R.string.proxy_small

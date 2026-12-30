@@ -2,18 +2,18 @@
 
 **User setup:** no computer; RMX3834 phone running Android 15.
 
-**Current sequence: stage 3 → 4 → 5.** Stage 1 passed the core phone checks. The stage-2 signed builds are available for separate tests. [Approved changes](APPROVED-CHANGES.md) override original timing. Continue through the whole roadmap in order without pausing for approval or phone results. Keep the phone-test record accurate for each build, and respect explicit feature dependencies.
+**Current stage: 5.** Stage 1 passed the core phone checks. Stages 2–4 have signed builds and Android 15 emulator checks. [Approved changes](APPROVED-CHANGES.md) override original timing. Continue through the whole roadmap in order without pausing for approval or phone results. Keep the phone-test record accurate for each build, and respect explicit feature dependencies.
 
 ## Read in this order
 
 1. [Approved changes](APPROVED-CHANGES.md): the user's latest scope and dependency decisions.
 2. [Rules for every stage](RULES.md).
-3. [Stage index](stages/README.md), then [stage 4](stages/04-proxies.md) and applicable [storage](stages/03-projects-storage-recovery.md) and [timeline](stages/02-timeline-and-undo.md) requirements.
+3. [Stage index](stages/README.md), then [stage 5](stages/05-export-controls.md) and applicable [proxy](stages/04-proxies.md), [storage](stages/03-projects-storage-recovery.md) and [timeline](stages/02-timeline-and-undo.md) requirements.
 4. [PROGRESS.md](PROGRESS.md): implementation, build/test evidence, permissions and the phone-test gate.
 
 ## Current work and boundaries
 
-Stage 3 extends saved edits and durable links with project management, private original-quality copies, backup/restore, relinking and safe, size-first cache cleanup. Stage 4 adds opt-in low-resolution editing proxies while normal exports keep using the originals. Recovery-copy features depend on working proxies. Pre-rendering is deferred until measurements justify it.
+Stage 5 adds original file details, output and proxy quality settings, foreground-service background work and protected recovery choices after working proxies. Normal exports keep using the originals. Preserve project links, private copies, backups and history. Pre-rendering is deferred until measurements justify it.
 
 ## Completed stage 1 scope
 

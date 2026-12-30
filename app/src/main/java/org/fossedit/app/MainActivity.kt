@@ -69,7 +69,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun exportSelected() {
-        editor.state.value.project?.let { editor.submit(EditorAction.ExportMp4(it.id, it.revision)) }
+        val state = editor.state.value
+        state.project?.let { editor.submit(EditorAction.ExportMp4(it.id, it.revision, state.output)) }
             ?: editor.report(Problem.SELECT_VIDEO)
     }
 

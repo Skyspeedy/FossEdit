@@ -1,5 +1,9 @@
 # FossEdit public upload audit
 
+## Stage 5A — source details and independent quality controls
+
+- Reviewed the output policy, Media3 encoder and MP4 muxer capability filters, original-track and sync checks, preview key derivation, player/export separation, Compose settings and local search, tests and docs. Five new text files: output policy, Android probe, UI, localized labels and synthetic JVM tests. The manual test workflow, Gradle and packaging changes are stage/version labels only. No new dependency, permission, signer or project format. Media3 reference sources and compiler files stayed outside the upload. No local videos, projects or private files are used for these tests.
+
 ## Stage 4 — editing proxies
 
 - Reviewed cache and source selection, Media3 generation and validation, playback controls, errors, cleanup, tests, build labels and documentation. The four new files are Kotlin proxy policy/cache, Android encoder coordination, localized strings and synthetic JVM tests. Generated footage, cache keys, real media, private project data and partial files are excluded. The MP4 publisher takes an original timeline; the preview cache is never an export destination. No permissions, dependency or signer changes. Only stage labels change in the manual signed-build workflow and packaging.

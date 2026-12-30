@@ -1,4 +1,4 @@
-# Stage 4 privacy notice — test build
+# Stage 5A privacy notice — test build
 
 This describes the current source design, not a completed release privacy audit. The built APK's permissions are checked in CI; check `PROGRESS.md` for actual results. Finish the release policy/verification before stage 10 publication.
 
@@ -13,6 +13,7 @@ This describes the current source design, not a completed release privacy audit.
 - The manifest declares no Internet permission. ExoPlayer and Transformer platform-diagnostics reporting are explicitly disabled. The app does not send videos, filenames or crash reports to a server.
 - Media3's inherited network-state and wake-lock permissions are explicitly removed during manifest merging. The built-APK permission allowlist remains a required CI gate.
 - Exports are new local files in `Movies/FossEdit`. Newer Android versions use app-owned MediaStore entries. On Android 8–9 the legacy write permission also implies legacy read access; both are capped at Android 9. FossEdit still uses the picker for inputs. The app never opens an input for writing or deletes an original.
+- File details and video settings are read locally. The encoder choices, frame/bitrate limits and estimates are session data. For custom proxies the source checksum is combined with the settings before deriving the cache name. Video sample copying is restricted to compatible single cuts with a verified sync start. MP4 edit-list trimming that could hide removed footage is disabled. This does not guarantee metadata removal.
 - Temporary export data is stored in the app cache. Incomplete app-owned outputs are cleaned after cancellation/error where possible; on restart the app checks only its own temporary exports/pending MediaStore rows. A legacy local cleanup receipt is not a project save or user-history database.
 - **Uninstalling or clearing app data erases projects, history, private copies and temporary data and releases document grants.** Completed public Movies files and separate user-created backup files are not intentionally removed.
 - Android app-data backup is disabled, with full-backup disabled on older versions and explicit cloud/device-transfer exclusions on Android 12+. This also addresses manufacturers where `allowBackup=false` alone does not stop device-to-device transfer. OEM/physical-device backup behavior is not tested; gallery/cloud services managing public Movies files are separate.

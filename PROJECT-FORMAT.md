@@ -31,6 +31,10 @@ Recheck persisted access, readability, duration, dimensions, rotation, audio pre
 
 No index or archive schema change. Only ExoPlayer can take a map from original references to preview files. The exported composition is built from the original spans without that map. The proxy choice lasts for the open project session; closing, reopening or relinking resets it. Full-length proxy files allow source-relative trims across previous cut boundaries. A clip with no matching proxy plays from the original. Reuse checks source bytes, cached file bytes, track layout, codec, dimensions and duration. When a proxy is active, export rechecks original bytes before using the full source. Do not treat a cache entry as recovery data or as evidence that the original is available.
 
+## Stage 5A format and quality choices
+
+The original track format and sync sample at a proposed single cut are read from the source on demand. Export and preview quality choices are independent, reset on reopening and do not consume undo steps. They add no fields to project records or archives. Stage 4 quick previews retain their source-content keys. Other preview sizes, frame caps and bitrate targets have separate derived keys, still verified against the active source and completed proxy bytes.
+
 ## Future update gate
 
 1. Keep the frozen fixtures in [ProjectStoreTest.kt](app/src/test/java/org/fossedit/app/ProjectStoreTest.kt). Add a fixture for every distributed schema and test old projects with edits and redo, missing files, interruption and a second reopen after saving. Do not regenerate old fixtures with the new writer.

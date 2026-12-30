@@ -52,7 +52,7 @@ import org.fossedit.app.domain.Section
 import org.fossedit.app.domain.search
 import org.fossedit.app.model.EditorState
 
-internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN }
+internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY }
 
 /** Shared destinations: finding an edit reveals the control; it never performs the edit. */
 internal class Navigation {
@@ -80,6 +80,8 @@ internal class Navigation {
             "timeline.select" -> find = Section.CLIPS
             "history.show", "history.clear", "history.limit" -> panel = Panel.HISTORY
             "preview.options" -> panel = Panel.PREVIEW
+            "preview.proxy_settings" -> panel = Panel.PROXY
+            "export.settings" -> { sourceIndex = -1; panel = Panel.OUTPUT }
             "legal.show" -> panel = Panel.LEGAL
             else -> when (item.section) {
                 Section.PROJECTS -> dispatch(EditorAction.OpenProject(item.key.substringAfter('.')))
@@ -93,6 +95,7 @@ internal class Navigation {
                     panel = Panel.RELINK
                 }
                 Section.PREVIEW -> panel = Panel.PREVIEW
+                Section.OUTPUT -> { sourceIndex = item.sourceIndex; panel = Panel.OUTPUT }
                 Section.LEGAL -> panel = Panel.LEGAL
                 Section.EDITOR -> Unit
             }
@@ -136,6 +139,7 @@ private fun Section.label() = when (this) {
     Section.MISSING -> R.string.missing_title
     Section.LEGAL -> R.string.licenses
     Section.SOURCES -> R.string.relink
+    Section.OUTPUT -> R.string.export_settings
 }
 
 internal val notices = mapOf("legal.notice" to "NOTICE.md", "legal.gpl" to "LICENSE", "legal.apache" to "APACHE-2.0.txt")
@@ -209,6 +213,17 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
         tool("preview.set_playing", R.string.play, R.string.find_play)
         tool("preview.seek", R.string.seek_description, R.string.find_seek)
         tool("export.mp4", R.string.export_mp4, R.string.find_export)
+        tool("export.settings", R.string.export_settings, R.string.find_output)
+        tool("preview.proxy_settings", R.string.proxy_settings, R.string.find_proxy_settings, Section.PREVIEW)
+        tool("export.size", R.string.output_resolution, R.string.find_output, Section.OUTPUT)
+        tool("export.rate", R.string.output_fps, R.string.find_rate, Section.OUTPUT)
+        tool("export.bitrate", R.string.output_bps, R.string.find_output, Section.OUTPUT)
+        tool("export.codec", R.string.output_codec, R.string.find_output, Section.OUTPUT)
+        p.timeline.spans.distinctBy { it.media.source }.forEachIndexed { i, span ->
+            val key = java.util.UUID.nameUUIDFromBytes((p.id + span.media.source.value).toByteArray())
+            add(SearchItem("details.$key", Section.OUTPUT, span.media.displayName.ifBlank { getString(R.string.unnamed_video) },
+                getString(R.string.original_details, i + 1, p.timeline.sources.size), getString(R.string.find_details), i))
+        }
     }
     p.clips.forEachIndexed { i, clip ->
         val missing = clip.spans.any { it.media.source in state.unavailable }

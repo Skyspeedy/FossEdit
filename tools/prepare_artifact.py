@@ -9,7 +9,7 @@ import shutil
 root = Path(__file__).resolve().parents[1]
 dist = root / "dist"
 dist.mkdir(exist_ok=True)
-apk = dist / "FossEdit-4-test.apk"
+apk = dist / "FossEdit-5A-test.apk"
 shutil.copyfile(root / "app/build/outputs/apk/debug/app-debug.apk", apk)
 (dist / "SHA256SUMS.txt").write_text(f"{hashlib.sha256(apk.read_bytes()).hexdigest()}  {apk.name}\n")
 for file in ["LICENSE", "NOTICE.md"]:

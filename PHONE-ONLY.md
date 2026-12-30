@@ -54,6 +54,13 @@ Use two short local SDR videos you can edit. Use throwaway copies for the missin
 4. With the proxy visible, export the same timeline. In Files or Photos check the new MP4 keeps the original canvas size, timing, cut order and sound. The input should be unchanged. Use **Projects → Free up space**, check both amounts before confirming, then reopen the project and try Undo and Redo.
 5. With a disposable source only, create a proxy, move that source out of reach in Files and return to FossEdit. If Android loses the link, the app should require relinking before export. Select the same original using **Relink video**, check playback and rebuild the preview. Never rely on proxies as backups.
 
+## Test stage 5A — file details and quality
+
+1. Install the **5A** test APK as an update over stage 4. Reopen a saved project and check Undo and Redo. Try a short 720p or 1080p SDR clip with sound. Tap **Export settings** under the export button. Compare each original’s details with Files or Photos. Missing information should show as unknown.
+2. Check **Original** and H.264. Note the size estimate. Drag each available slider or tap its **Suggested** value. Notice how the estimate changes. Choose **Apply**. Under **Preview → Proxy settings**, check **Original**, try a smaller size, tap **Make proxies** and play the preview. Recheck your export choices.
+3. Keep the editor visible and tap **Export a new MP4**. In Movies/FossEdit check the new file’s size, dimensions and playback, including sound and orientation. A frame cap may produce fewer frames; bitrate and size are estimates. Check **Reset to Original → Apply** independently for export and proxies. A higher setting cannot restore lost detail.
+4. Try an unmodified H.264 clip and then trim just its end. Compare the copy or re-encode message and play each file to the end in another player. Trim the start into a moving scene and check that no earlier frames play. Check H.265 only if offered. Use a disposable HDR clip if available: detected HDR should show an explanation. Check cancellation. Verify the original and edit history are intact.
+
 Record **pass / fail / not tested** for each step and any safe error code. No personal media, filenames, device logs or secrets are needed. Keep each part’s results separate.
 
 ## Owner: building from the phone

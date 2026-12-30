@@ -13,13 +13,14 @@ import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
 import org.fossedit.app.model.VideoInfo
 
-/** Pixel dimensions in display orientation. Fit inside 640 × 360 (or portrait) without enlargement. */
+/** Pixel dimensions in display orientation. Default to a 640 × 360 box without enlargement. */
 data class ProxySize(val width: Int, val height: Int) {
     companion object {
-        fun forVideo(info: VideoInfo): ProxySize? {
+        fun forVideo(info: VideoInfo, side: Int = 360): ProxySize? {
+            require(side in OutputSettings.sides && side <= 720)
             val w = info.displayWidth
             val h = info.displayHeight
-            val scale = minOf(640.0 / maxOf(w, h), 360.0 / minOf(w, h))
+            val scale = minOf(side * 16.0 / 9 / maxOf(w, h), side.toDouble() / minOf(w, h))
             if (scale >= 1.0) return null
             fun even(n: Int) = (n * scale / 2).roundToInt() * 2
             val size = ProxySize(even(w), even(h))
@@ -30,11 +31,18 @@ data class ProxySize(val width: Int, val height: Int) {
 
 /** Preview-only state. A [Project] and its backups always contain the original references. */
 data class ProxyVideo(val original: VideoInfo, val size: ProxySize, val file: File, val length: Long,
-                      val modified: Long?)
+                      val modified: Long?, val settings: OutputSettings = OutputSettings.quickProxy)
 
 typealias ProxyMap = Map<LocalContentUri, ProxyVideo>
 
-fun Timeline.proxyInputs() = spans.map { it.media }.distinctBy { it.source }.filter { ProxySize.forVideo(it) != null }
+fun Timeline.proxyInputs(side: Int = 360) = spans.map { it.media }.distinctBy { it.source }.filter { ProxySize.forVideo(it, side) != null }
+
+/** Preserve stage 4 cache hits at the quick preset. Bind all other hits to every encoder choice. */
+fun OutputSettings.proxyKey(digest: String): String {
+    require(codec == VideoCodec.AVC && side != null && side <= 720)
+    if (this == OutputSettings.quickProxy) return digest
+    return streamDigest("v2:$digest:$side:$rate:$bitrate".byteInputStream(), {})
+}
 
 fun Timeline.retainProxies(existing: ProxyMap): ProxyMap = existing.filter { (source, video) ->
     source == video.original.source && matchesSource(video.original)

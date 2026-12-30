@@ -6,7 +6,7 @@
     <string name="proxy_make">Use low-resolution proxies</string>
     <string name="proxy_resume">Resume proxy creation</string>
     <string name="proxy_count">Using proxies: %1$d of %2$d eligible videos</string>
-    <string name="proxy_hint">Make smaller editing copies of complete videos, including cut footage, up to 640 × 360 or portrait. This can take time. Smaller clips stay original. The private cache holds up to 256 MiB and can be cleared in Projects. Reopening starts with originals. Proxies are not backups.</string>
+    <string name="proxy_hint">Make smaller editing copies of complete videos, including cut footage. The quick preset fits 640 × 360 or portrait. Adjust limits in Proxy settings. Smaller clips stay original. Clear up to 256 MiB in Projects. Reopening starts with originals. Proxies are not backups.</string>
     <string name="proxy_small">Add a larger video to make a smaller preview. Videos that already fit or have an unsupported shape use the original.</string>
     <string name="proxy_missing">Relink missing videos before creating proxies or exporting.</string>
     <string name="proxy_active">Proxy preview · %1$d × %2$d</string>

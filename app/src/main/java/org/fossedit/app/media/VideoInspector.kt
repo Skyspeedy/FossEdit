@@ -4,7 +4,9 @@ package org.fossedit.app.media
 import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import java.io.File
 import kotlin.math.abs
@@ -13,7 +15,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.ExportPolicy
+import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.ProxySize
+import org.fossedit.app.domain.SourceFormat
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
@@ -24,17 +28,32 @@ class VideoInspector(private val context: Context) {
     private data class Tracks(
         val videos: Int, val audios: Int, val durationMs: Long, val width: Int, val height: Int,
         val hdrOrProtected: Boolean, val videoMime: String?, val audioMime: String?,
-        val rotation: Int,
+        val rotation: Int, val videoIndex: Int, val hdr: Boolean, val fps: Double?, val videoBps: Int?,
+        val audioBps: Int?, val profile: Int?, val transfer: Int?,
     )
 
-    suspend fun inspect(source: LocalContentUri): VideoInfo {
+    suspend fun inspect(source: LocalContentUri): VideoInfo = readFormat(source, detailsRequested = false).video
+
+    suspend fun readFormat(source: LocalContentUri, checkSyncMs: Long? = null, detailsRequested: Boolean = true): SourceFormat {
         currentCoroutineContext().ensureActive()
         val uri = Uri.parse(source.value)
         val extractor = MediaExtractor()
+        var syncAtMs: Long? = null
         val tracks = try {
             extractor.setDataSource(context, uri, null)
             currentCoroutineContext().ensureActive()
-            readTracks(extractor)
+            readTracks(extractor).also { info ->
+                if (checkSyncMs != null && info.videos == 1 && !info.hdrOrProtected) {
+                    // A nearby keyframe is not an exact cut. If seeking is inconclusive, encode.
+                    syncAtMs = runCatching {
+                        extractor.selectTrack(info.videoIndex)
+                        val us = checkSyncMs * 1000
+                        if (us > 0) extractor.seekTo(us, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                        checkSyncMs.takeIf { extractor.sampleTime == us &&
+                            extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0 }
+                    }.getOrNull()
+                }
+            }
         } catch (error: MediaFailure) {
             throw error
         } catch (error: kotlinx.coroutines.CancellationException) {
@@ -44,6 +63,7 @@ class VideoInspector(private val context: Context) {
         } finally {
             extractor.release()
         }
+        if (tracks.hdr) throw MediaFailure(Problem.HDR_VIDEO)
         if (!ExportPolicy.validStage1Video(
                 tracks.videos, tracks.audios, tracks.durationMs, tracks.width, tracks.height,
                 tracks.hdrOrProtected,
@@ -57,21 +77,31 @@ class VideoInspector(private val context: Context) {
                 }
         }.getOrNull()
         currentCoroutineContext().ensureActive()
-        return VideoInfo(source, details?.first.orEmpty(), tracks.durationMs, tracks.width, tracks.height,
+        val info = VideoInfo(source, details?.first.orEmpty(), tracks.durationMs, tracks.width, tracks.height,
             tracks.audios == 1, tracks.rotation, details?.second)
+        val fps = tracks.fps ?: if (detailsRequested && Build.VERSION.SDK_INT >= 28) runCatching {
+            val reader = MediaMetadataRetriever()
+            try {
+                reader.setDataSource(context, uri)
+                reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull()
+                    ?.takeIf { it > 0 }?.let { it * 1000.0 / tracks.durationMs }
+            } finally { reader.release() }
+        }.getOrNull() else null
+        return SourceFormat(info, requireNotNull(tracks.videoMime), fps, tracks.videoBps, tracks.audioMime,
+            tracks.audioBps, tracks.profile, tracks.transfer, syncAtMs)
     }
 
-    suspend fun checkOutput(file: File, timeline: Timeline) {
-        val canvas = timeline.spans.first().media
-        checkMp4(file, canvas.displayWidth, canvas.displayHeight, timeline.durationMs, timeline.hasAudio,
-            max(120L, timeline.spans.size * 40L).coerceAtMost(1000L))
+    suspend fun checkOutput(file: File, timeline: Timeline, settings: OutputSettings) {
+        val size = settings.size(timeline.spans.first().media)
+        checkMp4(file, size.width, size.height, timeline.durationMs, timeline.hasAudio,
+            max(120L, timeline.spans.size * 40L).coerceAtMost(1000L), settings.codec.mime)
     }
 
     suspend fun checkProxy(file: File, info: VideoInfo, size: ProxySize) {
-        checkMp4(file, size.width, size.height, info.durationMs, info.hasAudio, 80L)
+        checkMp4(file, size.width, size.height, info.durationMs, info.hasAudio, 100L, "video/avc")
     }
 
-    private suspend fun checkMp4(file: File, width: Int, height: Int, duration: Long, audio: Boolean, tolerance: Long) {
+    private suspend fun checkMp4(file: File, width: Int, height: Int, duration: Long, audio: Boolean, tolerance: Long, mime: String) {
         currentCoroutineContext().ensureActive()
         if (!file.isFile || file.length() == 0L) throw MediaFailure(Problem.OUTPUT_CHECK)
         val extractor = MediaExtractor()
@@ -81,7 +111,7 @@ class VideoInspector(private val context: Context) {
             val rotated = result.rotation % 180 != 0
             val dimensionsMatch = (if (rotated) result.height else result.width) == width &&
                 (if (rotated) result.width else result.height) == height
-            if (result.videos != 1 || result.videoMime != "video/avc" || !dimensionsMatch ||
+            if (result.videos != 1 || result.videoMime != mime || !dimensionsMatch ||
                 result.hdrOrProtected || result.durationMs <= 0 || abs(result.durationMs - duration) > tolerance ||
                 result.audios != (if (audio) 1 else 0) || (audio && result.audioMime != "audio/mp4a-latm")
             ) throw MediaFailure(Problem.OUTPUT_CHECK)
@@ -104,7 +134,14 @@ class VideoInspector(private val context: Context) {
         var width = 0
         var height = 0
         var rotation = 0
-        var hdr = !extractor.psshInfo.isNullOrEmpty()
+        var encrypted = !extractor.psshInfo.isNullOrEmpty()
+        var hdr = false
+        var videoIndex = -1
+        var fps: Double? = null
+        var videoBps: Int? = null
+        var audioBps: Int? = null
+        var profile: Int? = null
+        var transfer: Int? = null
         var videoMime: String? = null
         var audioMime: String? = null
         for (index in 0 until extractor.trackCount) {
@@ -113,6 +150,7 @@ class VideoInspector(private val context: Context) {
             when {
                 mime.startsWith("video/") -> {
                     videos++
+                    videoIndex = index
                     videoMime = mime
                     width = format.intOrZero(MediaFormat.KEY_WIDTH)
                     height = format.intOrZero(MediaFormat.KEY_HEIGHT)
@@ -120,17 +158,30 @@ class VideoInspector(private val context: Context) {
                     duration = if (format.containsKey(MediaFormat.KEY_DURATION)) {
                         format.getLong(MediaFormat.KEY_DURATION) / 1000L
                     } else 0L
-                    val transfer = format.intOrZero(MediaFormat.KEY_COLOR_TRANSFER)
+                    fps = format.frameRate()
+                    videoBps = format.positive(MediaFormat.KEY_BIT_RATE)
+                    profile = format.positive(MediaFormat.KEY_PROFILE)
+                    transfer = format.positive(MediaFormat.KEY_COLOR_TRANSFER)
                     hdr = hdr || transfer == MediaFormat.COLOR_TRANSFER_ST2084 ||
                         transfer == MediaFormat.COLOR_TRANSFER_HLG ||
+                        (Build.VERSION.SDK_INT >= 29 && format.containsKey(MediaFormat.KEY_HDR10_PLUS_INFO)) ||
                         format.containsKey(MediaFormat.KEY_HDR_STATIC_INFO) || mime == "video/dolby-vision"
                 }
-                mime.startsWith("audio/") -> { audios++; audioMime = mime }
+                mime.startsWith("audio/") -> {
+                    audios++
+                    audioMime = mime
+                    audioBps = format.positive(MediaFormat.KEY_BIT_RATE)
+                }
             }
-            hdr = hdr || format.intOrZero("is-encrypted") != 0
+            encrypted = encrypted || format.intOrZero("is-encrypted") != 0
         }
-        return Tracks(videos, audios, duration, width, height, hdr, videoMime, audioMime, rotation)
+        return Tracks(videos, audios, duration, width, height, hdr || encrypted, videoMime, audioMime, rotation,
+            videoIndex, hdr, fps, videoBps, audioBps, profile, transfer)
     }
 
+    private fun MediaFormat.positive(key: String) = runCatching { intOrZero(key).takeIf { it > 0 } }.getOrNull()
+    private fun MediaFormat.frameRate(): Double? = positive(MediaFormat.KEY_FRAME_RATE)?.toDouble() ?: runCatching {
+        getFloat(MediaFormat.KEY_FRAME_RATE).toDouble().takeIf { it.isFinite() && it > 0 }
+    }.getOrNull()
     private fun MediaFormat.intOrZero(key: String): Int = if (containsKey(key)) getInteger(key) else 0
 }

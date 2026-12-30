@@ -14,6 +14,7 @@ import kotlinx.coroutines.ensureActive
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.EditingCache
 import org.fossedit.app.domain.ExportPolicy
+import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.ProxyCache
 import org.fossedit.app.domain.ProxyMap
 import org.fossedit.app.domain.ProxySize
@@ -21,6 +22,7 @@ import org.fossedit.app.domain.ProxyVideo
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.domain.proxyInputs
+import org.fossedit.app.domain.proxyKey
 import org.fossedit.app.domain.streamDigest
 import org.fossedit.app.model.MediaFailure
 import org.fossedit.app.model.Problem
@@ -65,30 +67,34 @@ class ProxyBuilder(context: Context, private val encoder: Mp4Exporter) {
                 } }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { return false }
-            if (actual != expected) return false
+            if (video.settings.proxyKey(actual) != expected) return false
         }
         return true
     }
 
-    suspend fun build(timeline: Timeline, control: TaskControl, progress: (TaskProgress) -> Unit): ProxyMap {
+    suspend fun build(timeline: Timeline, settings: OutputSettings, control: TaskControl, progress: (TaskProgress) -> Unit): ProxyMap {
         val job = currentCoroutineContext()
         val cancel = { job.ensureActive(); control.checkCancelled() }
-        val inputs = timeline.proxyInputs()
+        val catalog = inspector.outputCatalog(timeline, proxy = true)
+        if (!catalog.supported(settings, proxy = true)) throw MediaFailure(Problem.OUTPUT_SETTINGS)
+        val side = requireNotNull(settings.side)
+        val inputs = timeline.proxyInputs(side)
         if (inputs.isEmpty()) throw MediaFailure(Problem.PROXY_BUILD)
         val results = mutableMapOf<LocalContentUri, ProxyVideo>()
         val keep = mutableSetOf<File>()
         try {
             for ((index, info) in inputs.withIndex()) {
                 cancel()
-                val size = requireNotNull(ProxySize.forVideo(info))
+                val size = requireNotNull(ProxySize.forVideo(info, side))
                 fun report(step: TaskStep, fraction: Float? = null) =
                     progress(TaskProgress(step, fraction, item = index + 1, items = inputs.size))
                 fun fingerprint(): String {
                     report(TaskStep.PROXY_SCAN)
                     val stream = resolver.openInputStream(Uri.parse(info.source.value)) ?: throw IOException()
-                    return stream.use { streamDigest(it, cancel) { bytes ->
+                    val digest = stream.use { streamDigest(it, cancel) { bytes ->
                         report(TaskStep.PROXY_SCAN, ExportPolicy.progress(bytes, info.sizeBytes))
                     } }
+                    return settings.proxyKey(digest)
                 }
                 val stamp = modified(info)
                 val key = fingerprint()
@@ -100,12 +106,13 @@ class ProxyBuilder(context: Context, private val encoder: Mp4Exporter) {
                 } else {
                     val pending = cache.begin(keep)
                     try {
-                        encoder.encode(MediaPlan.proxy(info, size), pending, control, { update ->
+                        val result = encoder.encode(MediaPlan.proxy(info, size, settings.rate), pending, control, { update ->
                             report(if (update.step == TaskStep.RETRY_ENCODER) TaskStep.PROXY_RETRY else TaskStep.PROXY_BUILD,
                                 update.fraction)
-                        }) { cache.ensureRoom(keep, pending) }
+                        }, settings, catalog.proxyCandidates(settings, info, size)) { cache.ensureRoom(keep, pending) }
                         cancel()
                         report(TaskStep.PROXY_CHECK)
+                        if (!settings.validFrameCount(result.videoFrameCount, info.durationMs)) throw MediaFailure(Problem.PROXY_CHECK)
                         inspector.checkProxy(pending, info, size)
                         // Do not index a file under a stale source key if an external edit raced the encoder.
                         if (fingerprint() != key) throw MediaFailure(Problem.PROXY_CHECK)
@@ -115,7 +122,7 @@ class ProxyBuilder(context: Context, private val encoder: Mp4Exporter) {
                 }
                 if (stamp != modified(info)) throw MediaFailure(Problem.PROXY_CHECK)
                 keep += file
-                results[info.source] = ProxyVideo(info, size, file, file.length(), stamp)
+                results[info.source] = ProxyVideo(info, size, file, file.length(), stamp, settings)
             }
             cancel()
             if (!usable(results)) throw MediaFailure(Problem.PROXY_LOST)

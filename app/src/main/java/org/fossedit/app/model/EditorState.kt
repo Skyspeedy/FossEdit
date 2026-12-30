@@ -3,6 +3,7 @@ package org.fossedit.app.model
 
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.Project
+import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.ProjectEntry
 import org.fossedit.app.domain.Usage
 import org.fossedit.app.domain.PreviewStatus
@@ -54,6 +55,7 @@ enum class Problem {
     PERSIST_ACCESS, GRANT_LIMIT, PROJECT_READ, PROJECT_WRITE, PROJECT_SYNC, UNSUPPORTED_PROJECT, INVALID_EDIT, WRONG_SOURCE,
     BACKUP, RESTORE, COPY, RELINK, CACHE_CHANGED, DELETE_PROJECT, BACKUP_CLEANUP, PRIVATE_COPY,
     PROXY_BUILD, PROXY_LIMIT, PROXY_CHECK, PROXY_LOST, CACHE_CLEANUP,
+    OUTPUT_SETTINGS, HDR_VIDEO,
 }
 
 /** Contains safe codes only, never raw exceptions, credentials or personal paths. */
@@ -61,6 +63,7 @@ data class UserMessage(
     val problem: Problem? = null,
     val code: String = "",
     val savedName: String? = null,
+    val copiedVideo: Boolean? = null,
     val cancelled: Boolean = false,
     val interrupted: Boolean = false,
     val cleaned: Boolean = false,
@@ -83,6 +86,8 @@ data class EditorState(
     val preview: PreviewStatus = PreviewStatus(),
     val proxies: ProxyMap = emptyMap(),
     val proxiesPaused: Boolean = false,
+    val proxySettings: OutputSettings = OutputSettings.quickProxy,
+    val output: OutputSettings = OutputSettings(),
     val task: TaskProgress? = null,
     val taskStartedMs: Long = 0,
     val playing: Boolean = false,

@@ -38,4 +38,8 @@ Respect OS limits and report interruption/timeouts; never promise survival of fo
 
 ## Planned stage gate
 
-Test details/Original/sliders, supported output combinations, HDR/lossless limits and background/cancel/failure paths. Verify recovery completeness/protection/storage costs, missing-original relinking-first behavior, cleanup exclusions and low-res export warnings. Test trimmed files in other players and preserve selected quality. Record results, commit and wait for the phone test.
+- **5A:** test details, independent Original defaults, sliders, supported output combinations, HDR and lossless limits. Test trimmed files in other players and preserve selected quality.
+- **5B:** exercise background work, completion/failure notifications, cancellation, system timeouts and cleanup.
+- **5C:** verify recovery completeness, protection, storage costs, missing-original relinking-first behavior, cleanup exclusions and low-res export warnings. Stage 4 proxy playback and full-detail export passed the Android 15 emulator gate; physical phone results are tracked separately.
+
+Record results, commits and separate phone checklists under the [standing continuation instruction](../APPROVED-CHANGES.md).
