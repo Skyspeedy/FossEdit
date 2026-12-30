@@ -2,7 +2,7 @@
 """Background regression path for the existing manual, disposable Android 15 test only."""
 import hashlib
 import re
-from device_update import DEVICE_MOVIE, PACKAGE, bar_contrast, import_chart, install, locate, read_export, shell, tap, ui
+from device_update import DEVICE_MOVIE, PACKAGE, bar_contrast, import_chart, install, locate, read_export, shell, tap
 
 
 def reopen():
@@ -17,9 +17,25 @@ def background_export():
         raise RuntimeError('Expected an active mediaProcessing service after leaving the editor')
 
 
+def check_notification():
+    # Android's package-filtered, redacted dump. Read only numeric progress fields on our ongoing ID.
+    dump = shell('dumpsys', 'notification', '--package', PACKAGE)
+    for record in dump.split('NotificationRecord(')[1:]:
+        header = record.splitlines()[0]
+        if 'pkg=' + PACKAGE + ' ' not in header or ' id=10 ' not in header:
+            continue
+        maximum = 'android.progressMax=Integer (100)' in record
+        value = re.search(r'android.progress=Integer \((\d{1,3})\)', record)
+        indeterminate = 'android.progressIndeterminate=Boolean (true)' in record
+        if maximum and (indeterminate or (value and int(value[1]) <= 100)) and 'actions={' in record:
+            print('PASS: active MP4 progress notification with action; indeterminate:', indeterminate)
+            return
+    raise RuntimeError('Android did not report an MP4 progress notification with an action')
+
+
 def export_card(rows):
     # The compact Android 15 template can hide the step text when it displays a progress bar.
-    # Restrict both the progress assertion and shade taps to the card with the test export title.
+    # Restrict shade taps to that card. The Android notification record must also show real progress.
     compact = None
     for parent in reversed(rows):
         if parent.get('resource-id', '').endswith((':id/notification_stack_scroller', ':id/notification_panel')):
@@ -35,9 +51,9 @@ def export_card(rows):
         cancel = next((n for n in nodes if n.get('text', '').lower() == 'cancel'), None)
         expand = next((n for n in nodes if n.get('resource-id', '').endswith(':id/expand_button') or
                        re.fullmatch('Expand|Expand notification|Show more', n.get('content-desc', ''), re.I)), None)
-        if (bar or step) and cancel is not None:
+        if cancel is not None:
             return cancel, expand, bar, step
-        if (bar or step) and expand is not None and compact is None:
+        if expand is not None and compact is None:
             compact = None, expand, bar, step
     if compact is not None:
         return compact
@@ -96,15 +112,16 @@ def check_background(root, previous, number):
     locate('Exporting MP4')
     background_export()
     shell('cmd', 'statusbar', 'expand-notifications')
-    locate('FossEdit · MP4 export')
-    cancel, expand, bar, step = export_card(ui())
+    # Use the very snapshot that contains the title. A later dump may miss Android's one-second
+    # idle window as the live notification updates, or arrive after the current task has ended.
+    cancel, expand, bar, step = export_card(locate('FossEdit · MP4 export', snapshot=True))
     if cancel is None:
         tap_node(expand)
-        locate('Cancel')
-        cancel, _, bar, step = export_card(ui())
+        cancel, _, bar, step = export_card(locate('Cancel', snapshot=True))
     if cancel is None:
         raise RuntimeError('Missing Cancel on the expanded MP4 progress card')
     print('Export notification progress bar:', bar, 'step text:', step)
+    check_notification()
     tap_node(cancel)
     shell('cmd', 'statusbar', 'collapse')
     reopen()

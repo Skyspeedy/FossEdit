@@ -130,7 +130,7 @@ def failure_category():
             print('Source location:', name, [int(i) for i in lines[:4]])
 
 
-def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, checkable=False):
+def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, checkable=False, snapshot=False):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         rows = ui()
@@ -148,7 +148,7 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
             if tap:
                 x, y = (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
                 shell('input', 'tap', x, y)
-            return True
+            return rows if snapshot else True
         if any(n.get('text') == 'Could not complete this action' for n in rows):
             for node in rows:
                 code = re.fullmatch(r'Preview player code: ([0-9]{1,6})', node.get('text', ''))
