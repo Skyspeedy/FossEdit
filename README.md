@@ -16,13 +16,13 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 
 **[Download stage-1 test build #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293/artifacts/18246110937)** (sign in to GitHub; ZIP expires 2027-01-13). Extract it, then open `FossEdit-stage1-debug.apk`. Follow [PHONE-ONLY.md](PHONE-ONLY.md) for installation and the test checklist. No computer or signing key is needed.
 
-[CI run #3 passed](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293): 16 unit tests, Android lint, debug APK, packaged-permission/license checks and signature verification. **Real phone/media behavior is still untested.** Warnings and exact source/checksum are recorded in [PROGRESS.md](PROGRESS.md). This is not a production release.
+[CI run #3 passed](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293): 16 unit tests, Android lint, debug APK, packaged-permission/license checks and signature verification. **The user reported that the core phone checks passed** on RMX3834 / Android 15. Coverage, remaining checks, warnings and exact source/checksum are recorded in [PROGRESS.md](PROGRESS.md). This is not a production release.
 
 GitHub Actions uses only a standard GitHub-hosted Ubuntu runner and builds only after an explicit manual request. The owner supplied the required post-audit source/build/artifact approval; no private keys, passwords or personal videos were uploaded.
 
 ## Important test-build limits
 
-- Android **8+** (API 26); the user's RMX3834 / Android 15 still needs real phone testing.
+- Android **8+** (API 26); one tested phone does not establish compatibility with every Android version or codec.
 - Start with a short, ordinary SDR camera clip, one video track and at most one audio track. HDR/protected/ambiguous multi-track input is rejected rather than silently changed. Other formats depend on this phone's codecs.
 - Keep FossEdit visible during export. Leaving it cancels unfinished cancellable work safely; the short final publishing step cannot be canceled and may finish if already started. Background export and notifications are stage 5. Rotation is intended to retain the active ViewModel, not save a project. A process kill does not resume export or restore the selected video.
 - Media3 may copy compatible H.264/AAC samples without re-encoding, or encode when needed. Export is not a promise of bit-identical input or universal codec support. Fallbacks are rejected; temporary output receives basic track/duration/dimension checks, not a full visual or privacy audit.

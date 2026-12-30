@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** user approved **stage 1 only**, with the changes in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Stage 2 and all later implementations are not approved.
-- **Phase:** **Stage 1 APK build #3 passed all CI gates** and published the debug APK. Downloaded artifact checksum/inventory/source pointer were verified. **Waiting for the user's RMX3834 / Android 15 phone test; stage 2 is not started or approved.** Build success is not playback/export/device verification.
+- **Phase:** **Stage 1 APK #3 passed CI and the user reported that the core phone checks passed** on RMX3834 / Android 15. See the phone-test record below for coverage. Stage 2 requires separate approval.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** **approved after the audit** by the user's explicit “approve” response on 2026-12-30. This covers new public `Skyspeedy/FossEdit`, the reviewed stage-1 source, standard GitHub-hosted CI, necessary audited stage-1 build fixes and debug-APK/test-report artifacts. Never upload keys, passwords or the user's videos. Stages 2+ remain unapproved.
@@ -26,8 +26,8 @@
 
 | Stage | Scope | Status |
 | --- | --- | --- |
-| 1 | Import, preview, new MP4; named actions; progress/cancel/errors | **CI passed; test APK available; waiting for phone test** |
-| 2 | Basic saving/persistent undo/timeline; search/sorting/performance | Not started; wait for stage-1 phone test and stage-2 approval |
+| 1 | Import, preview, new MP4; named actions; progress/cancel/errors | **CI passed; user confirmed core phone checks on build #3** |
+| 2 | Basic saving/persistent undo/timeline; search/sorting/performance | Not started; awaiting stage-2 approval |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
 | 4 | Proxies; normal exports from originals | Not started |
 | 5 | Export controls/background tasks; recovery only after proxies | Not started |
@@ -147,8 +147,9 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 217a5292c556e5ef5d3367e4d1fce26930c1d9cbef760342e1bcf53b13d9ceea
 ```
 
-### Not run / next gate
+### Stage 1 phone test — 2026-12-30
 
-- **Not run:** release build; emulator/device install; real video import/preview/export; A/V sync/orientation; cancellation/provider cleanup/low-space behavior on Android; process interruption; accessibility/RTL and physical backup-transfer testing. These remain unverified, even though CI passes.
+- **User-reported pass:** build #3 on RMX3834 / Android 15 installed, imported and previewed a clip, exported a separate playable MP4 with correct picture and sound, left the original unchanged, and passed the Cancel check.
+- **Not separately confirmed:** individual playback controls, orientation and timing comparisons, picker cancellation, unsupported inputs, low space, cleanup after provider failure, backgrounding/reopening, accessibility/RTL and physical backup-transfer behavior. No release build or emulator test is claimed.
 - This is an experimental debug test APK, not a production/F-Droid release. Identifying-metadata removal is not verified, and encoder/provider behavior is phone-dependent. Keep the editor visible during export; only the short final publish step is noncancellable.
-- Give the user the actual artifact link and phone-only steps; wait for the RMX3834 / Android 15 test. Record safe pass/fail text/error codes, not personal videos or keys. **Do not implement stage 2 without that test and separate approval.**
+- The core phone-test result is recorded. Present the [stage 2 plan](stages/02-timeline-and-undo.md) and wait for separate implementation approval. The stage-1 upload authorization does not cover new stages.

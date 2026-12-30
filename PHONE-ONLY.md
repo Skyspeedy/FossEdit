@@ -1,6 +1,6 @@
 # Get and install FossEdit using only your Android phone
 
-**Stage 1 APK #3 passed CI on 2026-12-30. It is ready for a phone test, not yet device-verified.** Never send your videos, passwords, tokens or signing keys to GitHub or to a chat.
+**Stage 1 APK #3 passed CI and the user reported that the core checks passed on RMX3834 / Android 15.** See [PROGRESS.md](PROGRESS.md) for the remaining checks. Never send your videos, passwords, tokens or signing keys to GitHub or to a chat.
 
 ## Download the already-built test APK
 
