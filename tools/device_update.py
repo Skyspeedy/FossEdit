@@ -3,6 +3,7 @@
 """One disposable Actions emulator. No signing, input media, screenshots or artifact uploads."""
 from pathlib import Path
 import hashlib
+import json
 import os
 import re
 import subprocess as sp
@@ -20,6 +21,7 @@ BUILDS = [
     (4, '2C', 52806027797, 'ab6f8f77e5d02cdea251cedde8f0081920c9e70a2604647e480a5c55a2b1a400'),
     (5, '3', 52816793222, 'f0b3a395828e6c90763d3088467364a50fbc60df8de6469dd7851ca4eae153ec'),
     (6, '4', 52821956874, '0434586720675eaaee9ffb1fe4ace7b9e28bf4f7f6ed7a03731800b892af4b5d'),
+    (7, '5A', 52829391638, '7b0de2e22106e1810e0afea5d9e5013b275db38d3ef5103d9919d14f8f50cc7d'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -110,7 +112,7 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                            'This file does not match', 'Could not copy', 'The cache size changed', 'Not enough local storage',
                            'Preview stopped', 'This phone could not export', 'The temporary MP4', 'Could not save the change',
                            'Could not create a smaller preview', 'The original changed', 'The preview copy is unavailable',
-                           'The preview copies do not fit']:
+                           'The preview copies do not fit', 'These settings are unavailable', 'Could not read all the original']:
                 if any(n.get('text', '').startswith(reason) for n in rows):
                     print('Error category:', reason)
             raise RuntimeError('FossEdit displayed an error during ' + pattern)
@@ -120,7 +122,9 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'Audio peaks unavailable', 'No audio track', 'Export a new MP4', 'Dismiss', 'Select original',
                    'Relink video', 'Restore backup', 'Back up project', 'Include full videos', 'Include undo and redo',
                    'Free up space', 'Linked video unavailable', 'Save', 'SAVE', 'Cancel', 'Duplicate project', 'Original',
-                   'Use low-resolution proxies', 'Pause proxy creation', 'Resume proxy creation', 'Pause'}
+                   'Use low-resolution proxies', 'Pause proxy creation', 'Resume proxy creation', 'Pause',
+                   'Proxy settings', 'Export settings', 'Make proxies', 'Reset to Original', 'Apply', 'H.264',
+                   'Suggested: 360 px', 'Suggested: 15 fps', 'Suggested: 1000 kb/s'}
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
     return False
@@ -407,6 +411,113 @@ def check_proxies(root, number):
     print('PASS: cleared cache, relinked original and undid duplicate without losing footage')
 
 
+def video_frames(path):
+    # Decode without applying MP4 edit lists: a hidden tail must not pass as a real trim.
+    hashes = invoke('ffmpeg', '-v', 'error', '-xerror', '-ignore_editlist', '1', '-i', path, '-map', '0:v:0',
+                    '-threads', '1', '-f', 'framemd5', '-')
+    return [line.split(',')[-1].strip() for line in hashes.splitlines() if line and not line.startswith('#')]
+
+
+def export_summary(pattern):
+    # Wrapped labels can push the summary below the fold. Restore the scroll position after reading it.
+    if not locate(pattern, timeout=4, required=False):
+        shell('input', 'swipe', 1035, 2190, 1035, 1500, 350)
+        locate(pattern)
+        shell('input', 'swipe', 1035, 1000, 1035, 2250, 320)
+
+
+def read_export(root, known, copied):
+    tap('Export a new MP4')
+    locate(r'Saved .* in Movies/FossEdit\.', timeout=150)
+    locate(r'Video copied without re-encoding\.' if copied else r'Video re-encoded\.')
+    names = set(shell('ls', '/sdcard/Movies/FossEdit').splitlines())
+    if len(names - known) != 1 or not known.issubset(names):
+        raise RuntimeError('Expected one new output and all previous exports')
+    name = (names - known).pop()
+    if not re.fullmatch(r'FossEdit-test-[0-9-]+[a-f0-9]{12}\.mp4', name):
+        raise RuntimeError('Unexpected output name')
+    known.add(name)
+    path = root / f'output-{len(known)}.mp4'
+    adb('pull', '/sdcard/Movies/FossEdit/' + name, path)
+    tracks = json.loads(invoke('ffprobe', '-v', 'error', '-show_entries',
+                               'stream=codec_name,codec_type,width,height,duration', '-of', 'json', path))['streams']
+    if sorted(t['codec_name'] for t in tracks) != ['aac', 'h264']:
+        raise RuntimeError('Unexpected codecs or missing track')
+    video = next(t for t in tracks if t['codec_type'] == 'video')
+    invoke('ffmpeg', '-v', 'error', '-xerror', '-i', path, '-map', '0:a:0', '-f', 'null', '-')
+    tap('Dismiss')
+    return video_frames(path), (video['width'], video['height']), float(video['duration'])
+
+
+def check_quality(root, number):
+    source = import_chart(root, 6, '1280x720')
+    frames = video_frames(source)
+    if len(frames) != 192:
+        raise RuntimeError('Invalid generated 24 fps chart')
+    tap('Duplicate')
+    locate('Clip 2 of 2')
+    tap('Undo')
+    locate('Clip 1 of 1')
+    install(root, number)
+    locate('Audio peaks near the playhead')
+    tap('Redo')
+    locate('Clip 2 of 2')
+    tap('Undo')
+    locate('Clip 1 of 1')
+    tap('Export settings')
+    locate('Original file 1 of 1')
+    locate(r'(?s)1280 × 720 · 24\.00 fps · H\.264.*Bitrate: [^U].*Size: [^U].*Length: 0:08\.000')
+    locate(r'Original · H\.264')
+    locate(r'Estimated MP4 size: [0-9].*')
+    tap('Close')
+    print('PASS: restored history, original 720p24 details and default export settings')
+
+    tap('Preview')
+    tap('Proxy settings')
+    locate('Resolution · short edge: Original')
+    tap('Suggested: 360 px')
+    tap('Suggested: 15 fps')
+    tap('Suggested: 1000 kb/s')
+    locate('Estimated proxy storage: [0-9].*')
+    tap('Make proxies')
+    locate('Proxy preview · 640 × 360', timeout=150)
+    locate('Audio peaks near the playhead')
+    export_summary(r'Export: Original · H\.264 .*')
+    print('PASS: custom 360p, 15 fps, 1000 kb/s preview created; export remains Original')
+
+    tap('End of FossEditChart.*')  # Middle of the end-handle range, about four seconds.
+    locate(r'0:0[34]\.\d{3}')
+    locate('Audio peaks near the playhead')
+    known = set()
+    cut, size, seconds = read_export(root, known, True)
+    if (size != (1280, 720) or not 3.7 < seconds < 4.3 or not 90 <= len(cut) <= 104 or
+            cut != frames[:len(cut)]):
+        raise RuntimeError('Copied trim is not the expected visible prefix without edit lists')
+    print('PASS: copied trim kept pixel-identical original frames without the cut tail, plus decodable AAC')
+    tap('Undo')
+    locate(r'0:08\.000')
+    tap('Export settings')
+    tap('Suggested: 360 px')
+    tap('Suggested: 15 fps')
+    tap('Suggested: [0-9]+ kb/s')
+    locate('Frame rate limit: 15 fps')
+    tap('Apply')
+    export_summary(r'Export: H\.264 · Short edge: 360 px · Frame cap: 15 fps · Bitrate: [0-9]+ kb/s .*')
+    encoded, size, seconds = read_export(root, known, False)
+    if size != (640, 360) or not 7.85 < seconds < 8.15 or not 119 <= len(encoded) <= 121:
+        raise RuntimeError('Selected export dimensions, duration or frame limit not met')
+    tap('Export settings')
+    locate('Resolution · short edge: 360 px')
+    tap('Reset to Original')
+    locate(r'Original · H\.264')
+    tap('Apply')
+    locate('Proxy preview · 640 × 360')
+    export_summary(r'Export: Original · H\.264 .*')
+    if shell('sha256sum', DEVICE_MOVIE).split()[0] != hashlib.sha256(source.read_bytes()).hexdigest():
+        raise RuntimeError('Source bytes changed')
+    print('PASS: 360p 15 fps export from the restored cut, independent reset, unchanged original')
+
+
 def main():
     if (os.getenv('GITHUB_ACTIONS'), os.getenv('GITHUB_REPOSITORY'), os.getenv('GITHUB_REF'),
             os.getenv('GITHUB_EVENT_NAME')) != ('true', REPO, 'refs/heads/main', 'workflow_dispatch'):
@@ -414,7 +525,7 @@ def main():
     root = Path(os.environ['RUNNER_TEMP']) / 'fossedit-update'
     sdk = Path(os.environ['ANDROID_HOME'])
     suite = os.environ['FOSSEDIT_SUITE']
-    builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6]}[suite]
+    builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6], 'quality': BUILDS[5:7]}[suite]
     if len(builds) != (4 if suite == 'timeline' else 2):
         sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:
@@ -447,8 +558,10 @@ def main():
                 check_updates(root)
             elif suite == 'storage':
                 check_storage(root, builds[-1][0])
-            else:
+            elif suite == 'proxies':
                 check_proxies(root, builds[-1][0])
+            else:
+                check_quality(root, builds[-1][0])
         finally:
             emulator.terminate()
             try:
