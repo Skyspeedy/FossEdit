@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Android 15 emulator checks passed for stages 2, 3, 4, 5A and 5B. Stage 5C recovery copies passed local checks. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Android 15 emulator checks passed for stages 2, 3, 4, 5A and 5B. [Signed 5C #11](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061/artifacts/18283771219) passed CI and independent checks. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -34,7 +34,7 @@
 | 4 | Proxies; normal exports from originals | Signed #6 verified; Android 15 emulator passed, phone checks pending |
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
-| 5C | Protected recovery choices after proxies | Implemented locally; device checks pending |
+| 5C | Protected recovery choices after proxies | Signed #11 verified; emulator and phone checks pending |
 | 6 | Transforms/time edits/transitions | Not started |
 | 7 | Audio/sound effects/manual bleep | Not started |
 | 8 | Timed overlays | Not started |
@@ -310,3 +310,9 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - Added searchable per-source **Off** (default), **Low resolution** and **Full quality** choices, with estimated and saved storage costs. Stage and verify a complete 360p-box proxy or exact original in private project storage outside the cache. Include cut footage. Never recover from an ordinary preview cache entry. Cache and history cleanup retain recovery files and their original references. Turning protection off requires a separate confirmation, a matching original and a durable project commit. Uninstall, Clear storage and project deletion remove protection. [Phone checklist](PHONE-ONLY.md) prepared.
 - `FEIX` v4 reads v1–v3 with no protection by default. Retain the clip and history schemas, branches and cursor; never put recovery records or files into portable backups or project duplicates. Protected relinks verify original content before updating the whole project. After relink options, a verified temporary session can substitute saved copies for missing sources, sharing the same cuts for playback and export. Every low-resolution export requires a warning and confirmation. Recheck original and recovery contents before export.
 - **87 local JVM tests passed** including the frozen v4 fixture, grant and file retention, cancelled verification, same-length changes, cache isolation, relinking with Redo, failed removal, backup exclusion and export consent. API 36 resources, Kotlin/Compose, 356 string references, 9 Python checks and signed workflow lint passed. Emulator and RMX3834 behavior remain to be checked separately.
+
+### Stage 5C build #11 — 2026-12-30
+
+- [Manual build](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061) passed for `58d88e246efff5caada45cd249659d990293dec8` on the standard hosted runner. [Download 5C #11](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061/artifacts/18283771219) (expires 2027-01-13 22:30 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061/artifacts/18283582026): 87 tests passed, 0 failed or ignored. Lint: 0 errors, 41 warnings and 2 hints.
+- Independently verified the six-file distribution, source pointer, licenses, checksum, `org.fossedit.app.debug`, version **20011**, pinned v2/v3 signer, permissions, private provider, service types and backup exclusions. APK **15,575,472 bytes**, SHA-256 `bb558eb3438a32c42f8637ec906d1f4df1c62f5d7b05f696ae0cf4b557568e34`.
+- Prepared a manual #10 → #11 test using synthetic footage. Local controls checked the full 192-frame 360p fixture, 74 selectors against resources, disabled buttons, relink order, private-file checks and filtered errors. The long cancellation fixture is shared with 5B. [RMX3834 checklist](PHONE-ONLY.md#test-stage-5c--recovery-copies) pending.

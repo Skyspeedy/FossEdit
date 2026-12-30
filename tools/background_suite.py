@@ -2,8 +2,8 @@
 """Background regression path for the existing manual, disposable Android 15 test only."""
 import hashlib
 import re
-from device_update import (DEVICE_MOVIE, PACKAGE, adb, bar_contrast, import_chart, install, invoke, locate,
-                           read_export, select_file, shell, tap)
+from device_update import (DEVICE_MOVIE, PACKAGE, append_long_chart, bar_contrast, import_chart, install,
+                           locate, read_export, shell, tap)
 
 
 def reopen():
@@ -93,15 +93,7 @@ def check_background(root, previous, number):
     locate('Clip 2 of 2')
     # Give Android time to expose the ongoing controls between progress updates, even on fast hosts.
     # The last two clips are undone before the decodable 16-second completion test.
-    extension = root / 'LongChart.mp4'
-    invoke('ffmpeg', '-v', 'error', '-stream_loop', '19', '-i', source, '-t', '160', '-c', 'copy',
-           '-movflags', '+faststart', extension)
-    dest = '/sdcard/Download/' + extension.name
-    adb('push', extension, '/data/local/tmp/' + extension.name)
-    shell('cp', '/data/local/tmp/' + extension.name, dest)
-    shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + dest)
-    tap('Add video')
-    select_file(r'LongChart(?:\.mp4)?')
+    extension, dest = append_long_chart(root, source)
     locate('Clip 3 of 3')
     tap('Duplicate')
     locate('Clip 4 of 4')

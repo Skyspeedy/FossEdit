@@ -77,7 +77,7 @@ Record **pass / fail / not tested** for each step and any safe error code. No pe
 
 ## Test stage 5C — recovery copies
 
-1. Install 5C as an **update**. Reopen an existing project and check Undo and Redo. For the remaining steps use a new project linked to a **disposable duplicate** of a short 720p or larger local SDR video with sound. Keep a separate safe original.
+1. Install [**5C build #11**](https://github.com/Skyspeedy/FossEdit/actions/runs/52852912061/artifacts/18283771219) as an **update**. Check **20011**. Reopen an existing project and check Undo and Redo. For the remaining steps use a new project linked to a **disposable duplicate** of a short 720p or larger local SDR video with sound. Keep a separate safe original.
 2. Trim the end. Tap **Projects → Recovery copies → the video**. Check **Off** and the storage costs. Select **Low resolution → Save recovery copy** if offered. Try Cancel during creation. Retry and wait for the verified size. Reopen and confirm the saved size. A regular export should still use the original resolution.
 3. In Files, move only the disposable video. Tap **Check videos**. If Android follows the file, it is still linked; record the missing-file step as untested. Otherwise check **Relink video** is first, use **Projects → Free up space** and verify the protected copy remains. Removing it should be unavailable while the original is missing.
 4. If you cannot relink, tap **I cannot relink · Review recovery copies → Verify and use**. Check the low-resolution label. Undo the trim and play through the original end. Try export, cancel at the quality warning and verify no MP4 was created. Retry and confirm. Check picture, duration and audio in the separate MP4.

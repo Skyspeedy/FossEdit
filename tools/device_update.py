@@ -25,6 +25,7 @@ BUILDS = [
     (8, '5A', 52834155366, '26280a614f47f3b9b62e61124ff985c327f9521bbbddf0da451d0ba8e1046172'),
     (9, '5B', 52840531171, '099727aa060c0be10923ef02c21e5442d7d5afe4d86df0bb10b0d0b8c70681db'),
     (10, '5B', 52844829166, '1563cddf747ec2164df9d19fc30c58491a08e0d8d4c24dfdfd491bdf73596e66'),
+    (11, '5C', 52852912061, 'bb558eb3438a32c42f8637ec906d1f4df1c62f5d7b05f696ae0cf4b557568e34'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -124,7 +125,8 @@ def failure_category():
             print('Emulator crash category:', error)
     for name in ['EditorViewModel', 'MediaPlan', 'PreviewEngine', 'PreviewPanel', 'EditorScreen', 'MainActivity',
                  'OutputDialog', 'OutputSettings', 'ProxyBuilder', 'Proxies', 'Preview', 'Timeline', 'TaskService',
-                 'EditorSession', 'Mp4Exporter', 'VideoInspector', 'OutputProbe', 'PlayerView', 'ExoPlayerImpl']:
+                 'EditorSession', 'Mp4Exporter', 'VideoInspector', 'OutputProbe', 'PlayerView', 'ExoPlayerImpl',
+                 'RecoveryPanel', 'Recovery', 'RecoveryTransfers', 'ProjectStore', 'ProjectLibrary', 'ProjectMedia']:
         lines = re.findall(r'\(' + name + r'\.(?:kt|java):(\d{1,5})\)', crash)
         if lines:
             print('Source location:', name, [int(i) for i in lines[:4]])
@@ -159,7 +161,9 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                            'Preview stopped', 'This phone could not export', 'The temporary MP4', 'Could not save the change',
                            'Could not create a smaller preview', 'The original changed', 'The preview copy is unavailable',
                            'The preview copies do not fit', 'These settings are unavailable', 'Could not read all the original',
-                           'Could not start background work', 'The last task was interrupted', 'Background time ran out']:
+                           'Could not start background work', 'The last task was interrupted', 'Background time ran out',
+                           'Could not verify a complete recovery copy', 'A matching original is required',
+                           'The available videos changed', 'Review the current recovery files', 'Recovery was turned off']:
                 if any(n.get('text', '').startswith(reason) for n in rows):
                     print('Error category:', reason)
             raise RuntimeError('FossEdit displayed an error during ' + pattern)
@@ -175,7 +179,10 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'Checking the preview copy', 'Checking original video bytes', 'Checking linked videos', 'Exporting MP4',
                    'Checking MP4', 'Saving new file', 'Stopping safely', 'Finishing save', 'Allow', 'Wait',
                    'FossEdit · MP4 export', 'Finished. Tap to return to FossEdit.', 'Expand', 'Collapse',
-                   'Task interrupted or failed. Open FossEdit to check.', 'Cancelled before finishing.'}
+                   'Task interrupted or failed. Open FossEdit to check.', 'Cancelled before finishing.',
+                   'Recovery copies', 'Low resolution', 'Full quality', 'Save recovery copy', 'Remove recovery copy',
+                   'I cannot relink · Review recovery copies', 'Verify and use', 'Export with less detail',
+                   'Verifying video contents', 'Preparing a full-length recovery proxy'}
         print('Number of UI nodes:', len(rows))
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
@@ -237,6 +244,20 @@ def import_chart(root, number, size='640x360'):
     select_file(r'FossEditChart(?:\.mp4)?')
     locate('Clip 1 of 1')
     return source
+
+
+def append_long_chart(root, source):
+    # Give cancellation checks enough time even on a fast emulator host.
+    extension = root / 'LongChart.mp4'
+    invoke('ffmpeg', '-v', 'error', '-stream_loop', '19', '-i', source, '-t', '160', '-c', 'copy',
+           '-movflags', '+faststart', extension)
+    dest = '/sdcard/Download/' + extension.name
+    adb('push', extension, '/data/local/tmp/' + extension.name)
+    shell('cp', '/data/local/tmp/' + extension.name, dest)
+    shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + dest)
+    tap('Add video')
+    select_file(r'LongChart(?:\.mp4)?')
+    return extension, dest
 
 
 def check_updates(root):
@@ -625,7 +646,8 @@ def main():
     sdk = Path(os.environ['ANDROID_HOME'])
     suite = os.environ['FOSSEDIT_SUITE']
     builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6],
-              'quality': BUILDS[5:6] + BUILDS[7:8], 'background': BUILDS[7:8] + BUILDS[9:10]}[suite]
+              'quality': BUILDS[5:6] + BUILDS[7:8], 'background': BUILDS[7:8] + BUILDS[9:10],
+              'recovery': BUILDS[9:11]}[suite]
     if len(builds) != (4 if suite == 'timeline' else 2):
         sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:
@@ -663,6 +685,9 @@ def main():
             elif suite == 'background':
                 from background_suite import check_background
                 check_background(root, builds[0][0], builds[-1][0])
+            elif suite == 'recovery':
+                from recovery_suite import check_recovery
+                check_recovery(root, builds[0][0], builds[-1][0])
             else:
                 check_quality(root, builds[-1][0])
         except RuntimeError:
