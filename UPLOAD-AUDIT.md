@@ -22,6 +22,7 @@
 
 ## Android 15 update check
 
+- Rechecked the two local distribution hashes for #8 → #10. Reviewed the new APK pin and selection, phone link and build record. No changes to the workflow, emulator assertions or access.
 - Background suite: reviewed the new script, pin selection, labels, manual default and suite choice. Only the disposable Android 15 runner uses the synthetic clip, notification shade, test package permission, private scratch directory emptiness check and Android’s temporary media-processing timeout override, restored in `finally`. No device contents, UI dumps or backups logged or uploaded. No signing environment or additional workflow permissions.
 - Checked the emulator-only screen timeout, task-step assertion and allowlisted diagnosis of an empty UI tree. Limit additional output to awake/focused booleans, a node count and fixed labels. No screenshots or raw logs, no workflow or app rebuild.
 - The #8 diagnostic pass uses the same APKs, manual standard hosted runner and synthetic project. On failure only, classify emulator process status and extract only numeric exit codes, hardcoded error categories and numeric source locations for known classes. No raw crash text, screen contents, paths, project data or log artifacts. Verified the filter with synthetic unrelated text.

@@ -67,7 +67,7 @@ Build #7 showed a preview error with the End handle in an Android 15 emulator. F
 
 **Skip 5B #9:** cancellation can stay on **Stopping safely**. If stuck, use Android Settings → Apps → FossEdit (test) → Force stop. Reopen and check the destination before retrying. Update in place when the fix is available.
 
-1. Install the corrected 5B APK as an **update**. Reopen a saved project. Check Undo and Redo. Use a disposable local SDR clip with sound and tap **Duplicate** a few times so export takes long enough to switch apps.
+1. Install [**5B build #10**](https://github.com/Skyspeedy/FossEdit/actions/runs/52844829166/artifacts/18278304390) as an **update**. Check **20010**. Reopen a saved project. Check Undo and Redo. Use a disposable local SDR clip with sound and tap **Duplicate** a few times so export takes long enough to switch apps.
 2. Tap **Export a new MP4**. If Android asks, tap **Allow** for notifications. Wait for **You can switch apps**, press Home, and pull down the notification shade. Check the task and progress. Expand the notification and tap **Cancel**. Return to FossEdit and check for a cancellation message. Look in **Movies → FossEdit** for any unexpected output. Cancellation ends once publishing starts.
 3. Start again. Press Home and lock the screen for a while. When finished, tap the notification. Play the whole new MP4. Check the picture, sound, order, length and unchanged original. Try generating a preview proxy in the background too. Notifications should not show file or project names.
 4. In Android **Settings → Apps → FossEdit (test) → Notifications**, switch notifications off. Export again. Check for the in-app notice, press Home, return and try **Cancel**. Restore your preferred notification setting.

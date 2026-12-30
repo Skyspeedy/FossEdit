@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Android 15 emulator checks passed for stages 2, 3, 4 and 5A. Skip 5B #9 due to a stuck cancellation panel; testing a fix. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Android 15 emulator checks passed for stages 2, 3, 4 and 5A. Signed 5B #10 fixes the #9 cancellation regression in JVM tests. Device checks pending. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -33,7 +33,7 @@
 | 3 | Autosave/full projects/storage/backup/relink | Signed #5 verified; emulator storage test passed; phone tests pending |
 | 4 | Proxies; normal exports from originals | Signed #6 verified; Android 15 emulator passed, phone checks pending |
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
-| 5B | Background export, notifications and interruption handling | #9 cancellation failed on emulator; fix in progress |
+| 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified, device checks pending |
 | 5C | Protected recovery choices after proxies | Follows 5B |
 | 6 | Transforms/time edits/transitions | Not started |
 | 7 | Audio/sound effects/manual bleep | Not started |
@@ -294,3 +294,8 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - Prepared the #8 → #9 `background` suite. Local synthetic controls verified foreground type recognition, cleanup failure detection and restoration of a temporary timeout on test failure. A doubled FFmpeg control had 384 frames and retained the one-pixel detail at 2 and 10 seconds. App results require the emulator run.
 - [Android 15 #8 → #9](https://github.com/Skyspeedy/FossEdit/actions/runs/52841921326), harness `89baf435eb35942305735ba59e689f9a384e33fa`: denying notifications still allowed an export, Home and a running media-processing foreground service. **Failed** after the in-app Cancel tap: the progress panel stayed on Stopping safely. No cleanup, notification-cancel, force-stop, timeout or completion pass claimed.
 - Reproduced in a JVM test using the pinned coroutines 1.10.2: the cleanup write ran but the cancelled coroutine never reached the service-release callback. A combined non-cancellable context and dispatcher switch still checks cancellation when returning to the editor. Nest the I/O switch inside the non-cancellable scope, and warn if clearing the status fails.
+
+### Stage 5B build #10 — 2026-12-30
+
+- [Manual run #10](https://github.com/Skyspeedy/FossEdit/actions/runs/52844829166) passed on the standard hosted runner, source `ed334418f5d9e82275afb0e3030ffc936897e4f4`. [Download 5B #10](https://github.com/Skyspeedy/FossEdit/actions/runs/52844829166/artifacts/18278304390) (expires 2027-01-13 21:40 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52844829166/artifacts/18278419283): **77 tests passed**, none failed or ignored. Lint: 0 errors, 38 warnings and 2 hints. Local API 36 compile, resource linking, 318 string references and all 77 tests passed, including return from cancelled cleanup for both successful and failed writes.
+- Verified distribution, checksum, licenses, source, package `org.fossedit.app.debug`, version **20010**, pinned v2/v3 signer and foreground types. APK **15,493,552 bytes**, SHA-256 `1563cddf747ec2164df9d19fc30c58491a08e0d8d4c24dfdfd491bdf73596e66`. The background test now checks #8 → #10 against the same assertions as #9.
