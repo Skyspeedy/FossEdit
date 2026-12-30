@@ -19,6 +19,7 @@ BUILDS = [
     (3, '2B', 52801387248, 'f3bd79b38a16152f6d5026cc78da4aed507c5f70a3aec2a8521725bf4d83fc70'),
     (4, '2C', 52806027797, 'ab6f8f77e5d02cdea251cedde8f0081920c9e70a2604647e480a5c55a2b1a400'),
     (5, '3', 52816793222, 'f0b3a395828e6c90763d3088467364a50fbc60df8de6469dd7851ca4eae153ec'),
+    (6, '4', 52821956874, '0434586720675eaaee9ffb1fe4ace7b9e28bf4f7f6ed7a03731800b892af4b5d'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -107,7 +108,9 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
         if any(n.get('text') == 'Could not complete this action' for n in rows):
             for reason in ['Could not make this backup', 'Could not restore this backup', 'The selected video',
                            'This file does not match', 'Could not copy', 'The cache size changed', 'Not enough local storage',
-                           'Preview stopped', 'This phone could not export', 'The temporary MP4', 'Could not save the change']:
+                           'Preview stopped', 'This phone could not export', 'The temporary MP4', 'Could not save the change',
+                           'Could not create a smaller preview', 'The original changed', 'The preview copy is unavailable',
+                           'The preview copies do not fit']:
                 if any(n.get('text', '').startswith(reason) for n in rows):
                     print('Error category:', reason)
             raise RuntimeError('FossEdit displayed an error during ' + pattern)
@@ -116,7 +119,8 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'Undo', 'Redo', 'Duplicate', 'Start', 'End', 'Preview', 'History', 'Check videos',
                    'Audio peaks unavailable', 'No audio track', 'Export a new MP4', 'Dismiss', 'Select original',
                    'Relink video', 'Restore backup', 'Back up project', 'Include full videos', 'Include undo and redo',
-                   'Free up space', 'Linked video unavailable', 'Save', 'SAVE', 'Cancel', 'Duplicate project'}
+                   'Free up space', 'Linked video unavailable', 'Save', 'SAVE', 'Cancel', 'Duplicate project', 'Original',
+                   'Use low-resolution proxies', 'Pause proxy creation', 'Resume proxy creation', 'Pause'}
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
     return False
@@ -145,11 +149,27 @@ def select_file(name):
         tap(name)
 
 
-def import_chart(root, number, size='640x360'):
-    source = root / MOVIE
-    invoke('ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', f'testsrc2=size={size}:rate=24',
+def generate_chart(source, size):
+    chart = f'testsrc2=size={size}:rate=24'
+    if size == '1280x720':
+        # One-pixel alternating vertical bars vanish on a 2:1 downscale, even if later upscaled.
+        chart += '[base];color=black:size=256x160:rate=24,drawgrid=w=2:h=160:t=1:c=white[bars];[base][bars]overlay=32:32'
+    invoke('ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', chart,
            '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '8', '-threads', '2', '-c:v', 'libx264',
            '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', source)
+
+
+def bar_contrast(file, seconds):
+    patch = sp.check_output(['ffmpeg', '-v', 'error', '-ss', str(seconds), '-i', file, '-vf',
+                             'crop=128:64:64:64,format=gray', '-frames:v', '1', '-threads', '1', '-f', 'rawvideo', '-'])
+    if len(patch) != 128 * 64:
+        raise RuntimeError('Could not decode chart detail')
+    return abs(sum(patch[::2]) - sum(patch[1::2])) * 2 / len(patch)
+
+
+def import_chart(root, number, size='640x360'):
+    source = root / MOVIE
+    generate_chart(source, size)
     install(root, number)
     # The launcher can be ready before shared storage is mounted on the first boot.
     adb('shell', 'until [ -d /sdcard/Android ]; do sleep 1; done', timeout=90)
@@ -224,6 +244,10 @@ def check_export(root, source, original, size='640x360'):
                         '-of', 'csv=s=x:p=0', exported)
     if dimensions != size:
         raise RuntimeError('Unexpected exported dimensions')
+    if size == '1280x720':
+        if min(bar_contrast(exported, t) for t in (2, 10)) < 100:
+            raise RuntimeError('Export lost the original one-pixel chart detail')
+        print('PASS: full-resolution one-pixel detail survived in both exported clips')
     invoke('ffmpeg', '-v', 'error', '-xerror', '-i', exported, '-map', '0:v:0', '-map', '0:a:0', '-f', 'null', '-')
     print('PASS: separate 16-second export has decodable video and audio at', size)
     if shell('sha256sum', original).split()[0] != hashlib.sha256(source.read_bytes()).hexdigest():
@@ -310,6 +334,79 @@ def check_storage(root, number):
     print('PASS: deleted only the restored project, relinked the original project and redid the duplicate')
 
 
+def check_proxies(root, number):
+    source = import_chart(root, 5, '1280x720')
+    if bar_contrast(source, 2) < 200:
+        raise RuntimeError('Invalid source chart')
+    tap('Duplicate')
+    locate('Clip 2 of 2')
+    tap('Undo')
+    locate('Clip 1 of 1')
+    install(root, number)
+    locate('Clip 1 of 1')
+    locate('Audio peaks near the playhead')
+    tap('Preview')
+    locate('Original')
+    tap('Use low-resolution proxies')
+    active = 'Proxy preview · 640 × 360'
+    locate(active, timeout=150)
+    locate('Audio peaks near the playhead')
+    tap('Play')
+    locate(r'Pause|0:0[1-8]\.\d{3} / 0:08\.\d{3}')
+    tap('Pause', timeout=4, required=False)
+    locate('Play')
+    tap('Redo')
+    locate('Clip 2 of 2')
+    locate(active)
+    print('PASS: 720p project resumed with Redo, generated and played the 360p preview')
+    tap('Preview')
+    tap('Original')
+    locate('Audio peaks near the playhead')
+    if locate(active, timeout=2, required=False):
+        raise RuntimeError('Preview selection did not reset')
+    tap('Preview')
+    tap('Use low-resolution proxies')
+    locate(active, timeout=150)
+    locate('Audio peaks near the playhead')
+    check_export(root, source, DEVICE_MOVIE, '1280x720')
+    tap('Dismiss')
+    locate(active)
+    # Move the generated chart outside the document provider while a proxy exists.
+    retained = '/data/local/tmp/RetainedChart.mp4'
+    shell('mv', DEVICE_MOVIE, retained)
+    if not tap('Check videos', timeout=5, required=False):
+        shell('input', 'swipe', 1010, 2060, 1010, 900, 350)
+        tap('Check videos')
+    locate('The preview copy is unavailable.*|Linked video unavailable')
+    if any(n.get('text', '').startswith('The preview copy is unavailable') for n in ui()):
+        tap('Dismiss')
+    locate('Linked video unavailable')
+    locate('Relink video')
+    buttons = [n for n in ui() if n.get('clickable') == 'true' and any(
+        t.get('text') == 'Export a new MP4' for t in n.iter('node'))]
+    if any(n.get('enabled') == 'true' for n in buttons):
+        raise RuntimeError('Export unexpectedly available with missing original')
+    print('PASS: a cached preview did not hide a missing original')
+    project_action('Free up space')
+    locate('Thumbnails and peaks: .*Preview proxies: .*?[1-9].*')
+    tap('Free up space', bottom=True)
+    locate('Removed .* of rebuildable preview data\\.')
+    tap('Dismiss')
+    moved = '/sdcard/Download/RestoredChart.mp4'
+    shell('mv', retained, moved)
+    shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + moved)
+    tap('Relink video')
+    tap('FossEditChart.*')
+    tap('Relink video', bottom=True)
+    select_file(r'RestoredChart(?:\.mp4)?')
+    locate('Audio peaks near the playhead')
+    tap('Undo')
+    locate('Clip 1 of 1')
+    if shell('sha256sum', moved).split()[0] != hashlib.sha256(source.read_bytes()).hexdigest():
+        raise RuntimeError('Chart bytes changed')
+    print('PASS: cleared cache, relinked original and undid duplicate without losing footage')
+
+
 def main():
     if (os.getenv('GITHUB_ACTIONS'), os.getenv('GITHUB_REPOSITORY'), os.getenv('GITHUB_REF'),
             os.getenv('GITHUB_EVENT_NAME')) != ('true', REPO, 'refs/heads/main', 'workflow_dispatch'):
@@ -317,7 +414,7 @@ def main():
     root = Path(os.environ['RUNNER_TEMP']) / 'fossedit-update'
     sdk = Path(os.environ['ANDROID_HOME'])
     suite = os.environ['FOSSEDIT_SUITE']
-    builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5]}[suite]
+    builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6]}[suite]
     if len(builds) != (4 if suite == 'timeline' else 2):
         sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:
@@ -348,8 +445,10 @@ def main():
                 raise
             if suite == 'timeline':
                 check_updates(root)
-            else:
+            elif suite == 'storage':
                 check_storage(root, builds[-1][0])
+            else:
+                check_proxies(root, builds[-1][0])
         finally:
             emulator.terminate()
             try:

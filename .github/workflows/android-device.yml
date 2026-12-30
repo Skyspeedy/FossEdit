@@ -8,10 +8,11 @@ on:
         description: "Which signed update path to check"
         required: true
         type: choice
-        default: storage
+        default: proxies
         options:
           - timeline
           - storage
+          - proxies
       confirm_device_test:
         description: "Install the verified test APKs on a temporary Android 15 emulator"
         required: true
