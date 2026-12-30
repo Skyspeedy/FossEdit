@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -68,6 +69,7 @@ import kotlinx.coroutines.withContext
 import org.fossedit.app.R
 import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.domain.ExportPolicy
+import org.fossedit.app.domain.Section
 import org.fossedit.app.domain.editWindow
 import org.fossedit.app.domain.timeAt
 import org.fossedit.app.model.EditorState
@@ -85,11 +87,13 @@ fun EditorScreen(
     onAction: (EditorAction) -> Unit,
     onImport: () -> Unit,
     onExport: () -> Unit,
-) {
+) = CompositionLocalProvider(LocalNavigation provides remember { Navigation() }) {
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8AD4C3), onPrimary = Color(0xFF00382F),
         primaryContainer = Color(0xFF205044), onPrimaryContainer = Color(0xFFB2F4DE),
         background = Color(0xFF101418), surface = Color(0xFF101418), surfaceVariant = Color(0xFF222C32))) {
         val project = state.project
+        val nav = LocalNavigation.current
+        LaunchedEffect(nav.target) { if (nav.target.isNotEmpty()) { delay(3000); nav.target = "" } }
         val editable = state.task == null && !state.trimming
         val canvas = project?.timeline?.spans?.firstOrNull()?.media
         val linked = state.unavailable.isEmpty()
@@ -106,16 +110,21 @@ fun EditorScreen(
                         Text(project?.title ?: stringResource(R.string.title), maxLines = 1,
                             overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                     }
+                    FindButton(Section.EDITOR, editable) { if (state.playing) onAction(EditorAction.SetPreviewPlaying(false)) }
                     ProjectMenu(state, editable, onAction)
                 }
                 if (canvas == null) {
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(if (project == null) R.string.intro else R.string.empty_preview),
                         style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = onImport, enabled = editable, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Button(onClick = onImport, enabled = editable, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).spotlight("media.import")) {
                         Text(stringResource(R.string.import_video))
                     }
-                    if (project == null) OpenProjects(state.projects, editable, onAction)
+                    if (project == null && state.projects.isNotEmpty()) {
+                        OutlinedButton(onClick = { nav.find = Section.PROJECTS }, enabled = editable, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.open_project))
+                        }
+                    }
                 } else if (linked) {
                     val description = stringResource(R.string.preview_description)
                     Box(Modifier.fillMaxWidth().height(204.dp).background(Color.Black), contentAlignment = Alignment.Center) {
@@ -128,6 +137,7 @@ fun EditorScreen(
                             update = { if (it.player !== player) it.player = player })
                     }
                     PreviewControls(state, onAction)
+                    PreviewStrip(state)
                 } else {
                     MissingSources(state, editable, onImport, onAction)
                 }
@@ -135,19 +145,23 @@ fun EditorScreen(
                     TimelinePanel(state, project, onAction, onImport)
                     if (canvas != null) {
                         Button(onClick = onExport, enabled = editable && linked && state.previewReady,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.export_mp4)) }
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).spotlight("export.mp4")) { Text(stringResource(R.string.export_mp4)) }
                         Text(stringResource(R.string.output_hint), style = MaterialTheme.typography.bodySmall)
-                        if (linked) OutlinedButton(onClick = { onAction(EditorAction.CheckSources) }, enabled = editable) {
+                        if (linked) OutlinedButton(onClick = { onAction(EditorAction.CheckSources) }, enabled = editable,
+                            modifier = Modifier.spotlight("project.check_sources")) {
                             Text(stringResource(R.string.check_links))
                         }
                     }
                 }
+                if (canvas == null || !linked) PreviewButton(state, onAction)
                 Text(stringResource(R.string.project_note), style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.privacy_warning), style = MaterialTheme.typography.bodySmall)
                 LegalNotice()
                 Spacer(Modifier.height(8.dp))
             }
         }
+        if (nav.panel == Panel.PREVIEW) PreviewDialog(state, onAction) { nav.panel = null }
+        nav.find?.let { FindDialog(it, state, onAction) }
         val task = state.task
         if (task != null) {
             // Avoid moving the timeline or flashing a modal on every short journal commit.
@@ -177,11 +191,12 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
     val seekLabel = stringResource(R.string.seek_description)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         OutlinedButton(onClick = { onAction(EditorAction.SetPreviewPlaying(!state.playing)) },
-            enabled = state.task == null && state.previewReady, modifier = Modifier.sizeIn(minHeight = 48.dp)) {
+            enabled = state.task == null && state.previewReady, modifier = Modifier.sizeIn(minHeight = 48.dp).spotlight("preview.set_playing")) {
             Text(stringResource(if (state.playing) R.string.pause else R.string.play))
         }
         Text(stringResource(R.string.position_text, preciseTime(position), preciseTime(duration)),
             modifier = Modifier.weight(1f))
+        PreviewButton(state, onAction)
     }
     if (state.zoom > 1) {
         Text(stringResource(R.string.visible_range, state.zoom, preciseTime(window.first), preciseTime(window.last)),
@@ -217,7 +232,7 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
         },
         onValueChangeFinished = { heldRange = null },
         enabled = state.task == null && !state.trimming && (state.previewReady || heldRange != null),
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekLabel; stateDescription = positionLabel },
+        modifier = Modifier.fillMaxWidth().spotlight("preview.seek").semantics { contentDescription = seekLabel; stateDescription = positionLabel },
     )
 }
 
@@ -233,6 +248,7 @@ private fun TaskPanel(task: TaskProgress, startedMs: Long, cancel: () -> Unit) {
                 TaskStep.READING -> R.string.step_reading
                 TaskStep.PREPARING -> R.string.step_preparing
                 TaskStep.EXPORTING -> R.string.step_exporting
+                TaskStep.RETRY_ENCODER -> R.string.step_retry_encoder
                 TaskStep.CHECKING -> R.string.step_checking
                 TaskStep.SAVING -> R.string.step_saving
                 TaskStep.FINISHING -> R.string.step_finishing
@@ -311,23 +327,26 @@ private fun messageText(message: UserMessage): String {
 
 @Composable
 private fun LegalNotice() {
-    var visible by remember { mutableStateOf(false) }
+    val nav = LocalNavigation.current
     var text by remember { mutableStateOf("") }
     val context = LocalContext.current
     Text(stringResource(R.string.legal_summary), style = MaterialTheme.typography.bodySmall)
-    TextButton(onClick = { visible = true }, modifier = Modifier.sizeIn(minHeight = 48.dp)) {
+    TextButton(onClick = { nav.panel = Panel.LEGAL }, modifier = Modifier.sizeIn(minHeight = 48.dp)) {
         Text(stringResource(R.string.licenses))
     }
-    if (visible) {
-        LaunchedEffect(Unit) {
+    if (nav.panel == Panel.LEGAL) {
+        var file by remember { mutableStateOf(notices[nav.target]) }
+        LaunchedEffect(nav.target) { notices[nav.target]?.let { file = it } }
+        LaunchedEffect(file) {
             text = withContext(Dispatchers.IO) {
-                listOf("NOTICE.md", "LICENSE", "APACHE-2.0.txt").joinToString("\n\n") { name ->
+                (file?.let(::listOf) ?: notices.values).joinToString("\n\n") { name ->
                     context.assets.open(name).bufferedReader().use { it.readText() }
                 }
             }
         }
-        AlertDialog(onDismissRequest = { visible = false }, title = { Text(stringResource(R.string.licenses)) },
-            text = { Text(text, modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = { visible = false }) { Text(stringResource(R.string.close)) } })
+        AlertDialog(onDismissRequest = { nav.panel = null }, title = { Text(file ?: stringResource(R.string.licenses)) },
+            text = { androidx.compose.runtime.key(file) { Text(text, modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) } },
+            dismissButton = { FindButton(Section.LEGAL) },
+            confirmButton = { TextButton(onClick = { nav.panel = null }) { Text(stringResource(R.string.close)) } })
     }
 }

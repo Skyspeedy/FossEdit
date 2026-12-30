@@ -4,6 +4,9 @@ package org.fossedit.app
 import android.app.Application
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
@@ -13,6 +16,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.ExoPlayer
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -23,19 +27,26 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.actions.Edge
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.ExportPolicy
 import org.fossedit.app.domain.Project
+import org.fossedit.app.domain.PreviewOptions
+import org.fossedit.app.domain.PreviewStatus
 import org.fossedit.app.domain.TaskControl
+import org.fossedit.app.domain.Usage
 import org.fossedit.app.media.MediaPlan
 import org.fossedit.app.media.Mp4Exporter
 import org.fossedit.app.media.ProjectLibrary
+import org.fossedit.app.media.PreviewEngine
 import org.fossedit.app.media.VideoInspector
 import org.fossedit.app.model.EditorState
 import org.fossedit.app.model.MediaFailure
@@ -59,8 +70,18 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private var cleared = false
     private var needsPrepare = false
     private var trimSource: LocalContentUri? = null
+    private val previewEngine = PreviewEngine(application)
+    private var effectPipeline = false
+    private var frameStart: Long? = null
+    private var metricsStart: Long? = null
+    private var counters: DecoderCounters? = null
+    private var dropped = 0
+    private var nextHeatCheck = 0L
+    private var probe: Job? = null
+    var player by mutableStateOf(newPlayer(application))
+        private set
 
-    val player: ExoPlayer = ExoPlayer.Builder(application,
+    private fun newPlayer(application: Application): ExoPlayer = ExoPlayer.Builder(application,
         DefaultRenderersFactory(application).setEnableDecoderFallback(true))
         .setUseLazyPreparation(true)
         .setUsePlatformDiagnostics(false)
@@ -70,8 +91,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             setHandleAudioBecomingNoisy(true)
             addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) metricsStart = SystemClock.elapsedRealtime() else samplePlayback()
                     mutableState.update { it.copy(playing = isPlaying) }
                 }
+
+                override fun onRenderedFirstFrame() { firstFrame() }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     mutableState.update {
@@ -81,6 +105,15 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    if (effectPipeline && !state.value.preview.fallback) {
+                        // Rebuild without a video graph: setting an empty effects list still uses the GPU path.
+                        val failed = this@apply
+                        viewModelScope.launch {
+                            yield()
+                            if (player === failed && !cleared) directPlayback()
+                        }
+                        return
+                    }
                     mutableState.update { it.copy(previewReady = false,
                         message = UserMessage(problem = Problem.PREVIEW, code = error.errorCode.toString())) }
                 }
@@ -89,13 +122,40 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         runTask(TaskStep.CLEANING, cancellable = false) {
-            val projects = withContext(Dispatchers.IO) { library.list() }
-            mutableState.update { it.copy(projects = projects) }
+            val (projects, usage, options) = withContext(Dispatchers.IO) {
+                val settings = application.getSharedPreferences("editor", 0)
+                val side = settings.getInt("side", -1).takeIf { it in PreviewOptions.sides }
+                val rate = settings.getInt("rate", -1).takeIf { it in PreviewOptions.rates }
+                Triple(library.list(), Usage.parse(settings.getString("recents", "").orEmpty()),
+                    PreviewOptions(side, rate, settings.getBoolean("tiles", true)))
+            }
+            mutableState.update { it.copy(projects = projects, usage = usage, preview = PreviewStatus(options).applyQuality()) }
+            viewModelScope.launch(Dispatchers.IO) {
+                val settings = application.getSharedPreferences("editor", 0)
+                state.map { it.usage to it.preview.options }.distinctUntilChanged().collect { (recent, prefs) ->
+                    settings.edit().putString("recents", recent.keys.joinToString(" "))
+                        .putInt("side", prefs.side ?: -1).putInt("rate", prefs.rate ?: -1).putBoolean("tiles", prefs.cache).apply()
+                }
+            }
             if (exporter.cleanInterrupted()) UserMessage(cleaned = true) else null
         }
         viewModelScope.launch {
             while (isActive) {
-                if (visible && player.isPlaying) updatePlayhead()
+                if (visible && player.isPlaying) {
+                    updatePlayhead()
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - (metricsStart ?: now) >= 1000) {
+                        val lost = samplePlayback()
+                        metricsStart = now
+                        val hot = if (now >= nextHeatCheck) {
+                            nextHeatCheck = now + 3000
+                            withContext(Dispatchers.IO) { previewEngine.hot() }
+                        } else false
+                        if ((hot || lost >= 3) && !state.value.preview.limited && player.isPlaying) {
+                            changePreview(state.value.preview.copy(limited = true))
+                        }
+                    }
+                }
                 delay(100)
             }
         }
@@ -110,6 +170,23 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             action !is EditorAction.PreviewRoll && action !is EditorAction.Roll &&
             action != EditorAction.CancelTrim) return
         when (action) {
+            is EditorAction.Visit -> rememberUse(action.key)
+            is EditorAction.SelectClip -> rememberUse("clip.${action.id}", action.name)
+            is EditorAction.PreviewRoll, is EditorAction.PreviewTrim, EditorAction.CancelTrim,
+            EditorAction.CancelTask, EditorAction.DismissMessage, EditorAction.ClearUsage -> Unit
+            else -> if (action.name != current.usage.keys.firstOrNull()) rememberUse(action.name)
+        }
+        when (action) {
+            is EditorAction.Visit -> Unit
+            EditorAction.ClearUsage -> mutableState.update { it.copy(usage = Usage()) }
+            is EditorAction.SetPreview -> {
+                val options = current.preview.options
+                if (options.side != action.options.side) rememberUse("preview.quality")
+                if (options.rate != action.options.rate) rememberUse("preview.rate")
+                if (options.cache != action.options.cache) rememberUse("preview.cache")
+                changePreview(current.preview.copy(options = action.options, fallback = false))
+            }
+            EditorAction.MeasurePreview -> changePreview(current.preview.copy(probe = null, limited = false, fallback = false), true)
             is EditorAction.NewProject -> runTask(TaskStep.WRITING_EDIT, false) {
                 val next = Project(action.title.trim())
                 save(null, next)
@@ -127,6 +204,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 val project = withContext(Dispatchers.IO) { library.open(action.id) }
                 val missing = checkSources(project)
                 load(project, missing, 0)
+                rememberUse("project.${project.id}")
                 null
             }
             EditorAction.CheckSources -> runTask(TaskStep.CHECKING_LINKS) {
@@ -214,6 +292,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun rememberUse(vararg keys: String) {
+        mutableState.update { it.copy(usage = it.usage.touch(*keys)) }
+    }
+
     private suspend fun checkSources(project: Project): Set<LocalContentUri> = withContext(Dispatchers.IO) {
         updateProgress(TaskProgress(TaskStep.CHECKING_LINKS))
         library.invalidLinks(project) { fraction -> updateProgress(TaskProgress(TaskStep.CHECKING_LINKS, fraction)) }
@@ -222,6 +304,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun save(old: Project?, next: Project, media: VideoInfo? = null) {
         val synced = withContext(NonCancellable + Dispatchers.IO) { library.commit(old, next, media) }
         if (!synced) report(Problem.PROJECT_SYNC)
+        rememberUse("project.${next.id}")
         mutableState.update { state -> state.copy(projects = listOf(next.entry) + state.projects.filterNot { it.id == next.id }) }
     }
 
@@ -256,8 +339,76 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun load(project: Project, missing: Set<LocalContentUri>, timeMs: Long) {
         needsPrepare = true
+        probe?.cancel()
         mutableState.update { it.copy(project = project, unavailable = missing, previewReady = false,
+            preview = if (it.project?.id != project.id) PreviewStatus(it.preview.options).applyQuality() else it.preview,
             positionMs = timeMs, selectedId = project.timeline.clipAt(timeMs)?.id, trimming = false) }
+    }
+
+    private fun heapMiB(): Long = Runtime.getRuntime().let { (it.totalMemory() - it.freeMemory()) shr 20 }
+
+    private fun firstFrame() {
+        val start = frameStart ?: return
+        frameStart = null
+        if (!visible || state.value.trimming || state.value.task != null || cleared) return
+        val latency = (SystemClock.elapsedRealtime() - start).coerceAtLeast(0)
+        val preview = state.value.preview
+        val sample = preview.sample.copy(firstFrameMs = latency, heapMiB = heapMiB())
+        mutableState.update { it.copy(preview = preview.copy(sample = sample)) }
+        if (preview.probe != null) return
+        val format = player.videoFormat
+        probe?.cancel()
+        probe = viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { previewEngine.probe(format, latency) }.getOrNull() }
+                ?: return@launch
+            if (!cleared && visible && state.value.task == null && !state.value.trimming) {
+                changePreview(state.value.preview.copy(probe = result))
+            }
+        }
+    }
+
+    private fun samplePlayback(): Int {
+        val start = metricsStart ?: return 0
+        metricsStart = null
+        val current = player.videoDecoderCounters
+        current?.ensureUpdated()
+        val count = current?.droppedBufferCount ?: 0
+        val lost = (count - if (counters === current) dropped else 0).coerceAtLeast(0)
+        counters = current
+        dropped = count
+        val elapsed = SystemClock.elapsedRealtime() - start
+        mutableState.update { state ->
+            val p = state.preview
+            state.copy(preview = p.copy(sample = p.sample.copy(heapMiB = heapMiB(), drops = p.sample.drops + lost,
+                playMs = p.sample.playMs + elapsed)))
+        }
+        return lost
+    }
+
+    private fun changePreview(next: PreviewStatus, reset: Boolean = false) {
+        val current = state.value.preview
+        val resume = player.isPlaying
+        val rebuild = reset || current.quality != next.quality
+        if (rebuild) {
+            updatePlayhead()
+            player.pause()
+            counters = null
+            dropped = 0
+        }
+        mutableState.update { it.copy(preview = next.copy(sample = it.preview.sample).applyQuality(reset)) }
+        if (rebuild) {
+            needsPrepare = true
+            if (visible && state.value.task == null && !state.value.trimming) {
+                preparePreview()
+                if (resume && player.mediaItemCount > 0) player.play()
+            }
+        }
+    }
+
+    private fun directPlayback() {
+        mutableState.update { it.copy(preview = it.preview.copy(fallback = true).applyQuality(), trimming = false) }
+        needsPrepare = true
+        if (visible && state.value.task == null) preparePreview()
     }
 
     private fun updatePlayhead() {
@@ -288,6 +439,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun previewFrame(source: LocalContentUri, time: Long) {
+        frameStart = null
         if (trimSource != source) {
             player.pause()
             trimSource = source
@@ -303,6 +455,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onEditorHidden() {
         visible = false
+        probe?.cancel()
+        frameStart = null
         player.pause()
         updatePlayhead()
         player.stop()
@@ -316,6 +470,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun preparePreview() {
+        probe?.cancel()
         needsPrepare = false
         trimSource = null
         mutableState.update { it.copy(trimming = false, previewReady = false) }
@@ -327,10 +482,19 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         if (timeline.spans.isEmpty() || current.unavailable.isNotEmpty() || !visible) return
         val position = timeline.position(current.positionMs)
         try {
+            val quality = current.preview.quality
+            if (effectPipeline != quality.effects) {
+                val old = player
+                player = newPlayer(getApplication())
+                old.release()
+                effectPipeline = quality.effects
+            }
+            if (effectPipeline) player.setVideoEffects(previewEngine.effects(quality, timeline))
             player.setMediaItems(MediaPlan(timeline).items, position.index, position.localMs)
+            frameStart = SystemClock.elapsedRealtime()
             player.prepare()
         } catch (_: Exception) {
-            report(Problem.READ_VIDEO)
+            if (effectPipeline && !current.preview.fallback) directPlayback() else report(Problem.READ_VIDEO)
         }
     }
 

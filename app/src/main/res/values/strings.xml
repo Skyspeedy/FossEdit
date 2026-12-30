@@ -3,7 +3,7 @@
 <resources>
     <string name="app_name">FossEdit (test)</string>
     <string name="title">FossEdit</string>
-    <string name="stage_label">FossEdit · 2B test · %1$d</string>
+    <string name="stage_label">FossEdit · 2C test · %1$d</string>
     <string name="intro">Import a local video to start a project, or open one from this phone. Your originals stay unchanged.</string>
     <string name="import_video">Import video</string>
     <string name="export_mp4">Export a new MP4</string>
@@ -22,6 +22,7 @@
     <string name="step_reading">Reading video</string>
     <string name="step_preparing">Preparing export</string>
     <string name="step_exporting">Exporting MP4</string>
+    <string name="step_retry_encoder">Retrying export with a software encoder at the same settings</string>
     <string name="step_checking">Checking MP4</string>
     <string name="step_saving">Saving new file</string>
     <string name="step_finishing">Finishing save</string>

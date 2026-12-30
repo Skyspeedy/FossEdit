@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="editor">Editor</string>
+    <string name="clips">Clips</string>
+    <string name="find">Find</string>
+    <string name="find_here">Search here</string>
+    <string name="find_everywhere">Search all of FossEdit</string>
+    <string name="find_clips_title">Find clips</string>
+    <string name="whole_app">Whole app</string>
+    <string name="last_used">Last used</string>
+    <string name="alphabetical">A – Z</string>
+    <string name="clear_usage">Clear recent use on this phone</string>
+    <string name="searching">Searching…</string>
+    <string name="no_results">No matches. Try another word or search the whole app.</string>
+    <!-- Related words, including translated search names. Always index localized labels too. -->
+    <string name="find_new">create start blank nuevo crear proyecto</string>
+    <string name="find_save">rename title guardar nombre proyecto</string>
+    <string name="find_open">load saved projects library abrir proyectos</string>
+    <string name="find_import">file media add movie original importar añadir vídeo</string>
+    <string name="find_preview">settings quality lag automatic performance cache resolution fps ajustes vista previa</string>
+    <string name="find_quality">resolution pixels GPU auto manual calidad resolución</string>
+    <string name="find_rate">frames per second FPS speed automatic fotogramas</string>
+    <string name="find_cache">waveform audio peaks thumbnails miniaturas caché</string>
+    <string name="find_measure">lag memory RAM dropped frames heat speed benchmark rendimiento</string>
+    <string name="find_legal">about copyright GPL source code licenses privacy licencias código</string>
+    <string name="find_history">journal changes limit undo redo clear historial</string>
+    <string name="find_undo">back revert restore deshacer</string>
+    <string name="find_redo">forward again rehacer</string>
+    <string name="find_clips">select media files timeline buscar clips</string>
+    <string name="find_zoom">magnify scale ruler time precision acercar ampliar</string>
+    <string name="find_snap">magnet align imán ajustar</string>
+    <string name="find_split">cut divide separate slice cortar dividir</string>
+    <string name="find_delete">remove erase quitar borrar eliminar</string>
+    <string name="find_move">move earlier later arrange swap mover reordenar</string>
+    <string name="find_check">original missing files access restore comprobar archivos</string>
+    <string name="find_trim">cut shorten extend handles start end recortar cortar inicio fin</string>
+    <string name="find_join">merge group combine append unir combinar</string>
+    <string name="find_duplicate">copy repeat duplicar copiar</string>
+    <string name="find_roll">junction boundary rolling cut mover corte</string>
+    <string name="find_play">pause resume preview reproducir pausa</string>
+    <string name="find_seek">scrub playhead time seek posición tiempo</string>
+    <string name="find_export">save video render output publish movie exportar guardar vídeo</string>
+</resources>

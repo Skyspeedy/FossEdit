@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="preview_settings">Preview</string>
+    <string name="preview_hint">Preview only. The original video still has to decode. Auto uses the first frame, memory, storage and decoder support. Manual choices override Auto. Export quality stays the same.</string>
+    <string name="preview_quality">Short side limit (pixels)</string>
+    <string name="preview_rate">Frame rate target (fps)</string>
+    <string name="preview_cache">Thumbnails and waveforms</string>
+    <string name="cache_hint">Build a small preview near the playhead when paused. Up to 8 MiB in the local cache, less when space is low.</string>
+    <string name="preview_direct">Preview effects unavailable. Using direct playback for this project. Change preview settings to retry.</string>
+    <string name="preview_limited">Heat or dropped frames detected. Auto targets a lighter preview.</string>
+    <string name="automatic">Auto</string>
+    <string name="original">Source</string>
+    <string name="in_use">Current targets: %1$s</string>
+    <string name="effective_quality">Pixels: %1$s · FPS: %2$s</string>
+    <string name="measurements">Playback measurements</string>
+    <string name="before">Before</string>
+    <string name="current">Now</string>
+    <string name="lag_memory">First frame: %1$d ms · App heap: %2$d MiB</string>
+    <string name="drop_sample">Decoder drops: %1$d · Played: %2$s</string>
+    <string name="play_to_measure">Play a section to measure dropped frames.</string>
+    <string name="no_measurement">No frame measured yet.</string>
+    <string name="measurement_hint">Compare the same section for the same time. Lag is from preparation to first frame. Memory is the managed heap, excluding native and GPU memory. Intentional frame skipping is separate from decoder drops.</string>
+    <string name="measure_again">Start a new measurement</string>
+    <string name="tile_loading">Preparing the nearby thumbnail and audio peaks…</string>
+    <string name="tile_paused">Thumbnail and audio analysis paused</string>
+    <string name="tile_unavailable">Nearby preview unavailable</string>
+    <string name="tile_range">%1$s – %2$s</string>
+    <string name="wave_unavailable">Audio peaks unavailable</string>
+    <string name="no_audio">No audio track</string>
+    <string name="waveform">Audio peaks near the playhead</string>
+</resources>

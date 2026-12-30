@@ -2,6 +2,7 @@
 package org.fossedit.app.actions
 
 import java.net.URI
+import org.fossedit.app.domain.PreviewOptions
 
 /** A local provider grant, not a path to overwrite or a network URL. */
 @JvmInline
@@ -39,6 +40,10 @@ sealed interface EditorAction {
     data class SaveProject(val title: String) : EditorAction { override val name = "project.save" }
     data class OpenProject(val id: String) : EditorAction { override val name = "project.open" }
     data object CheckSources : EditorAction { override val name = "project.check_sources" }
+    data class Visit(val key: String) : EditorAction { override val name = "search.visit" }
+    data object ClearUsage : EditorAction { override val name = "search.clear_usage" }
+    data class SetPreview(val options: PreviewOptions) : EditorAction { override val name = "preview.options" }
+    data object MeasurePreview : EditorAction { override val name = "preview.measure" }
     data class SelectClip(val id: String) : EditorAction { override val name = "timeline.select" }
     data class PreviewTrim(val id: String, val edge: Edge, val sourceMs: Long) : EditorAction {
         override val name = "timeline.preview_trim"

@@ -8,6 +8,7 @@ Public source location: https://github.com/Skyspeedy/FossEdit (created after the
 
 - AndroidX Activity, Lifecycle, Compose and support libraries: Copyright the Android Open Source Project / respective AndroidX authors; Apache License 2.0. Source: https://android.googlesource.com/platform/frameworks/support/
 - AndroidX Media3 (ExoPlayer, UI, Transformer, Effect and dependencies): Copyright the Android Open Source Project / ExoPlayer contributors; Apache License 2.0. Source: https://github.com/androidx/media
+- Guava (Media3 encoder list interface): Copyright Google LLC and contributors; Apache License 2.0. Source: https://github.com/google/guava
 - Kotlin standard library: Copyright JetBrains s.r.o. and Kotlin Programming Language contributors; Apache License 2.0. Source: https://github.com/JetBrains/kotlin
 - kotlinx.coroutines: Copyright JetBrains s.r.o. and Kotlin Programming Language contributors; Apache License 2.0. Source: https://github.com/Kotlin/kotlinx.coroutines
 

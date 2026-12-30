@@ -66,6 +66,7 @@ import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.domain.Clip
 import org.fossedit.app.domain.ExportPolicy
 import org.fossedit.app.domain.Project
+import org.fossedit.app.domain.Section
 import org.fossedit.app.domain.Junction
 import org.fossedit.app.domain.editWindow
 import org.fossedit.app.domain.snap
@@ -77,14 +78,14 @@ internal fun preciseTime(ms: Long) = ExportPolicy.formatTime(ms) + "." + (ms % 1
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TimelinePanel(state: EditorState, project: Project, onAction: (EditorAction) -> Unit, onImport: () -> Unit) {
-    var history by remember(project.id) { mutableStateOf(false) }
+    val nav = LocalNavigation.current
     val enabled = state.task == null && !state.trimming
     val linked = state.unavailable.isEmpty()
     val current = state.selected
     val index = if (current != null) project.index(current.id) else -1
     if (current != null) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.spotlight("timeline.set_zoom"), verticalAlignment = Alignment.CenterVertically) {
                 val less = stringResource(R.string.zoom_out)
                 val more = stringResource(R.string.zoom_in)
                 TextButton(onClick = { onAction(EditorAction.SetZoom(state.zoom / 2)) },
@@ -97,7 +98,8 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
                     Text("+", style = MaterialTheme.typography.titleLarge)
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FindButton(Section.CLIPS, enabled) { if (state.playing) onAction(EditorAction.SetPreviewPlaying(false)) }
+            Row(Modifier.spotlight("timeline.set_snapping"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val snapping = stringResource(R.string.snapping)
                 Text(snapping)
                 Switch(checked = state.snapping, enabled = enabled, onCheckedChange = { onAction(EditorAction.SetSnapping(it)) },
@@ -107,26 +109,26 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
         ClipStrip(state, project, index, enabled, onAction)
     }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        if (current != null && linked) TextButton(onClick = onImport, enabled = enabled) {
+        if (current != null && linked) TextButton(onClick = onImport, enabled = enabled, modifier = Modifier.spotlight("media.import")) {
             Text(stringResource(R.string.add_video))
         }
-        TextButton(onClick = { onAction(EditorAction.Undo) }, enabled = enabled && project.canUndo) {
+        TextButton(onClick = { onAction(EditorAction.Undo) }, enabled = enabled && project.canUndo, modifier = Modifier.spotlight("history.undo")) {
             Text(stringResource(R.string.undo))
         }
-        TextButton(onClick = { onAction(EditorAction.Redo) }, enabled = enabled && project.canRedo) {
+        TextButton(onClick = { onAction(EditorAction.Redo) }, enabled = enabled && project.canRedo, modifier = Modifier.spotlight("history.redo")) {
             Text(stringResource(R.string.redo))
         }
         TextButton(onClick = {
             if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
-            history = true
+            nav.panel = Panel.HISTORY
         }, enabled = enabled) { Text(stringResource(R.string.history)) }
     }
-    if (history) HistoryDialog(project, onAction) { history = false }
+    if (nav.panel == Panel.HISTORY) HistoryDialog(project, onAction) { nav.panel = null }
     if (current == null) return
     Text(stringResource(R.string.clip_number, index + 1, project.clips.size),
         color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     if (linked) {
-        Column {
+        Column(Modifier.spotlight("timeline.trim")) {
             TrimHandle(current, Edge.START, state, project, onAction)
             TrimHandle(current, Edge.END, state, project, onAction)
         }
@@ -135,17 +137,21 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
     val offset = state.positionMs - project.timeline.startMs(index)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { onAction(EditorAction.Split(current.id, offset)) },
+            modifier = Modifier.spotlight("timeline.split"),
             enabled = enabled && !state.playing && offset in 1 until current.lengthMs) { Text(stringResource(R.string.split)) }
         OutlinedButton(onClick = { onAction(EditorAction.Join(current.id)) },
+            modifier = Modifier.spotlight("timeline.join_next"),
             enabled = enabled && linked && index < project.clips.lastIndex) { Text(stringResource(R.string.join_next)) }
-        OutlinedButton(onClick = { onAction(EditorAction.Duplicate(current.id)) }, enabled = enabled && linked) {
+        OutlinedButton(onClick = { onAction(EditorAction.Duplicate(current.id)) }, enabled = enabled && linked,
+            modifier = Modifier.spotlight("timeline.duplicate")) {
             Text(stringResource(R.string.duplicate))
         }
-        TextButton(onClick = { onAction(EditorAction.Delete(current.id)) }, enabled = enabled) {
+        TextButton(onClick = { onAction(EditorAction.Delete(current.id)) }, enabled = enabled, modifier = Modifier.spotlight("timeline.delete")) {
             Text(stringResource(R.string.delete_clip), color = MaterialTheme.colorScheme.error)
         }
         if (project.clips.size > 1) {
-            TextButton(onClick = { onAction(EditorAction.Move(current.id, index - 1)) }, enabled = enabled && index > 0) {
+            TextButton(onClick = { onAction(EditorAction.Move(current.id, index - 1)) }, enabled = enabled && index > 0,
+                modifier = Modifier.spotlight("timeline.move")) {
                 Text(stringResource(R.string.move_earlier))
             }
             TextButton(onClick = { onAction(EditorAction.Move(current.id, index + 1)) },
@@ -167,6 +173,10 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
     var destination by remember(clips) { mutableIntStateOf(-1) }
     var finger by remember { mutableFloatStateOf(0f) }
     var chosenCut by remember(clips) { mutableIntStateOf(-1) }
+    val targetKey = LocalNavigation.current.target
+    LaunchedEffect(targetKey) {
+        if (targetKey == "timeline.roll" && clips.size > 1) chosenCut = selection.coerceIn(0, clips.lastIndex - 1)
+    }
     var shift by remember(clips) { mutableStateOf<Long?>(null) }
     val junction = remember(clips, chosenCut) {
         if (chosenCut in 0 until clips.lastIndex) project.timeline.junction(chosenCut) else null
@@ -215,7 +225,7 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
         }
     }
     LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth().pointerInput(clips, state.task == null, rtl, state.zoom, state.snapping, linked) {
+        modifier = Modifier.fillMaxWidth().spotlight("timeline.select").pointerInput(clips, state.task == null, rtl, state.zoom, state.snapping, linked) {
             if (state.task != null || clips.size < 2) return@pointerInput
             var rolling: Junction? = null
             var dragX = 0f
@@ -306,7 +316,8 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
     if (linked && junction != null) {
         val label = stringResource(R.string.adjust_cut, chosenCut + 1, chosenCut + 2)
         val at = preciseTime(junction.timeMs + (shift ?: 0L))
-        Text(stringResource(R.string.cut_position, label, at), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.cut_position, label, at), modifier = Modifier.spotlight("timeline.roll"),
+            style = MaterialTheme.typography.labelLarge)
         if (!junction.movable) Text(stringResource(R.string.cut_locked))
         else {
             val window = editWindow(junction.range, 0, state.zoom)

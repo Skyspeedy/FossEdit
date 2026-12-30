@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** **Two 2A test builds passed CI and downloaded APK verification.** 2B is implemented locally. No 2A or 2B phone-test result yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
+- **Phase:** 2A builds #1 and #2 and 2B build #3 passed CI and downloaded APK verification. 2C local implementation and checks underway. No stage-2 phone results yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -28,8 +28,8 @@
 | --- | --- | --- |
 | 1 | Import, preview, new MP4; named actions; progress/cancel/errors | **CI passed; user confirmed core phone checks on build #3** |
 | 2A | Stable test signer; projects, durable links, basic cuts and saved history | Signed builds #1 and #2 verified; phone update test pending |
-| 2B | Duplicate, zoom, snapping, rolling cuts | Local compile and 40 tests passed; hosted test build next |
-| 2C | Search, sorting, preview controls, caching | After 2B; pre-render deferred until justified by measurements |
+| 2B | Duplicate, zoom, snapping, rolling cuts | Signed build #3 verified; phone checks pending |
+| 2C | Search, sorting, preview controls, caching | Local checks in progress; pre-render deferred until justified by measurements |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
 | 4 | Proxies; normal exports from originals | Not started |
 | 5 | Export controls/background tasks; recovery only after proxies | Not started |
@@ -79,7 +79,7 @@ Other continuing risks: this is a long-term, large project; one phone cannot est
 
 ## Permissions and blockers
 
-- 2A upload and test builds are approved. Recheck files before every push. Phone results must be reported separately.
+- Audited uploads and standard-hosted test builds are approved. Recheck files before every push. Phone results must be reported separately.
 - Local Git configuration/commit is permitted with the approved GitHub identity and no-reply address. Never expose a saved credential or invent an author.
 - Java/Javac, Git, GitHub CLI and AAPT2 are available locally. The standalone compiler/API classes used below are outside Git. The full Android Gradle build and lint require the approved hosted workflow.
 - No user video is needed for automated CI. Phone media testing stays on the RMX3834.
@@ -198,3 +198,17 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 
 - Duplicate a linked clip with a new ID, expand the time scale and expose snapping with an off switch. Add independent junction gestures and an accessible cut slider. A roll moves only the two adjoining source boundaries, preserves duration and records one reversible change. Keep transition creation in stage 6. Use the same test update workflow, package and signer.
 - Implemented the above. Local standalone API 36 Kotlin/Compose compile, resource linkage and workflow lint passed. **40 JVM tests passed** including source-limited rolling cuts, locked junctions, joined clips, duplicated references, history on reopen, zoom edge cases and disabling snap. Still untested on a phone: gesture handling, preview frames, accessibility, real exports and update behavior.
+
+### 2B build #3 — 2026-12-30
+
+- [Manual run #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52801387248), source `8ffc7e6c4b52dba5bd5356106cc9ad6f5334f56f`, [download 2B #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52801387248/artifacts/18263015062) (expires 2027-01-13 17:25 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52801387248/artifacts/18262681531): **40 tests passed**, none failed or ignored; Android lint 0 errors and 16 warnings.
+- Verified the six distribution files, source pointer, license assets, integrity, checksum and the same pinned sole v2/v3 signer on `org.fossedit.app.debug`, version **20003**. APK **15,108,458 bytes**, SHA-256 `f3bd79b38a16152f6d5026cc78da4aed507c5f70a3aec2a8521725bf4d83fc70`.
+
+### 2C — shared search and preview performance
+
+- Implement offline scoped/app-wide search with per-action aliases and localized labels, typo tolerance, recent or alphabetical ordering, and clearing recents separately from edit history. Search opens tools or reveals their controls without triggering a destructive edit. Lists are searchable views; the actual timeline and undo journal always retain edit order.
+- Preview-only resolution and frame rate, device-based Auto and manual choices. Measure first-frame time, managed heap, dropped decoder buffers and playback time. Try an effects-free player if effects fail. Original sources still decode at native quality. Auto thresholds are initial heuristics, not a measured improvement. Export uses its own original-source plan.
+- Idle thumbnail and waveform cache for the current up-to-four-second slice, bounded by cut points. Scope decoding to the current playhead and pause while playing, exporting or hidden. Evict only cache-owned files with a free-space reserve. No optional pre-rendering. No proxy or caption jobs exist yet; pause those during playback when introduced.
+- Local **47 JVM tests** and **8 Python tests** passed. Additional JVM coverage: local/whole-app matching, typo and accent handling, usage clearing, manual override/Auto signals and before/after readings, slice and PCM boundaries, stale and damaged tiles, low storage and preservation of project data on cache cleanup. Workflow lint passed. Phone measurements and actual media behavior remain pending; use [PHONE-ONLY.md](PHONE-ONLY.md).
+- Preview settings stay out of Transformer. A failed hardware video encoder setup may make a single same-format software attempt when the platform provides one; the user can still cancel and any format fallback remains an error. No conclusion about speed, encoder support or thermal behavior on RMX3834 yet.
+- Standalone API 36 AAPT2 link, Kotlin/Compose compilation and 185 Kotlin string references passed, including the encoder retry. The optional Termux terminal-color library warning was nonfatal. The hosted Gradle build and Android lint are the next checks.

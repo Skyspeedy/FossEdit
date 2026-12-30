@@ -1,6 +1,6 @@
 # FossEdit — phone-only installation and tests
 
-For the update test, start with [**2A build #1**](https://github.com/Skyspeedy/FossEdit/actions/runs/52791727886/artifacts/18257348488) (version code 20001, ZIP expires January 13, 2027). See [PROGRESS.md](PROGRESS.md) for the latest **2A** run. The green stage-1 run #3 is the earlier single-video app. Its disposable signature differs from the new stable test signer.
+For the full update test, start with [**2A build #1**](https://github.com/Skyspeedy/FossEdit/actions/runs/52791727886/artifacts/18257348488) (version code 20001, ZIP expires January 13, 2027). See [PROGRESS.md](PROGRESS.md) for the latest verified build. The green stage-1 run #3 is the earlier single-video app. Its disposable signature differs from the new stable test signer.
 
 ## Install a successful test build
 
@@ -24,10 +24,18 @@ Use two short local SDR videos you can edit. Use throwaway copies for the missin
 
 ## Test 2B
 
-1. Install over 2A. Open a project with saved history and check undo/redo. Select a clip, tap **Duplicate**, then trim the copy. Check that the previous clip stays unchanged.
+1. Install [2B build #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52801387248/artifacts/18263015062) over 2A. Check **20003**. Open a project with saved history and check undo/redo. Select a clip, tap **Duplicate**, then trim the copy. Check that the previous clip stays unchanged.
 2. Try **+** and **−**. The seek and trim windows show finer time ranges around the playhead and handles. Releasing lets the window follow the new position. Return to 1× for the entire range. Try seeking near a clip boundary with **Snap** on and off.
 3. Split a clip, note total time, then hold and drag the **↔** junction. Try tapping it for the slider. The cut point should move, the total should stay fixed and Undo should restore both sides in one step. Full, untrimmed adjacent files can lack spare footage and should show a clear explanation. Holding the body of a clip should reorder it instead.
 4. Reopen, play and export. Compare the duplicated section, new cut, sound and duration against preview. Keep originals on the phone.
+
+## Test 2C
+
+1. Update in place. Reopen a saved project with at least two clips. Tap **Find** → search `cut`, `splti` and `recortar`. Open **Trim** or **Split** from the results. The control should be highlighted without changing the project. Test **Find clips** with a filename and select the result. Keep filenames private.
+2. In **Projects**, switch **Last used** to **A–Z**. Compare local results with **Whole app** for `fps`. Choose a setting, then check **Last used** again after closing and opening the app. Test **Clear recent use on this phone**, then verify **History**, **Undo** and **Redo** are intact. Android’s own Files picker controls its own search.
+3. With a short video containing sound, pause, wait for a thumbnail and waveform, and seek at least four seconds. The time range should follow the current piece. Trim and undo. Try a silent video and turn the thumbnail switch off and on. The strip should pause analysis during playback.
+4. **Compare preview settings:** choose **Preview → Source** for both controls, start a new measurement, play the same 10 seconds and pause. Note first-frame ms, app heap MiB and decoder drops plus played time. Select **360** and **15**, start a new measurement and repeat from the same point. Compare readings; smaller numbers are not guaranteed. Restore both to **Auto**. No need to deliberately heat up the phone.
+5. Export in a lower preview setting. Compare the MP4 dimensions, cuts, sound and timing with the source-quality preview. Keep the original. If the phone says it switched to direct playback, note that separately.
 
 Record **pass / fail / not tested** for each step and any safe error code. No personal media, filenames, device logs or secrets are needed. Keep each part’s results separate.
 

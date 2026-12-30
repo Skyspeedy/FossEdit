@@ -1,4 +1,4 @@
-# FossEdit — stage 2B prototype
+# FossEdit — stage 2C prototype
 
 An open-source Android video editor in small, user-tested stages. **This is a test build, not a finished editor or an F-Droid release.** Working name and application ID are not cleared for a public production release.
 
@@ -7,6 +7,8 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 - Start a project from a local SDR video or choose **Projects → New project**. Add clips with the system file picker. **Projects → Save project** names the project; each completed edit also saves its history.
 - Select a clip, drag the Start/End brackets, split at the playhead, join neighboring clips, hold and drag to reorder, or delete from the timeline. **Undo**, **Redo** and **History** persist in private project data.
 - **2B:** duplicate the selected clip, zoom the time scale up to 16×, switch snapping on/off, and roll a junction by holding and dragging ↔ or tapping it for a slider. A rolling cut moves the boundary without changing total length. Both sides need available footage in the direction you move.
+- **2C:** tap **Find** to search this screen or the whole app. Try `cut` or `splti`. Sort by recent use or A–Z. Search results reveal editing controls; choosing an edit in search does not apply it. Projects and clip results open directly. **Clear recent use** is independent of project undo history.
+- **Preview** has separate resolution and frame-rate targets, Auto, local thumbnail/audio peak caching, and before/after playback readings. Lower preview targets affect rendering; the original still needs to decode. They do not change the MP4.
 - Reopen from **Projects**. Read-only links are requested persistently. If an original is unavailable, the editor keeps the cuts and offers **Check videos** or **Select original**. It does not silently skip the file.
 - Preview the ordered cuts with play, pause and seeking. The first piece sets the canvas; other video fits inside it without cropping.
 - Export a **new H.264/AAC MP4** locally in **Movies/FossEdit**; the original is opened read-only.
@@ -28,7 +30,7 @@ The manual GitHub Actions workflow uses a standard GitHub-hosted Ubuntu runner a
 - Android **8+** (API 26); one tested phone does not establish compatibility with every Android version or codec.
 - Start with a short, ordinary SDR camera clip, one video track and at most one audio track. HDR/protected/ambiguous multi-track input is rejected rather than silently changed. Other formats depend on this phone's codecs.
 - Keep FossEdit visible during export. Leaving cancels unfinished cancellable work; the short final publishing step may finish if already started. A process kill does not resume export. Reopen saved work through **Projects**.
-- Media3 may copy compatible H.264/AAC samples without re-encoding, or encode when needed. Export is not a promise of bit-identical input or universal codec support. Fallbacks are rejected; temporary output receives basic track/duration/dimension checks, not a full visual or privacy audit.
+- Media3 may copy compatible H.264/AAC samples without re-encoding, or encode when needed. Export is not a promise of bit-identical input or universal codec support. A failed hardware video encoder setup can retry in software under the same constraints. Format fallbacks are rejected; temporary output receives basic track/duration/dimension checks, not a full visual or privacy audit.
 - Temporary space **and** space for the new MP4 are required. Low-space checks are best-effort; cancellation/error cleanup failures are shown rather than hidden.
 - Default metadata removal is **not implemented/verified yet**. Treat test exports as potentially identifying. See [PRIVACY.md](PRIVACY.md).
 - The app manifest intentionally has **no Internet permission**, accounts, analytics, ads or API keys. No user video is used in CI. Android 8–9 alone request legacy write permission to save the new local file; newer Android versions do not need it.

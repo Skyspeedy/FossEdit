@@ -1,5 +1,10 @@
 # FossEdit public upload audit
 
+## Stage 2 follow-ups — 2026-12-30
+
+- 2A update `1a7f144` (78 files) and 2B `8ffc7e6` (80 files) passed the source preflight and upload review. Only audience-facing labels/filenames changed in the 2B workflow and packaging; same runner, signer step and distribution/report allowlists. See [PROGRESS.md](PROGRESS.md) for verified run results.
+- 2C review: 90 text files, including 10 new Kotlin/XML files. Changes cover offline search, preview settings/measurement, same-format software encoder retry, private cache, synthetic tests, docs and stage labels. Cache files, queries, personal videos, recents, project records, compiled apps and private signing files do not belong in Git. Verified only stage labels changed in the workflow, packaging and build scripts. The distribution label is `FossEdit-2C-test`; no media or cache directories are added to CI uploads.
+
 ## Stage 2A — 2026-12-30 · first build approved and completed
 
 The destination is the existing public **`Skyspeedy/FossEdit` → `main`**. The owner separately approved provisioning the private test-only environment, then chose “Push and build” for the reviewed tree. The owner subsequently gave standing approval to continue audited work. GitHub source history, commit metadata, logs, signed test downloads and test reports are public and can be copied.

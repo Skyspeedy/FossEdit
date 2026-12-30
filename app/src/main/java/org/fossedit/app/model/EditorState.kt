@@ -4,6 +4,8 @@ package org.fossedit.app.model
 import org.fossedit.app.actions.LocalContentUri
 import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.ProjectEntry
+import org.fossedit.app.domain.Usage
+import org.fossedit.app.domain.PreviewStatus
 
 data class VideoInfo(
     val source: LocalContentUri,
@@ -29,7 +31,7 @@ data class VideoInfo(
 
 enum class TaskStep {
     READING, PREPARING, EXPORTING, CHECKING, SAVING, FINISHING, CLEANING, CANCELLING,
-    OPENING, WRITING_EDIT, CHECKING_LINKS,
+    OPENING, WRITING_EDIT, CHECKING_LINKS, RETRY_ENCODER,
 }
 
 data class TaskProgress(
@@ -66,6 +68,8 @@ data class EditorState(
     val trimming: Boolean = false,
     val zoom: Int = 1,
     val snapping: Boolean = true,
+    val usage: Usage = Usage(),
+    val preview: PreviewStatus = PreviewStatus(),
     val task: TaskProgress? = null,
     val taskStartedMs: Long = 0,
     val playing: Boolean = false,
