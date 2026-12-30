@@ -121,6 +121,13 @@ class Timeline(val clips: List<Clip>) {
 
     fun position(timeMs: Long): PlayPosition = locate(spanStarts, timeMs)
 
+    /** A handle inside the loaded span can seek its clipped item directly. End times are exclusive. */
+    fun seekWithin(index: Int, source: LocalContentUri, sourceMs: Long): Long? {
+        val span = spans.getOrNull(index) ?: return null
+        if (span.media.source != source || sourceMs !in span.fromMs until span.untilMs) return null
+        return sourceMs - span.fromMs
+    }
+
     fun globalMs(index: Int, localMs: Long): Long = if (index in spans.indices) {
         spanStarts[index] + localMs.coerceIn(0L, spans[index].lengthMs)
     } else 0L

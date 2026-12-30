@@ -116,28 +116,22 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    if (state.value.proxies.isNotEmpty()) {
-                        val failed = this@apply
-                        viewModelScope.launch {
-                            yield()
-                            if (player === failed && !cleared && state.value.proxies.isNotEmpty()) {
-                                useOriginals()
-                                report(Problem.PROXY_LOST)
-                            }
+                    val failed = this@apply
+                    viewModelScope.launch {
+                        yield()
+                        // A completed trim may already have replaced the temporary scrub item.
+                        if (cleared || player !== failed || failed.playerError !== error) return@launch
+                        if (effectPipeline && !state.value.preview.fallback) {
+                            directPlayback()
+                        } else if (state.value.proxies.isNotEmpty()) {
+                            useOriginals()
+                            mutableState.update { it.copy(message = UserMessage(problem = Problem.PROXY_LOST,
+                                code = error.errorCode.toString())) }
+                        } else {
+                            mutableState.update { it.copy(previewReady = false,
+                                message = UserMessage(problem = Problem.PREVIEW, code = error.errorCode.toString())) }
                         }
-                        return
                     }
-                    if (effectPipeline && !state.value.preview.fallback) {
-                        // Rebuild without a video graph: setting an empty effects list still uses the GPU path.
-                        val failed = this@apply
-                        viewModelScope.launch {
-                            yield()
-                            if (player === failed && !cleared) directPlayback()
-                        }
-                        return
-                    }
-                    mutableState.update { it.copy(previewReady = false,
-                        message = UserMessage(problem = Problem.PREVIEW, code = error.errorCode.toString())) }
                 }
             })
         }
@@ -663,10 +657,22 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun previewFrame(source: LocalContentUri, time: Long) {
         frameStart = null
-        if (trimSource != source) {
+        if (!state.value.trimming) {
+            probe?.cancel()
             player.pause()
-            trimSource = source
             mutableState.update { it.copy(trimming = true, previewReady = false) }
+        }
+        // Keep a ready decoder for an in-range gesture. Only extending beyond a cut needs the full file.
+        if (trimSource == null) {
+            val local = state.value.project?.timeline?.seekWithin(player.currentMediaItemIndex, source, time)
+            if (local != null && player.mediaItemCount > 0) {
+                player.seekTo(local)
+                return
+            }
+        }
+        if (trimSource != source) {
+            player.stop()
+            trimSource = source
             val file = state.value.proxies[source]?.file
             player.setMediaItem(if (file == null) MediaItem.fromUri(source.value) else MediaItem.fromUri(Uri.fromFile(file)), time)
             player.prepare()
@@ -709,7 +715,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         if (timeline.spans.isEmpty() || current.unavailable.isNotEmpty() || !visible) return
         val position = timeline.position(current.positionMs)
         try {
-            val quality = current.preview.quality
+            val quality = current.preview.quality.remaining(timeline, current.proxies)
             if (effectPipeline != quality.effects) {
                 val old = player
                 player = newPlayer(getApplication())

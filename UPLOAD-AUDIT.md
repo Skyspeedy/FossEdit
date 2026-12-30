@@ -2,6 +2,7 @@
 
 ## Stage 5A — source details and independent quality controls
 
+- Follow-up to the #7 proxy error: checked the preview and scrub state changes, range and effect tests, numeric-only Media3 error classification in the synthetic suite, strings and docs. No raw exception, media or UI text is uploaded. Build and signing workflows are unchanged.
 - Reviewed the output policy, Media3 encoder and MP4 muxer capability filters, original-track and sync checks, preview key derivation, player/export separation, Compose settings and local search, tests and docs. Five new text files: output policy, Android probe, UI, localized labels and synthetic JVM tests. The manual test workflow, Gradle and packaging changes are stage/version labels only. No new dependency, permission, signer or project format. Media3 reference sources and compiler files stayed outside the upload. No local videos, projects or private files are used for these tests.
 
 ## Stage 4 — editing proxies

@@ -108,6 +108,10 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                 shell('input', 'tap', x, y)
             return True
         if any(n.get('text') == 'Could not complete this action' for n in rows):
+            for node in rows:
+                code = re.fullmatch(r'Preview player code: ([0-9]{1,6})', node.get('text', ''))
+                if code:
+                    print('Preview player error code:', code.group(1))
             for reason in ['Could not make this backup', 'Could not restore this backup', 'The selected video',
                            'This file does not match', 'Could not copy', 'The cache size changed', 'Not enough local storage',
                            'Preview stopped', 'This phone could not export', 'The temporary MP4', 'Could not save the change',
@@ -488,6 +492,8 @@ def check_quality(root, number):
     tap('End of FossEditChart.*')  # Middle of the end-handle range, about four seconds.
     locate(r'0:0[34]\.\d{3}')
     locate('Audio peaks near the playhead')
+    locate('Proxy preview · 640 × 360')
+    print('PASS: end trim retained the capped preview')
     known = set()
     cut, size, seconds = read_export(root, known, True)
     if (size != (1280, 720) or not 3.7 < seconds < 4.3 or not 90 <= len(cut) <= 104 or

@@ -25,6 +25,17 @@ data class PreviewOptions(val side: Int? = null, val rate: Int? = null, val cach
 
 data class PreviewQuality(val side: Int = 0, val rate: Int = 0) {
     val effects get() = side != 0 || rate != 0
+
+    /** Avoid a second scaling/frame-drop graph when every playback source already meets the target. */
+    fun remaining(timeline: Timeline, proxies: ProxyMap): PreviewQuality {
+        if (!effects || proxies.isEmpty()) return this
+        val scale = side > 0 && timeline.spans.any { span ->
+            val size = proxies[span.media.source]?.size
+            minOf(size?.width ?: span.media.width, size?.height ?: span.media.height) > side
+        }
+        val drop = rate > 0 && timeline.sources.any { (proxies[it]?.settings?.rate ?: Int.MAX_VALUE) > rate }
+        return PreviewQuality(if (scale) side else 0, if (drop) rate else 0)
+    }
 }
 
 data class DeviceProbe(val totalMiB: Long, val availableMiB: Long, val lowMemory: Boolean,

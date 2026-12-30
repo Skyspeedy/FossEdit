@@ -20,6 +20,29 @@ class ProxiesTest {
     private val key = "a".repeat(64)
     private fun cache(budget: Long = 1000L) = ProxyCache(temp.root, { ProxyCache.RESERVE * 2 }, budget)
 
+    @Test fun cappedProxiesSkipRedundantEffectsWithoutDisablingThemForOtherClips() {
+        val one = Project("Test").append(original)
+        val file = cache().store(30)
+        val video = ProxyVideo(original, ProxySize(360, 640), file, file.length(), 1L, OutputSettings(side = 360, rate = 15))
+        val map = mapOf(original.source to video)
+        val auto = PreviewQuality(540, 24)
+        assertEquals(PreviewQuality(), auto.remaining(one.timeline, map))
+        assertEquals(PreviewQuality(0, 12), PreviewQuality(360, 12).remaining(one.timeline, map))
+        assertEquals(auto, auto.remaining(one.append(source(2)).timeline, map))
+        assertEquals(PreviewQuality(0, 24), auto.remaining(one.timeline, map.mapValues { video.copy(settings = OutputSettings.quickProxy) }))
+    }
+
+    @Test fun trimSeeksReuseTheLoadedCutOnlyInsideItsTrueHalfOpenSourceRange() {
+        val spans = listOf(Span(original, 300, 700), Span(source(2)), Span(original, 900, 4100))
+        val timeline = Timeline(listOf(Clip(spans)))
+        assertEquals(0L, timeline.seekWithin(0, original.source, 300))
+        assertEquals(3199L, timeline.seekWithin(2, original.source, 4099))
+        assertNull(timeline.seekWithin(0, original.source, 700))
+        assertNull(timeline.seekWithin(1, original.source, 450))
+        assertNull(timeline.seekWithin(2, original.source, 899))
+        assertNull(timeline.seekWithin(-1, original.source, 900))
+    }
+
     private fun ProxyCache.store(bytes: Int, id: String = key, keep: Set<File> = emptySet()): File {
         val pending = begin(keep)
         try {

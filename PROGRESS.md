@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Android 15 emulator checks passed for stages 2, 3 and 4. Signed 5A #7 verified; checking quality controls. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Android 15 emulator checks passed for stages 2, 3 and 4. The first 5A emulator run stopped on a proxy error during the end trim. Checking a targeted fix. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -32,7 +32,7 @@
 | 2C | Search, sorting, preview controls, caching | Signed build #4 verified; phone checks/measurements pending. Pre-render deferred. |
 | 3 | Autosave/full projects/storage/backup/relink | Signed #5 verified; emulator storage test passed; phone tests pending |
 | 4 | Proxies; normal exports from originals | Signed #6 verified; Android 15 emulator passed, phone checks pending |
-| 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #7 verified; phone checks pending |
+| 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #7 verified; preview trim fix in progress; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Next |
 | 5C | Protected recovery choices after proxies | Follows 5B |
 | 6 | Transforms/time edits/transitions | Not started |
@@ -270,3 +270,5 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - [Manual run #7](https://github.com/Skyspeedy/FossEdit/actions/runs/52829391638) passed on a standard hosted runner, source `daa810d71f0897b2e582b0ed0b8eb420154c09bd`. [Download 5A #7](https://github.com/Skyspeedy/FossEdit/actions/runs/52829391638/artifacts/18273144557) (expires 2027-01-13 20:07 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52829391638/artifacts/18273867257): **71 tests passed**, none failed or ignored. Lint: 0 errors, 33 warnings and 2 hints.
 - Independently checked the six-file distribution, source, licenses, integrity, checksum, package `org.fossedit.app.debug`, version **20007** and single pinned v2/v3 signer. APK **15,468,906 bytes**, SHA-256 `7b0de2e22106e1810e0afea5d9e5013b275db38d3ef5103d9919d14f8f50cc7d`.
 - The new `quality` emulator path uses #6 → #7. Local FFmpeg controls with MP4 edit lists ignored: a 4.012 s tail trim kept the first 97 video frames exactly; scaling and capping an 8 s copy at 15 fps produced 120 different frames. These controls test the verifier only.
+- [Android 15 test #6 → #7](https://github.com/Skyspeedy/FossEdit/actions/runs/52831298111), harness `b3148f7949f406c63ddec4ba1ed48c398fb980e2`: restored Redo, read the original 720p24 details and estimate, generated the 640 × 360, 15 fps, 1,000 kb/s target preview, and kept Original for export. **Failed** when operating the end handle: the app reported a lost preview. The run did not reach the export assertions. That message covers multiple player errors; the exact cause was not established.
+- Follow-up: reuse the current clipped decoder for in-range handle positions, stop before opening full footage for an extension, skip redundant render effects on limited proxies, ignore superseded player errors and retry direct playback before dropping proxies. The check now requires the proxy to remain active after the trim and can report a numeric player error code.

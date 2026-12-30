@@ -310,6 +310,9 @@ private fun MessagePanel(message: UserMessage, dismiss: () -> Unit) {
                 Text(stringResource(R.string.export_saved, message.savedName))
             }
             Text(messageText(message))
+            if (message.problem == Problem.PROXY_LOST && message.code.isNotEmpty()) {
+                Text(stringResource(R.string.proxy_player_code, message.code))
+            }
             message.copiedVideo?.let { copied -> Text(stringResource(if (copied) R.string.video_copied else R.string.video_encoded)) }
             TextButton(onClick = dismiss, modifier = Modifier.sizeIn(minHeight = 48.dp)) { Text(stringResource(R.string.dismiss)) }
         }
