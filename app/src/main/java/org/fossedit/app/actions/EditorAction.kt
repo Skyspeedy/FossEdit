@@ -44,6 +44,14 @@ sealed interface EditorAction {
         override val name = "timeline.preview_trim"
     }
     data object CancelTrim : EditorAction { override val name = "timeline.cancel_trim" }
+    data class SetZoom(val factor: Int) : EditorAction {
+        init { require(factor in listOf(1, 2, 4, 8, 16)) }
+        override val name = "timeline.set_zoom"
+    }
+    data class SetSnapping(val enabled: Boolean) : EditorAction { override val name = "timeline.set_snapping" }
+    data class PreviewRoll(val leftId: String, val rightId: String, val shiftMs: Long) : EditorAction {
+        override val name = "timeline.preview_roll"
+    }
 
     sealed interface Edit : EditorAction
     data class Trim(val id: String, val edge: Edge, val sourceMs: Long) : Edit {
@@ -53,6 +61,10 @@ sealed interface EditorAction {
     data class Join(val id: String) : Edit { override val name = "timeline.join_next" }
     data class Move(val id: String, val to: Int) : Edit { override val name = "timeline.move" }
     data class Delete(val id: String) : Edit { override val name = "timeline.delete" }
+    data class Duplicate(val id: String) : Edit { override val name = "timeline.duplicate" }
+    data class Roll(val leftId: String, val rightId: String, val shiftMs: Long) : Edit {
+        override val name = "timeline.roll"
+    }
     data object Undo : Edit { override val name = "history.undo" }
     data object Redo : Edit { override val name = "history.redo" }
     data object ClearHistory : Edit { override val name = "history.clear" }

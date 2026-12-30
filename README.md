@@ -1,11 +1,12 @@
-# FossEdit — stage 2A prototype
+# FossEdit — stage 2B prototype
 
 An open-source Android video editor in small, user-tested stages. **This is a test build, not a finished editor or an F-Droid release.** Working name and application ID are not cleared for a public production release.
 
-## What you can try in 2A
+## What you can try
 
 - Start a project from a local SDR video or choose **Projects → New project**. Add clips with the system file picker. **Projects → Save project** names the project; each completed edit also saves its history.
 - Select a clip, drag the Start/End brackets, split at the playhead, join neighboring clips, hold and drag to reorder, or delete from the timeline. **Undo**, **Redo** and **History** persist in private project data.
+- **2B:** duplicate the selected clip, zoom the time scale up to 16×, switch snapping on/off, and roll a junction by holding and dragging ↔ or tapping it for a slider. A rolling cut moves the boundary without changing total length. Both sides need available footage in the direction you move.
 - Reopen from **Projects**. Read-only links are requested persistently. If an original is unavailable, the editor keeps the cuts and offers **Check videos** or **Select original**. It does not silently skip the file.
 - Preview the ordered cuts with play, pause and seeking. The first piece sets the canvas; other video fits inside it without cropping.
 - Export a **new H.264/AAC MP4** locally in **Movies/FossEdit**; the original is opened read-only.
@@ -16,7 +17,7 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 
 ## Get the APK using only your phone
 
-Follow [PHONE-ONLY.md](PHONE-ONLY.md) for download, installation and the 2A test checklist. Check [PROGRESS.md](PROGRESS.md) for the actual build status. A 2A artifact is named `FossEdit-2A-test-…`; the older stage-1 build does not contain this timeline. No computer or signing key is needed for installation.
+Follow [PHONE-ONLY.md](PHONE-ONLY.md) for download, installation and separate test checklists. Check [PROGRESS.md](PROGRESS.md) for actual build results. No computer or signing key is needed for installation.
 
 Previously, [stage-1 CI run #3 passed](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293) and the user confirmed the core checks on RMX3834 / Android 15. That result covers stage 1 only.
 

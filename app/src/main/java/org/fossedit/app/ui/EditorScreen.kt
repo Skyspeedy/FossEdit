@@ -36,7 +36,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +68,8 @@ import kotlinx.coroutines.withContext
 import org.fossedit.app.R
 import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.domain.ExportPolicy
+import org.fossedit.app.domain.editWindow
+import org.fossedit.app.domain.timeAt
 import org.fossedit.app.model.EditorState
 import org.fossedit.app.model.Problem
 import org.fossedit.app.model.TaskProgress
@@ -167,9 +168,10 @@ fun EditorScreen(
 private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit) {
     val project = state.project ?: return
     val duration = project.timeline.durationMs
-    var dragging by remember(project.id, project.revision) { mutableStateOf(false) }
-    var fraction by remember(project.id, project.revision) { mutableFloatStateOf(0f) }
-    val position = if (dragging) (duration * fraction.toDouble()).toLong() else state.positionMs
+    var heldRange by remember(project.id, project.revision, state.zoom) { mutableStateOf<LongRange?>(null) }
+    val position = state.positionMs.coerceIn(0L, duration)
+    val window = heldRange ?: editWindow(0L..duration, position, state.zoom)
+    val width = (window.last - window.first).coerceAtLeast(1)
     val positionLabel = stringResource(R.string.position_description,
         preciseTime(position), preciseTime(duration))
     val seekLabel = stringResource(R.string.seek_description)
@@ -181,14 +183,21 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
         Text(stringResource(R.string.position_text, preciseTime(position), preciseTime(duration)),
             modifier = Modifier.weight(1f))
     }
-    if (project.clips.size > 1) {
+    if (state.zoom > 1) {
+        Text(stringResource(R.string.visible_range, state.zoom, preciseTime(window.first), preciseTime(window.last)),
+            style = MaterialTheme.typography.labelMedium)
+    }
+    if (project.clips.size > 1 || state.zoom > 1) {
         val selected = MaterialTheme.colorScheme.primary
         val other = MaterialTheme.colorScheme.outline
         Canvas(Modifier.fillMaxWidth().height(10.dp).padding(horizontal = 8.dp)) {
-            fun x(time: Long) = (size.width * (time.toDouble() / duration)).toFloat().let {
+            fun x(time: Long) = (size.width * ((time.coerceIn(window) - window.first).toDouble() / width)).toFloat().let {
                 if (layoutDirection == LayoutDirection.Rtl) size.width - it else it
             }
             project.clips.forEachIndexed { i, clip ->
+                if (project.timeline.startMs(i + 1) <= window.first || project.timeline.startMs(i) >= window.last) {
+                    return@forEachIndexed
+                }
                 val a = x(project.timeline.startMs(i))
                 val b = x(project.timeline.startMs(i + 1))
                 drawRect(if (clip.id == state.selectedId) selected else other, Offset(minOf(a, b), 0f),
@@ -198,15 +207,16 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
         }
     }
     Slider(
-        value = if (dragging) fraction else (state.positionMs.toDouble() / duration.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f),
+        value = ((position - window.first).toDouble() / width).toFloat().coerceIn(0f, 1f),
         onValueChange = {
-            if (!dragging && state.playing) onAction(EditorAction.SetPreviewPlaying(false))
-            dragging = true
-            fraction = it
-            onAction(EditorAction.SeekPreview((duration * it.toDouble()).toLong()))
+            if (heldRange == null && state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+            heldRange = window
+            val raw = timeAt(window, it)
+            val tolerance = if (state.snapping) (width / 50).coerceAtMost(150) else 0L
+            onAction(EditorAction.SeekPreview(project.timeline.snapSeek(raw, tolerance).coerceIn(window)))
         },
-        onValueChangeFinished = { dragging = false },
-        enabled = state.task == null && !state.trimming && (state.previewReady || dragging),
+        onValueChangeFinished = { heldRange = null },
+        enabled = state.task == null && !state.trimming && (state.previewReady || heldRange != null),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekLabel; stateDescription = positionLabel },
     )
 }

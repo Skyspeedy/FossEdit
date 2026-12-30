@@ -64,6 +64,8 @@ data class EditorState(
     val selectedId: String? = null,
     val unavailable: Set<LocalContentUri> = emptySet(),
     val trimming: Boolean = false,
+    val zoom: Int = 1,
+    val snapping: Boolean = true,
     val task: TaskProgress? = null,
     val taskStartedMs: Long = 0,
     val playing: Boolean = false,

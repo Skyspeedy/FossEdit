@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** **2A build #1 passed CI and downloaded APK verification.** Preparing the in-place update test. No 2A phone-test result yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
+- **Phase:** **Two 2A test builds passed CI and downloaded APK verification.** 2B is implemented locally. No 2A or 2B phone-test result yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -27,8 +27,8 @@
 | Stage | Scope | Status |
 | --- | --- | --- |
 | 1 | Import, preview, new MP4; named actions; progress/cancel/errors | **CI passed; user confirmed core phone checks on build #3** |
-| 2A | Stable test signer; projects, durable links, basic cuts and saved history | Signed build #1 verified; in-place update and phone test pending |
-| 2B | Duplicate, zoom, snapping, rolling cuts | Next after 2A update build |
+| 2A | Stable test signer; projects, durable links, basic cuts and saved history | Signed builds #1 and #2 verified; phone update test pending |
+| 2B | Duplicate, zoom, snapping, rolling cuts | Local compile and 40 tests passed; hosted test build next |
 | 2C | Search, sorting, preview controls, caching | After 2B; pre-render deferred until justified by measurements |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
 | 4 | Proxies; normal exports from originals | Not started |
@@ -188,3 +188,13 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 
 - Show the installed version code in the editor, clarify the history summary, compare the whole previous project index before saving and only clean known record names. This protects against a stale edit with a coincidentally equal revision number and avoids deleting unknown extensions. The 2A project layout stays at index v2 and record v1.
 - Local resource link and Android/Kotlin/Compose source compile passed. **36 JVM tests passed**, including equal-revision divergent history and preserving unknown extension records during cleanup.
+
+### 2A build #2 — 2026-12-30
+
+- [Manual run #2](https://github.com/Skyspeedy/FossEdit/actions/runs/52797989613), source `1a7f14448638814062c4993c03fd938352306bdc`, [download 2A #2](https://github.com/Skyspeedy/FossEdit/actions/runs/52797989613/artifacts/18259279851) (expires 2027-01-13 17:06 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52797989613/artifacts/18260558637): **36 tests passed**, 0 failures/ignored, Android lint 0 errors and 16 warnings (plural warning resolved).
+- Verified six distribution files, source pointer, license assets, ZIP integrity, matching checksum and the same single pinned v2/v3 signer, package `org.fossedit.app.debug`, higher version **20002**. APK size **15,071,594 bytes**, SHA-256 `43940a2aa27d3304b4d735f9f44d464523d2b6e12a355ff39eec55573f8ddc7b`. Actual update with an existing project is a separate phone test.
+
+### 2B timeline
+
+- Duplicate a linked clip with a new ID, expand the time scale and expose snapping with an off switch. Add independent junction gestures and an accessible cut slider. A roll moves only the two adjoining source boundaries, preserves duration and records one reversible change. Keep transition creation in stage 6. Use the same test update workflow, package and signer.
+- Implemented the above. Local standalone API 36 Kotlin/Compose compile, resource linkage and workflow lint passed. **40 JVM tests passed** including source-limited rolling cuts, locked junctions, joined clips, duplicated references, history on reopen, zoom edge cases and disabling snap. Still untested on a phone: gesture handling, preview frames, accessibility, real exports and update behavior.

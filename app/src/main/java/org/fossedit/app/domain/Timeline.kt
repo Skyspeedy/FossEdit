@@ -81,6 +81,30 @@ class Timeline(val clips: List<Clip>) {
 
     fun startMs(index: Int) = clipStarts[index]
 
+    fun snapSeek(time: Long, tolerance: Long): Long {
+        val raw = time.coerceIn(0, durationMs)
+        val offset = clipStarts.binarySearch(raw)
+        if (offset >= 0) return raw
+        val right = -offset - 1
+        return snap(raw, tolerance, listOf(clipStarts[right - 1], clipStarts[right]))
+    }
+
+    fun sourceMarks(clip: Clip, edge: Edge, atMs: Long): List<Long> {
+        val span = if (edge == Edge.START) clip.first else clip.last
+        val playhead = position(atMs)
+        val here = spans.getOrNull(playhead.index)
+        return buildList {
+            if (here?.media?.source == span.media.source) add(here.fromMs + playhead.localMs)
+            add(0L); add(span.media.durationMs)
+            originals[span.media.source].orEmpty().forEach { add(it.fromMs); add(it.untilMs) }
+        }
+    }
+
+    fun junction(leftIndex: Int): Junction {
+        require(leftIndex in 0 until clips.lastIndex)
+        return Junction(clips[leftIndex], clips[leftIndex + 1], startMs(leftIndex + 1))
+    }
+
     fun matchesSource(media: VideoInfo) = originals[media.source]?.all { it.media.sameMedia(media) } == true
 
     fun unavailable(granted: Set<LocalContentUri>, inspected: Map<LocalContentUri, VideoInfo>): Set<LocalContentUri> =
@@ -174,6 +198,17 @@ data class Project(
         is EditorAction.Trim -> splice(action.id, action.name) { listOf(it.trim(action.edge, action.sourceMs)) }
         is EditorAction.Split -> splice(action.id, action.name) { it.split(action.offsetMs) }
         is EditorAction.Delete -> splice(action.id, action.name) { emptyList() }
+        is EditorAction.Duplicate -> {
+            val i = index(action.id) + 1
+            record(Change(action.name, i, i, emptyList(), listOf(Clip(clips[i - 1].spans))))
+        }
+        is EditorAction.Roll -> {
+            val i = index(action.leftId)
+            val junction = timeline.junction(i)
+            require(junction.right.id == action.rightId)
+            if (action.shiftMs == 0L) this else record(Change(action.name, i, i,
+                listOf(junction.left, junction.right), junction.shift(action.shiftMs)))
+        }
         is EditorAction.Join -> {
             val i = index(action.id)
             require(i < clips.lastIndex)

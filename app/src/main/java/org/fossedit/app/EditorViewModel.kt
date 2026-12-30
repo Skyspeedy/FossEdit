@@ -107,6 +107,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val current = state.value
         if (current.task != null && action != EditorAction.CancelTask && action != EditorAction.DismissMessage) return
         if (current.trimming && action !is EditorAction.PreviewTrim && action !is EditorAction.Trim &&
+            action !is EditorAction.PreviewRoll && action !is EditorAction.Roll &&
             action != EditorAction.CancelTrim) return
         when (action) {
             is EditorAction.NewProject -> runTask(TaskStep.WRITING_EDIT, false) {
@@ -171,6 +172,18 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 seek(project, project.timeline.startMs(index))
             }
             is EditorAction.PreviewTrim -> previewTrim(action, current)
+            is EditorAction.SetZoom -> mutableState.update { it.copy(zoom = action.factor) }
+            is EditorAction.SetSnapping -> mutableState.update { it.copy(snapping = action.enabled) }
+            is EditorAction.PreviewRoll -> {
+                val timeline = current.project?.timeline ?: return
+                val index = timeline.clips.indexOfFirst { it.id == action.leftId }
+                if (index !in 0 until timeline.clips.lastIndex || current.unavailable.isNotEmpty()) return
+                val cut = timeline.junction(index)
+                if (cut.right.id != action.rightId || action.shiftMs !in cut.range) return
+                val span = if (action.shiftMs < 0) cut.right.first else cut.left.last
+                val time = if (action.shiftMs < 0) span.fromMs + action.shiftMs else span.untilMs + action.shiftMs - 1
+                previewFrame(span.media.source, time)
+            }
             EditorAction.CancelTrim -> if (current.trimming) preparePreview()
             is EditorAction.SetPreviewPlaying -> {
                 if (!current.previewReady) return
@@ -225,7 +238,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             }
             val index = when (action) {
                 EditorAction.Undo -> old.history[old.cursor - 1].from
-                is EditorAction.Split -> next.history[next.cursor - 1].to + 1
+                is EditorAction.Split, is EditorAction.Roll -> next.history[next.cursor - 1].to + 1
                 else -> next.history[next.cursor - 1].to
             }.coerceAtMost(next.clips.lastIndex)
             val position = next.timeline.startMs(index.coerceAtLeast(0))
@@ -271,6 +284,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val span = if (action.edge == Edge.START) clip.first else clip.last
         val source = span.media.source
         val time = (action.sourceMs - if (action.edge == Edge.END) 1 else 0).coerceIn(0, span.media.durationMs - 1)
+        previewFrame(source, time)
+    }
+
+    private fun previewFrame(source: LocalContentUri, time: Long) {
         if (trimSource != source) {
             player.pause()
             trimSource = source

@@ -147,6 +147,8 @@ internal fun HistoryDialog(project: Project, onAction: (EditorAction) -> Unit, d
                     "timeline.trim" -> R.string.history_trim
                     "timeline.join_next" -> R.string.history_join
                     "timeline.move" -> R.string.history_move
+                    "timeline.duplicate" -> R.string.duplicate
+                    "timeline.roll" -> R.string.history_roll
                     "timeline.delete" -> R.string.delete_clip
                     else -> R.string.history_change
                 })

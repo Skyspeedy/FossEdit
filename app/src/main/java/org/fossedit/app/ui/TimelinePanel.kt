@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
@@ -64,6 +66,10 @@ import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.domain.Clip
 import org.fossedit.app.domain.ExportPolicy
 import org.fossedit.app.domain.Project
+import org.fossedit.app.domain.Junction
+import org.fossedit.app.domain.editWindow
+import org.fossedit.app.domain.snap
+import org.fossedit.app.domain.timeAt
 import org.fossedit.app.model.EditorState
 
 internal fun preciseTime(ms: Long) = ExportPolicy.formatTime(ms) + "." + (ms % 1000).toString().padStart(3, '0')
@@ -76,7 +82,30 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
     val linked = state.unavailable.isEmpty()
     val current = state.selected
     val index = if (current != null) project.index(current.id) else -1
-    if (current != null) ClipStrip(state, project, index, enabled, onAction)
+    if (current != null) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val less = stringResource(R.string.zoom_out)
+                val more = stringResource(R.string.zoom_in)
+                TextButton(onClick = { onAction(EditorAction.SetZoom(state.zoom / 2)) },
+                    modifier = Modifier.semantics { contentDescription = less }, enabled = enabled && state.zoom > 1) {
+                    Text("−", style = MaterialTheme.typography.titleLarge)
+                }
+                Text(stringResource(R.string.zoom_value, state.zoom))
+                TextButton(onClick = { onAction(EditorAction.SetZoom(state.zoom * 2)) },
+                    modifier = Modifier.semantics { contentDescription = more }, enabled = enabled && state.zoom < 16) {
+                    Text("+", style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val snapping = stringResource(R.string.snapping)
+                Text(snapping)
+                Switch(checked = state.snapping, enabled = enabled, onCheckedChange = { onAction(EditorAction.SetSnapping(it)) },
+                    modifier = Modifier.semantics { contentDescription = snapping })
+            }
+        }
+        ClipStrip(state, project, index, enabled, onAction)
+    }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         if (current != null && linked) TextButton(onClick = onImport, enabled = enabled) {
             Text(stringResource(R.string.add_video))
@@ -98,8 +127,8 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
         color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     if (linked) {
         Column {
-            TrimHandle(current, Edge.START, state.task == null, onAction)
-            TrimHandle(current, Edge.END, state.task == null, onAction)
+            TrimHandle(current, Edge.START, state, project, onAction)
+            TrimHandle(current, Edge.END, state, project, onAction)
         }
         if (current.spans.size > 1) Text(stringResource(R.string.trim_joined_note), style = MaterialTheme.typography.bodySmall)
     }
@@ -109,6 +138,9 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
             enabled = enabled && !state.playing && offset in 1 until current.lengthMs) { Text(stringResource(R.string.split)) }
         OutlinedButton(onClick = { onAction(EditorAction.Join(current.id)) },
             enabled = enabled && linked && index < project.clips.lastIndex) { Text(stringResource(R.string.join_next)) }
+        OutlinedButton(onClick = { onAction(EditorAction.Duplicate(current.id)) }, enabled = enabled && linked) {
+            Text(stringResource(R.string.duplicate))
+        }
         TextButton(onClick = { onAction(EditorAction.Delete(current.id)) }, enabled = enabled) {
             Text(stringResource(R.string.delete_clip), color = MaterialTheme.colorScheme.error)
         }
@@ -134,6 +166,33 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
     var moving by remember(clips) { mutableIntStateOf(-1) }
     var destination by remember(clips) { mutableIntStateOf(-1) }
     var finger by remember { mutableFloatStateOf(0f) }
+    var chosenCut by remember(clips) { mutableIntStateOf(-1) }
+    var shift by remember(clips) { mutableStateOf<Long?>(null) }
+    val junction = remember(clips, chosenCut) {
+        if (chosenCut in 0 until clips.lastIndex) project.timeline.junction(chosenCut) else null
+    }
+    val linked = state.unavailable.isEmpty()
+    val touchWidth = with(LocalDensity.current) { 48.dp.toPx() }
+    val viewWidth = with(LocalDensity.current) { 280.dp.toPx() }
+    val playhead by rememberUpdatedState(state.positionMs)
+    fun preview(cut: Junction, raw: Long) {
+        val window = editWindow(cut.range, 0, state.zoom)
+        val tolerance = if (state.snapping) ((window.last - window.first) / 50).coerceAtMost(150) else 0L
+        val delta = cut.snapShift(raw, playhead, tolerance).coerceIn(window)
+        if (delta != shift) {
+            if (delta != raw && state.snapping) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            shift = delta
+            dispatch(EditorAction.PreviewRoll(cut.left.id, cut.right.id, delta))
+        }
+    }
+    fun finish(commit: Boolean) {
+        val delta = shift ?: return
+        val cut = if (chosenCut in 0 until clips.lastIndex) project.timeline.junction(chosenCut) else null
+        shift = null
+        dispatch(if (commit && delta != 0L && cut != null) EditorAction.Roll(cut.left.id, cut.right.id, delta)
+            else EditorAction.CancelTrim)
+    }
+    DisposableEffect(clips) { onDispose { finish(false) } }
     fun target(x: Float): Int {
         val info = list.layoutInfo
         val offset = if (rtl) info.viewportSize.width - x else x
@@ -156,28 +215,56 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
         }
     }
     LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth().pointerInput(clips, enabled, rtl) {
-            if (!enabled || clips.size < 2) return@pointerInput
+        modifier = Modifier.fillMaxWidth().pointerInput(clips, state.task == null, rtl, state.zoom, state.snapping, linked) {
+            if (state.task != null || clips.size < 2) return@pointerInput
+            var rolling: Junction? = null
+            var dragX = 0f
             detectDragGesturesAfterLongPress(
                 onDragStart = { point ->
                     dispatch(EditorAction.SetPreviewPlaying(false))
                     finger = point.x
-                    moving = target(finger)
+                    val info = list.layoutInfo
+                    val x = if (rtl) info.viewportSize.width - point.x else point.x
+                    val item = info.visibleItemsInfo.firstOrNull { x >= it.offset && x < it.offset + it.size }
+                        ?: return@detectDragGesturesAfterLongPress
+                    val onCut = item.index < clips.lastIndex && x >= item.offset + item.size - touchWidth
+                    rolling = null
+                    if (onCut) {
+                        if (!linked) return@detectDragGesturesAfterLongPress
+                        chosenCut = item.index
+                        val cut = project.timeline.junction(item.index)
+                        if (!cut.movable) return@detectDragGesturesAfterLongPress
+                        rolling = cut
+                        dragX = 0f
+                    } else {
+                        chosenCut = -1
+                        moving = item.index
+                    }
                     destination = moving
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
-                onDrag = { change, _ ->
+                onDrag = { change, amount ->
                     change.consume()
-                    finger = change.position.x
-                    destination = target(finger)
+                    val cut = rolling
+                    if (cut != null) {
+                        dragX += if (rtl) -amount.x else amount.x
+                        val window = editWindow(cut.range, 0, state.zoom)
+                        val time = ((window.last - window.first) * dragX.toDouble() / viewWidth).roundToLong()
+                        preview(cut, time.coerceIn(window))
+                    } else if (moving >= 0) {
+                        finger = change.position.x
+                        destination = target(finger)
+                    }
                 },
                 onDragEnd = {
-                    if (moving in clips.indices && destination in clips.indices && destination != moving) {
+                    if (rolling != null) finish(true)
+                    else if (moving in clips.indices && destination in clips.indices && destination != moving) {
                         dispatch(EditorAction.Move(clips[moving].id, destination))
                     }
                     moving = -1
+                    rolling = null
                 },
-                onDragCancel = { moving = -1 },
+                onDragCancel = { if (rolling != null) finish(false); moving = -1; rolling = null },
             )
         }) {
         itemsIndexed(clips, key = { _, clip -> clip.id }) { i, clip ->
@@ -189,32 +276,63 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
                 else -> Color.Transparent
             }
             val shape = RoundedCornerShape(12.dp)
-            Surface(shape = shape, color = if (active || moving == i) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.width(124.dp).heightIn(min = 64.dp).border(2.dp, outline, shape)
-                    .semantics { selected = active }.clickable(enabled = enabled) { onAction(EditorAction.SelectClip(clip.id)) }) {
-                Column(Modifier.padding(10.dp)) {
-                    val name = clip.first.media.displayName.ifBlank { stringResource(R.string.unnamed_video) }
-                    Text(stringResource(R.string.clip_label, i + 1,
-                        if (clip.spans.size == 1) name else stringResource(R.string.joined_name, name, clip.spans.size - 1)),
-                        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (missing) stringResource(R.string.missing_clip) else preciseTime(clip.lengthMs),
-                        style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = shape, color = if (active || moving == i) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.width((124 + (state.zoom - 1) * 8).dp).heightIn(min = 64.dp).border(2.dp, outline, shape)
+                        .semantics { selected = active }.clickable(enabled = enabled) { onAction(EditorAction.SelectClip(clip.id)) }) {
+                    Column(Modifier.padding(10.dp)) {
+                        val name = clip.first.media.displayName.ifBlank { stringResource(R.string.unnamed_video) }
+                        Text(stringResource(R.string.clip_label, i + 1,
+                            if (clip.spans.size == 1) name else stringResource(R.string.joined_name, name, clip.spans.size - 1)),
+                            style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (missing) stringResource(R.string.missing_clip) else preciseTime(clip.lengthMs),
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (i < clips.lastIndex) {
+                    val description = stringResource(R.string.adjust_cut, i + 1, i + 2)
+                    TextButton(modifier = Modifier.width(48.dp).heightIn(min = 64.dp).semantics {
+                        contentDescription = description; selected = chosenCut == i
+                    }, enabled = enabled && linked, onClick = {
+                        if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+                        chosenCut = if (chosenCut == i) -1 else i
+                    }) { Text("↔", style = MaterialTheme.typography.titleLarge) }
                 }
             }
         }
     }
     if (moving >= 0) Text(stringResource(R.string.moving_clip, moving + 1, destination + 1))
+    if (linked && junction != null) {
+        val label = stringResource(R.string.adjust_cut, chosenCut + 1, chosenCut + 2)
+        val at = preciseTime(junction.timeMs + (shift ?: 0L))
+        Text(stringResource(R.string.cut_position, label, at), style = MaterialTheme.typography.labelLarge)
+        if (!junction.movable) Text(stringResource(R.string.cut_locked))
+        else {
+            val window = editWindow(junction.range, 0, state.zoom)
+            val gesture = remember(junction) { MutableInteractionSource() }
+            LaunchedEffect(gesture) {
+                gesture.interactions.collect { if (it is DragInteraction.Cancel) finish(false) }
+            }
+            Slider(value = (((shift ?: 0L) - window.first).toDouble() / (window.last - window.first)).toFloat(),
+                onValueChange = { preview(junction, timeAt(window, it)) }, onValueChangeFinished = { finish(true) },
+                interactionSource = gesture, enabled = state.task == null,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = at })
+        }
+    }
 }
 
 /** Each bracket uses its own source range, even when a joined clip has two different originals. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TrimHandle(clip: Clip, edge: Edge, enabled: Boolean, onAction: (EditorAction) -> Unit) {
+private fun TrimHandle(clip: Clip, edge: Edge, state: EditorState, project: Project, onAction: (EditorAction) -> Unit) {
     val start = edge == Edge.START
     val span = if (start) clip.first else clip.last
     val original = if (start) span.fromMs else span.untilMs
-    val range = clip.range(edge)
+    val range = editWindow(clip.range(edge), original, state.zoom)
+    val targets = remember(clip.id, edge, state.positionMs, range, state.snapping) {
+        if (state.snapping) project.timeline.sourceMarks(clip, edge, state.positionMs).filter { it in range } else emptyList()
+    }
     val length = (range.last - range.first).coerceAtLeast(1)
     val label = stringResource(if (start) R.string.trim_start else R.string.trim_end)
     val description = stringResource(R.string.trim_description, label,
@@ -242,7 +360,9 @@ private fun TrimHandle(clip: Clip, edge: Edge, enabled: Boolean, onAction: (Edit
         Slider(value = (((draft ?: original) - range.first).toDouble() / length).toFloat(),
             onValueChange = { value ->
                 if (draft == null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                val ms = (range.first + (length * value.toDouble()).roundToLong()).coerceIn(range)
+                val raw = timeAt(range, value)
+                val ms = snap(raw, (length / 50).coerceAtMost(150), targets)
+                if (ms != raw && ms != draft) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 draft = ms
                 dispatch(EditorAction.PreviewTrim(clip.id, edge, ms))
             },
@@ -251,7 +371,7 @@ private fun TrimHandle(clip: Clip, edge: Edge, enabled: Boolean, onAction: (Edit
                 draft = null
                 if (ms != null) dispatch(if (ms == original) EditorAction.CancelTrim else EditorAction.Trim(clip.id, edge, ms))
             },
-            interactionSource = interaction, enabled = enabled && range.first < range.last,
+            interactionSource = interaction, enabled = state.task == null && range.first < range.last,
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
                 contentDescription = description; stateDescription = time
             }, thumb = {
