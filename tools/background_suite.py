@@ -2,7 +2,8 @@
 """Background regression path for the existing manual, disposable Android 15 test only."""
 import hashlib
 import re
-from device_update import DEVICE_MOVIE, PACKAGE, bar_contrast, import_chart, install, locate, read_export, shell, tap
+from device_update import (DEVICE_MOVIE, PACKAGE, adb, bar_contrast, import_chart, install, invoke, locate,
+                           read_export, select_file, shell, tap)
 
 
 def reopen():
@@ -88,9 +89,22 @@ def clean_stop():
 def check_background(root, previous, number):
     source = import_chart(root, previous, '1280x720')
     shell('mkdir', '-p', '/sdcard/Movies')
-    for i in range(2, 5):
-        tap('Duplicate')
-        locate(f'Clip {i} of {i}')
+    tap('Duplicate')
+    locate('Clip 2 of 2')
+    # Give Android time to expose the ongoing controls between progress updates, even on fast hosts.
+    # The last two clips are undone before the decodable 16-second completion test.
+    extension = root / 'LongChart.mp4'
+    invoke('ffmpeg', '-v', 'error', '-stream_loop', '19', '-i', source, '-t', '160', '-c', 'copy',
+           '-movflags', '+faststart', extension)
+    dest = '/sdcard/Download/' + extension.name
+    adb('push', extension, '/data/local/tmp/' + extension.name)
+    shell('cp', '/data/local/tmp/' + extension.name, dest)
+    shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file://' + dest)
+    tap('Add video')
+    select_file(r'LongChart(?:\.mp4)?')
+    locate('Clip 3 of 3')
+    tap('Duplicate')
+    locate('Clip 4 of 4')
     install(root, number)
     locate('Audio peaks near the playhead')
     tap('Export a new MP4')
@@ -111,6 +125,7 @@ def check_background(root, previous, number):
     locate('You can switch apps. Tap the notification.*')
     locate('Exporting MP4')
     background_export()
+    check_notification()
     shell('cmd', 'statusbar', 'expand-notifications')
     # Use the very snapshot that contains the title. A later dump may miss Android's one-second
     # idle window as the live notification updates, or arrive after the current task has ended.
@@ -121,7 +136,6 @@ def check_background(root, previous, number):
     if cancel is None:
         raise RuntimeError('Missing Cancel on the expanded MP4 progress card')
     print('Export notification progress bar:', bar, 'step text:', step)
-    check_notification()
     tap_node(cancel)
     shell('cmd', 'statusbar', 'collapse')
     reopen()
@@ -186,4 +200,6 @@ def check_background(root, previous, number):
         raise RuntimeError('Service still active after publication')
     if shell('sha256sum', DEVICE_MOVIE).split()[0] != hashlib.sha256(source.read_bytes()).hexdigest():
         raise RuntimeError('Background work changed source bytes')
+    if shell('sha256sum', dest).split()[0] != hashlib.sha256(extension.read_bytes()).hexdigest():
+        raise RuntimeError('Background work changed the longer source')
     print('PASS: completed in background, notified, reopened after completion, one decodable 16 s MP4, original intact')
