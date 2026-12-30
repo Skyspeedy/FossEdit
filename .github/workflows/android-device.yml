@@ -34,7 +34,10 @@ jobs:
         run: |
           sudo chown "$(id -u)" /dev/kvm
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-35;default;x86_64"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n fossedit -k "system-images;android-35;default;x86_64" -d pixel_5
+          mkdir -p "$RUNNER_TEMP/fossedit-avd"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/fossedit-avd"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n fossedit -p "$ANDROID_AVD_HOME/fossedit.avd" -k "system-images;android-35;default;x86_64" -d pixel_5
+          sed -i 's/^disk.dataPartition.size=.*/disk.dataPartition.size=2048M/' "$ANDROID_AVD_HOME/fossedit.avd/config.ini"
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Check in-place updates, Undo and Redo with synthetic footage

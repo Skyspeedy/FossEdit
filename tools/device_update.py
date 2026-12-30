@@ -7,6 +7,7 @@ import os
 import re
 import subprocess as sp
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 
@@ -195,13 +196,27 @@ def main():
         download(root, sdk)
     elif sys.argv[1:] == ['test']:
         os.environ['PATH'] = str(sdk / 'platform-tools') + os.pathsep + os.environ['PATH']
+        os.environ['ANDROID_AVD_HOME'] = str(root.parent / 'fossedit-avd')
+        binary = sdk / 'emulator/emulator'
+        if 'fossedit' not in invoke(binary, '-list-avds').splitlines():
+            sys.exit('Android emulator could not locate the generated AVD')
         if invoke('adb', 'devices').splitlines()[1:]:
             sys.exit('Expected a fresh runner with no connected devices')
-        emulator = sp.Popen([sdk / 'emulator/emulator', '@fossedit', '-port', '5554', '-no-window', '-no-audio',
-                             '-no-boot-anim', '-no-snapshot', '-gpu', 'swiftshader', '-accel', 'on', '-cores', '2',
-                             '-memory', '3072', '-no-metrics'], stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+        args = [binary, '-avd', 'fossedit', '-port', '5554', '-no-window', '-no-audio', '-no-boot-anim',
+                '-no-snapshot', '-gpu', 'swiftshader', '-feature', '-Vulkan', '-cores', '2', '-memory', '2048',
+                '-no-metrics', '-partition-size', '2048']
+        diagnostics = tempfile.TemporaryFile()
+        emulator = sp.Popen(args, stdout=diagnostics, stderr=sp.STDOUT)
         try:
-            boot()
+            try:
+                boot()
+            except Exception:
+                # This stream contains only emulator startup diagnostics, before any APK or media is installed.
+                diagnostics.seek(0)
+                for line in diagnostics.read().decode(errors='replace').splitlines():
+                    if re.search(r'ERROR|PANIC|FATAL|failed|unknown option|not found|not enough|cannot|invalid', line, re.I):
+                        print('Startup:', re.sub(r'(?:/[^ ]+|[A-Za-z0-9_-]{36,})', '[redacted]', line)[:200])
+                raise
             check_updates(root)
         finally:
             emulator.terminate()
@@ -209,6 +224,7 @@ def main():
                 emulator.wait(timeout=15)
             except sp.TimeoutExpired:
                 emulator.kill()
+            diagnostics.close()
     else:
         sys.exit('Expected download or test')
 
