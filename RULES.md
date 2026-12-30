@@ -23,8 +23,8 @@ Kotlin, Jetpack Compose, Media3 Transformer, whisper.cpp; F-Droid-compatible too
 Every editing feature is a named action with typed inputs, used by both buttons and the AI.
 
 ## Rules
-- Show the plan and wait for my OK
-- One stage at a time; wait for my phone test
+- Show the plan; the latest [standing approval](APPROVED-CHANGES.md) supersedes the earlier waits for OK and phone tests
+- One stage at a time; keep distinct phone-test records and continue in order until told to stop
 - Beginner build steps; without a computer, use GitHub Actions
 - Test and commit each stage
 - Never modify originals; exports match preview
@@ -32,7 +32,7 @@ Every editing feature is a named action with typed inputs, used by both buttons 
 - Ask before uploading anything; store API keys securely; never switch providers silently
 - Only properly licensed code and assets; disclose F-Droid anti-features
 - Never commit passwords or signing keys
-- Never upload private material or user videos. The sole explicit exception is the approved private provisioning of two test-only Actions environment secrets described in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Never put secret values in Git, logs or artifacts. Ask before pushing or running Actions.
+- Never upload private material or user videos. The sole explicit exception is the approved private provisioning of two test-only Actions environment secrets described in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Never put secret values in Git, logs or artifacts. Follow the current standing approval there for reviewed source pushes and test workflows.
 - Requested stage-1 destination is a new **public `FossEdit`** GitHub repository; use only **standard GitHub-hosted runners**. Audit the exact files for secrets/personal data and obtain the required **post-audit upload approval** before creating/pushing/running it. Local commits may use the authenticated GitHub identity and its no-reply email as authorized.
 - Save this as SPEC.md; keep PROGRESS.md
 - Never claim untested things work

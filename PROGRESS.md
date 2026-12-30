@@ -2,13 +2,13 @@
 
 ## Current checkpoint
 
-- **Approval:** stable test signing, then local **2A only**, per [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Main-only test secret provisioning was explicitly authorized. Ask separately before a push or Actions run.
-- **Phase:** **2A implemented and checked locally; awaiting post-audit permission to push and run the manual workflow.** No 2A APK, Android lint, GitHub signing or phone-test result yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
+- **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
+- **Phase:** **2A build #1 passed CI and downloaded APK verification.** Preparing the in-place update test. No 2A phone-test result yet. Stage 1 #3 passed CI and the user confirmed its core checks on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
-- **Upload gate:** the previous stage-1 upload approval was limited to that stage. For 2A, the only remote operation authorized so far is private provisioning of the two test signing secrets in the main-only environment. Source push, CI runs and artifact upload require separate approval after the [audit](UPLOAD-AUDIT.md).
+- **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
 - **Destination:** [public `Skyspeedy/FossEdit`](https://github.com/Skyspeedy/FossEdit), created after confirming the account and target availability. CI uses **only standard GitHub-hosted `ubuntu-24.04`**. No existing repository was overwritten.
-- **Git:** local `main` uses the approved GitHub identity (`Skyspeedy`) and no-reply email. Stage 1 #3 source: **`288d1531cca2eaebb66d291d60d0d3683dc82079`**. Last pushed stage-1 docs: `18030d0`. Local phone-test record: `bc179d0`; signing setup and revised split: `12d8876`.
+- **Git:** `main` uses the approved GitHub identity (`Skyspeedy`) and no-reply email. Stage 1 #3 source: `288d153`. Stage-1 docs: `18030d0`; phone-test record: `bc179d0`; signing setup and revised split: `12d8876`; first 2A APK: `9e64b61`.
 
 ## Approved docs-first changes
 
@@ -27,9 +27,9 @@
 | Stage | Scope | Status |
 | --- | --- | --- |
 | 1 | Import, preview, new MP4; named actions; progress/cancel/errors | **CI passed; user confirmed core phone checks on build #3** |
-| 2A | Stable test signer; projects, durable links, basic cuts and saved history | Local implementation and checks complete; push, CI and phone test pending |
-| 2B | Duplicate, zoom, snapping, rolling cuts | Wait for 2A phone test and approval |
-| 2C | Search, sorting, preview controls, caching | Wait for 2B phone test and approval; pre-render deferred until justified by measurements |
+| 2A | Stable test signer; projects, durable links, basic cuts and saved history | Signed build #1 verified; in-place update and phone test pending |
+| 2B | Duplicate, zoom, snapping, rolling cuts | Next after 2A update build |
+| 2C | Search, sorting, preview controls, caching | After 2B; pre-render deferred until justified by measurements |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
 | 4 | Proxies; normal exports from originals | Not started |
 | 5 | Export controls/background tasks; recovery only after proxies | Not started |
@@ -50,7 +50,7 @@
 | 20 | Final release audit/optional mini game | Not started |
 | Last, optional | General extra formats/camera-original check | Not started; optional |
 
-All implementation stages require actual test/build records, a commit when Git author setup is available, and the user's phone test before proceeding. A successful CI build alone is not phone verification.
+All implementation stages require actual test/build records and a commit when Git author setup is available. Track outstanding phone checks while proceeding. A successful CI build alone is not phone verification.
 
 ## Approved stage-1 plan
 
@@ -79,7 +79,7 @@ Other continuing risks: this is a long-term, large project; one phone cannot est
 
 ## Permissions and blockers
 
-- 2A implementation, local checks and commits are approved. Recheck files before every push. The stage-1 approval does not authorize a 2A push or run.
+- 2A upload and test builds are approved. Recheck files before every push. Phone results must be reported separately.
 - Local Git configuration/commit is permitted with the approved GitHub identity and no-reply address. Never expose a saved credential or invent an author.
 - Java/Javac, Git, GitHub CLI and AAPT2 are available locally. The standalone compiler/API classes used below are outside Git. The full Android Gradle build and lint require the approved hosted workflow.
 - No user video is needed for automated CI. Phone media testing stays on the RMX3834.
@@ -175,4 +175,16 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 | Signing and backup | **Passed locally**: SDK 35.0.0 `apksigner` rejected the prior identity against the new pin, then signed and verified an isolated temporary copy of stage 1 #3 twice with the stable test identity. No copy distributed. Synthetic GPG backup, verification, overwrite refusal and restore passed without using the real key for that backup test. Owner-controlled encrypted backup is still pending. |
 | Workflow and distribution | **Passed**: 8 Python checks, `actionlint` 1.7.12 (`-shellcheck=`), parsed YAML and exact signing-step/artifact allowlists, synthetic packaging/inventory/checksum/source-link trial. Only the manual workflow for `main` uses the two approved test secrets, after package validation. |
 
-**Still untested:** Gradle/lint and hosted signing for 2A, real install/update, provider grants across reboot, missing and returning storage, process death, actual preview/trim gestures, multi-clip export order/duration/rotation/A/V sync, cancellation, low space, accessibility/RTL and device performance. Test these on the phone with [PHONE-ONLY.md](PHONE-ONLY.md). A later in-place update needs two signed builds. Do not claim future upgrades are guaranteed. Stop for the user's 2A test and a separate decision before 2B. No 2B, 2C or pre-render work is included.
+**Phone checks pending:** real install/update, provider grants across reboot, missing and returning storage, process death, actual preview/trim gestures, multi-clip export order/duration/rotation/A/V sync, cancellation, low space, accessibility/RTL and device performance. Test these with [PHONE-ONLY.md](PHONE-ONLY.md). An in-place update needs two signed builds. Do not claim future upgrades are guaranteed. No 2B, 2C or pre-render work is included in the 2A builds.
+
+### 2A build #1 — 2026-12-30
+
+- The owner approved the audited upload. Verified the pushed commit [9e64b61](https://github.com/Skyspeedy/FossEdit/tree/9e64b617c9eb2544425c6e0e584b8b72afc14d44) on `main`. [Manual CI run #1](https://github.com/Skyspeedy/FossEdit/actions/runs/52791727886) passed on a standard GitHub `ubuntu-24.04` runner. [Download 2A #1](https://github.com/Skyspeedy/FossEdit/actions/runs/52791727886/artifacts/18257348488) — expires 2027-01-13 16:31 UTC. This is the baseline for the in-place update test.
+- [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52791727886/artifacts/18257253612): 34 JVM tests passed, none failed or ignored. Eight Python tests passed. Android lint: 0 errors, 17 warnings (6 SDK/dependency, 1 possible plural, 4 storage estimates, 6 KTX suggestions). Gradle setup noted the pinned 8.13 version is out of date.
+- Downloaded distribution: exactly six allowlisted files. Checked APK integrity, exact source, license assets, backup rules and checksum. `org.fossedit.app.debug`, version code **20001**, API 26 minimum, 36 target; AndroidX private receiver and legacy write capped at 28. AAPT2 also reports the implicit legacy read grant associated with writing through API 28. No such storage permission on Android 15.
+- Downloaded APK signature independently verified with `apksigner`: exactly one matching pinned signer, v2 and v3. Both signing secret value lines were masked. APK **15,071,594 bytes**, SHA-256 `11e64199a7b539df18b8ef9201eebe3d0c70ba6e6968278a2b462ffc3114ee59`. Hosted signing is confirmed; the owner's off-phone backup is unconfirmed.
+
+### 2A update preparation
+
+- Show the installed version code in the editor, clarify the history summary, compare the whole previous project index before saving and only clean known record names. This protects against a stale edit with a coincidentally equal revision number and avoids deleting unknown extensions. The 2A project layout stays at index v2 and record v1.
+- Local resource link and Android/Kotlin/Compose source compile passed. **36 JVM tests passed**, including equal-revision divergent history and preserving unknown extension records during cleanup.

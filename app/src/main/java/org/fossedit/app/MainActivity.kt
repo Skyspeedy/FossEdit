@@ -43,6 +43,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A short visible identifier distinguishes in-place updates, including on Android 8.
+        @Suppress("DEPRECATION")
+        val buildNumber = packageManager.getPackageInfo(packageName, 0).versionCode
         setContent {
             val state by editor.state.collectAsStateWithLifecycle()
             DisposableEffect(state.task != null) {
@@ -51,6 +54,7 @@ class MainActivity : ComponentActivity() {
             }
             EditorScreen(
                 state = state,
+                buildNumber = buildNumber,
                 player = editor.player,
                 onAction = editor::submit,
                 onImport = { picker.launch(arrayOf("video/*")) },

@@ -1,6 +1,6 @@
 # Stage 2 — Timeline, basic saving, persistent undo and shared controls
 
-Read [RULES.md](../RULES.md). The user confirmed the stage-1 core test and approved **stable test signing, then 2A only**. Each part ends with a phone test. Ask before pushing or running Actions.
+Read [RULES.md](../RULES.md). The user confirmed the stage-1 core test and approved **stable test signing, then 2A, 2B and 2C**. Keep the phone checks separate, proceeding without waiting per the [current approval](../APPROVED-CHANGES.md).
 
 ## Current split (overrides the original combined timing)
 
@@ -18,7 +18,7 @@ Add basic project save/open with durable edit state and media references so undo
 
 Search, sorting and extra performance requirements move here from stage 1 by explicit approval. Apply future-feature rules when those features exist, without building them early.
 
-## Performance (2C, not approved to build now)
+## Performance (2C)
 - Adjustable preview resolution and frame rate
 - Background caching of thumbnails and waveforms
 - Refresh stale caches after edits; defer optional pre-render until supported by measurements
@@ -66,4 +66,4 @@ Search/sorting applies to FossEdit-owned UI; Android/system/provider pickers ret
 ## Planned gates
 
 - **2A:** test basic save/open, persisted read access after reboot, missing sources, source-bound trim restoration, split/join/reorder/delete, output parity and undo/redo after restart/crash. Verify delta history is neither video copies nor cache; check upgrades preserve old data and the test signing identity.
-- **2B:** test duplicate, rolling cuts, snapping and zoom. **2C:** test shared search/sorting/history clear and preview/cache controls with before/after measurements. Record results, commit and wait for a phone test after **each** part.
+- **2B:** test duplicate, rolling cuts, snapping and zoom. **2C:** test shared search/sorting/history clear and preview/cache controls with before/after measurements. Record results, commit and provide a phone checklist for **each** part.

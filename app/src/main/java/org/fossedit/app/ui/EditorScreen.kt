@@ -79,6 +79,7 @@ import org.fossedit.app.model.UserMessage
 @Composable
 fun EditorScreen(
     state: EditorState,
+    buildNumber: Int,
     player: Player,
     onAction: (EditorAction) -> Unit,
     onImport: () -> Unit,
@@ -99,7 +100,7 @@ fun EditorScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.stage_label), style = MaterialTheme.typography.labelMedium,
+                        Text(stringResource(R.string.stage_label, buildNumber), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary)
                         Text(project?.title ?: stringResource(R.string.title), maxLines = 1,
                             overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)

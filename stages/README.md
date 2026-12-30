@@ -6,7 +6,7 @@
 2. Read only the active numbered stage and any earlier cross-cutting requirements it depends on. Do not implement later stages.
 3. Check [PROGRESS.md](../PROGRESS.md) for approval, unresolved conflicts, test evidence, and the next gate.
 
-[SPEC.md](../SPEC.md) is the current entry point. [SPEC-ORIGINAL.md](SPEC-ORIGINAL.md) preserves the entire original byte-for-byte. [APPROVED-CHANGES.md](../APPROVED-CHANGES.md) records the user's explicit overrides; these take precedence over the original timing and older planning proposals. Remaining original requirements, including optional/experimental features, are retained. Only signing setup and 2A are active; pushes and remote builds need separate permission.
+[SPEC.md](../SPEC.md) is the current entry point. [SPEC-ORIGINAL.md](SPEC-ORIGINAL.md) preserves the entire original byte-for-byte. [APPROVED-CHANGES.md](../APPROVED-CHANGES.md) records the user's explicit overrides and current continuation permission; these take precedence over the original timing and older planning proposals. Remaining original requirements, including optional/experimental features, are retained.
 
 Confirmed user setup: **no computer; RMX3834, Android 15**. Phone RAM, available storage, ABI, codecs, and thermal behavior have not been measured. Use capability checks, not assumptions about the model number.
 
@@ -36,7 +36,7 @@ Confirmed user setup: **no computer; RMX3834, Android 15**. Phone RAM, available
 | 20 | [Final release](20-final-release.md) | Release documentation, licensing, signing and support; proposed late home for the optional mini game |
 | Last, optional | [Optional final extras](LAST-OPTIONAL.md) | Extra export formats and camera-original check, only after numbered stages |
 
-The allocations to stages 11, 13, 15 and 20 place otherwise unnumbered additions after their stated prerequisite without making optional features mandatory. Optional online sound search remains later than the initial stage-7 offline set. The approved dependency decisions are recorded in [PROGRESS.md](../PROGRESS.md); this approval stops at 2A.
+The allocations to stages 11, 13, 15 and 20 place otherwise unnumbered additions after their stated prerequisite without making optional features mandatory. Optional online sound search remains later than the initial stage-7 offline set. The approved dependency decisions are recorded in [PROGRESS.md](../PROGRESS.md).
 
 ## Current approved build order for extra sections
 The numbered stages still set the order, with the explicit approved changes:

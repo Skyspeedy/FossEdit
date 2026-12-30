@@ -87,6 +87,23 @@ class ProjectStoreTest {
         assertEquals(next, store.open(start.id))
     }
 
+    @Test fun equalRevisionWithDifferentUndoBranchCannotOverwriteAProject() {
+        val saved = Project("Same revision").append(a).append(b).edit(EditorAction.Undo)
+        store.commit(null, saved)
+        val stale = saved.copy(history = saved.history.take(saved.cursor))
+        assertThrows(IOException::class.java) { store.commit(stale, stale.append(a)) }
+        assertEquals(b, store.open(saved.id).edit(EditorAction.Redo).clips.last().first.media)
+    }
+
+    @Test fun cleanupLeavesUnrecognizedFutureRecordsAlone() {
+        val initial = Project("Extensions").append(a)
+        store.commit(null, initial)
+        val reserved = File(temp.root, initial.id).resolve("clip-extensions")
+        reserved.writeText("reserved")
+        store.commit(initial, initial.edit(EditorAction.ClearHistory))
+        assertEquals("reserved", reserved.readText())
+    }
+
     @Test fun moveReferencesExistingRecordsAndClearPreservesOnlyLiveCuts() {
         val initial = Project("Order").append(a).append(b)
         store.commit(null, initial)

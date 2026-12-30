@@ -74,7 +74,9 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
             syncDirectory(root)
         } else {
             require(previous.id == next.id && next.revision == previous.revision + 1)
-            if (readIndex(folder).revision != previous.revision) throw IOException()
+            // Two project copies can share a revision number but disagree about cuts or redo.
+            // Never replace a different index or reclaim the records it points to.
+            if (readIndex(folder) != previous.index()) throw IOException()
         }
         val oldClips = previous?.allClips()?.associateBy { it.id }.orEmpty()
         val oldChanges = previous?.history?.associateBy { it.id }.orEmpty()
@@ -121,8 +123,8 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         if (runCatching { syncDirectory(folder) }.isFailure) return@synchronized false
         runCatching {
             folder.listFiles()?.filter { file ->
-                file.isFile && file.name !in keep && (file.name.startsWith("clip-") ||
-                    file.name.startsWith("delta-") || file.name.endsWith(".pending"))
+                file.isFile && file.name !in keep && (ownedRecord.matches(file.name) ||
+                    (file.name.startsWith("change-") && file.name.endsWith(".pending")))
             }?.forEach { it.delete() }
         }
         true
@@ -142,6 +144,8 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
 
     private data class Index(val title: String, val revision: Long, val cursor: Int, val order: List<String>,
                              val changes: List<String>, val limit: Int)
+
+    private fun Project.index() = Index(title, revision, cursor, clips.map { it.id }, history.map { it.id }, limit)
 
     private fun readIndex(folder: File): Index = read(File(folder, HEAD), INDEX, INDEX_VERSION) { version ->
         val title = readUTF()
@@ -196,6 +200,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
 
     companion object {
         private val lock = Any()
+        private val ownedRecord = Regex("(?:clip|delta)-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
         private const val HEAD = "project.index"
         private const val INDEX = 0x46454958 // FEIX
         private const val CLIP = 0x4645434c // FECL

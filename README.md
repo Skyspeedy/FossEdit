@@ -12,7 +12,7 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 - Honest per-step progress, safe cancellation, partial-output cleanup and clear errors.
 - Typed named actions shared by the buttons and future integrations; no AI integration now.
 
-**Next gates:** phone-test 2A before 2B (duplicate, zoom, snapping and rolling cuts). Search, sorting, extra preview controls and caching are 2C. Pre-rendering needs measurements first. Full project management, backup and relinking are later stages. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
+**Sequence:** 2A has its own update and phone checklist. 2B adds duplicate, zoom, snapping and rolling cuts. Search, sorting, extra preview controls and caching are 2C. Pre-rendering needs measurements first. Full project management, backup and relinking are later stages. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).
 
 ## Get the APK using only your phone
 

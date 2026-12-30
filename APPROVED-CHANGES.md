@@ -4,10 +4,13 @@ The latest approval below supersedes the earlier stage-2 grouping and stage-1-on
 
 ## Latest approval — 2026-12-30
 
-- After confirming the core stage-1 phone checks, the user approved **test signing first, then 2A only**. Local implementation, testing, commits and workflow preparation are allowed. Audit and **ask before any push or Actions run**. Stop for a new phone test and approval between all parts.
+- **Whole roadmap:** the owner clarified this applies to the entire FossEdit roadmap, not just stage 2 or the next steps. Continue in order until stopped. Existing feature dependencies, licensing, preservation of originals, signing isolation, privacy and truthful test records still apply.
+- **Continuation:** after reviewing the 78-file audit the owner chose “Push and build” through `9e64b61`, then gave standing approval to continue until told to stop and explicitly instructed moving to each next step without approval requests or questions. This supersedes the pauses between stages and parts, including waiting for a phone result. Work in order with distinct commits, builds, test checklists and actual evidence. Record phone checks as pending until reported, never as passed by permission. Keep source audits, standard GitHub-hosted test runners, the test-only signing boundary, and no personal uploads.
+
+- After confirming the core stage-1 phone checks, the user approved **test signing first, then 2A**. The initial authorization covered local implementation, testing, commits and workflow preparation. Later continuation and build permission is recorded above.
 - Narrow private provisioning exception: the user explicitly approved generating one test-only signer in private Termux storage, creating a GitHub Actions environment restricted to `main` in `Skyspeedy/FossEdit`, and storing only that keystore and its generated password as encrypted environment secrets. Provide phone-only encrypted backup/restore instructions. Never print private values. No release key, public key material upload as a file, video upload, code push or build dispatch is included in this exception. A public certificate fingerprint may identify the signer.
 - **2A:** basic projects, durable read links across reboot, missing-source handling, trim, split, join, reorder, delete and saved undo/redo. Preserve saved projects across updates with versioned storage, compatibility checks and migrations. Keep preview and MP4 output tied to the same cuts.
-- **2B:** duplicate, zoom, snapping, rolling cuts. **2C:** shared search/sorting, adjustable preview/performance controls, thumbnail and waveform caching. **Pre-rendering is deferred until measurements show it is needed.** Neither part is approved to build now.
+- **2B:** duplicate, zoom, snapping, rolling cuts. **2C:** shared search/sorting, adjustable preview/performance controls, thumbnail and waveform caching. **Pre-rendering is deferred until measurements show it is needed.**
 
 ## User's approved changes
 
@@ -31,7 +34,7 @@ The latest approval below supersedes the earlier stage-2 grouping and stage-1-on
 | Area | Approved allocation |
 | --- | --- |
 | Stage 1 | One-video import/preview/new-MP4 export, typed named actions, honest progress/cancel, clear errors. Ordinary safety/resource cleanup is required; no search/sort UI, benchmarks, Auto mode or extra preview/performance controls. |
-| Stage 2 | Three separately phone-tested parts, as above. Only 2A is active. |
+| Stage 2 | Three sequential parts with separate builds and phone-test records, as above. |
 | Stage 3 | Extend basic saving into autosave/full project management, storage choices, backup/restore and relinking. No recovery-copy feature yet. |
 | Stage 4 | Build and phone-test proxies, keeping normal exports linked to originals. |
 | Stage 5 | After proxies have passed their stage-4 gate, add recovery-copy choices/protection alongside export controls. Add long-running background export/notifications here; stage 1 may require the editor to stay visible and must clearly cancel interrupted work. |

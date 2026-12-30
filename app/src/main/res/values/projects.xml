@@ -47,7 +47,7 @@
     <string name="undo">Undo</string>
     <string name="redo">Redo</string>
     <string name="history">History</string>
-    <string name="history_summary">%1$d applied · %2$d to redo · limit %3$d</string>
+    <string name="history_summary">Applied: %1$d · Redo: %2$d · Limit: %3$d</string>
     <string name="history_label">%1$d · %2$s · %3$s</string>
     <string name="history_applied">Applied</string>
     <string name="history_redo">Can redo</string>

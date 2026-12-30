@@ -1,6 +1,6 @@
 # FossEdit 2A — phone-only installation and test
 
-Check [PROGRESS.md](PROGRESS.md) for the latest **2A** run. The green stage-1 run #3 is the earlier single-video app. The user reported that its core checks passed on RMX3834 / Android 15. Its disposable signature differs from the new stable test signer.
+For the update test, start with [**2A build #1**](https://github.com/Skyspeedy/FossEdit/actions/runs/52791727886/artifacts/18257348488) (version code 20001, ZIP expires January 13, 2027). See [PROGRESS.md](PROGRESS.md) for the latest **2A** run. The green stage-1 run #3 is the earlier single-video app. Its disposable signature differs from the new stable test signer.
 
 ## Install a successful 2A build
 
@@ -22,11 +22,11 @@ Use two short local SDR videos you can edit. Use throwaway copies for the missin
 6. **Missing file:** in a spare project use a disposable copy on removable storage if available. Close the app, safely disconnect the storage, reopen the project and check that cuts remain and preview/export cannot silently skip the file. Reconnect and tap **Check videos**. For revoked access, tap **Select original** and choose the same document. A moved or replaced file can get a different identifier; general relinking comes later. Skip this test if it would risk an original.
 7. **Future 2A update:** when another signed test build is available, keep a project with a redo step, update over the existing app, reopen and repeat the restart and export checks. Record “not tested” until two compatible versions are available.
 
-Report **pass / fail / not tested** for each step and any safe error code. No personal media, filenames, device logs or secrets are needed. Stop for this phone test before 2B.
+Record **pass / fail / not tested** for each step and any safe error code. No personal media, filenames, device logs or secrets are needed. Keep each part’s results separate.
 
 ## Owner: building from the phone
 
 - First follow [TEST-SIGNING.md](TEST-SIGNING.md) to make and verify an encrypted off-phone backup of the stable test identity. This is separate from project data. Keep the passphrase private.
-- Source, commit metadata, run logs and artifacts are public. Review the [upload audit](UPLOAD-AUDIT.md) and approve the exact source push and manual build before either happens. Keep personal media, private project data, credentials and signing material out of Git, logs and artifacts.
+- Source, commit metadata, run logs and artifacts are public. Follow the [upload audit](UPLOAD-AUDIT.md) and current approval. Keep personal media, private project data, credentials and signing material out of Git, logs and artifacts.
 - After the approved push, sign in to [Skyspeedy/FossEdit](https://github.com/Skyspeedy/FossEdit), open **Actions → Stage 2A test APK → Run workflow**, select **main**, tick the confirmation for the test signing/build and artifact storage, and tap **Run workflow**. The manual workflow uses the standard GitHub-hosted Ubuntu runner. No new build is needed to download an existing green artifact.
 - If the run fails, report only the step name and safe error text. A failed or skipped signing check is not an installable build. Do not replace the signer to fix a failure.
