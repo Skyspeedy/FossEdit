@@ -3,12 +3,12 @@
 ## Current checkpoint
 
 - **Approval:** user approved **stage 1 only**, with the changes in [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Stage 2 and all later implementations are not approved.
-- **Phase:** build #2 passed compilation, unit tests and Android lint after the Android 8 compatibility fix. Its packaged-permission check blocked unused Media3 library permissions; a minimal manifest-removal fix is prepared. No fully verified/published APK or phone-test result is claimed yet.
+- **Phase:** **Stage 1 APK build #3 passed all CI gates** and published the debug APK. Downloaded artifact checksum/inventory/source pointer were verified. **Waiting for the user's RMX3834 / Android 15 phone test; stage 2 is not started or approved.** Build success is not playback/export/device verification.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** **approved after the audit** by the user's explicit “approve” response on 2026-12-30. This covers new public `Skyspeedy/FossEdit`, the reviewed stage-1 source, standard GitHub-hosted CI, necessary audited stage-1 build fixes and debug-APK/test-report artifacts. Never upload keys, passwords or the user's videos. Stages 2+ remain unapproved.
 - **Destination:** [public `Skyspeedy/FossEdit`](https://github.com/Skyspeedy/FossEdit), created after confirming the account and target availability. CI uses **only standard GitHub-hosted `ubuntu-24.04`**. No existing repository was overwritten.
-- **Git:** local `main` repository uses the approved GitHub identity (`Skyspeedy`) and its no-reply email. Source checkpoint `eaff750` and audit checkpoint `577fa5c` were followed by approval-record commit **`016984df5cf896d9623ebc42d52d58d841da0c0d`**, now uploaded to `origin/main`. GitHub's returned public repository/default branch/source SHA were verified after the push.
+- **Git:** local `main` uses the approved GitHub identity (`Skyspeedy`) and no-reply email. The successful APK's exact source is **`288d1531cca2eaebb66d291d60d0d3683dc82079`**, uploaded to `origin/main` after rechecking the approved stage-1 fixes. This success-evidence update changes documentation only; it does not change or rebuild that APK.
 
 ## Approved docs-first changes
 
@@ -26,7 +26,7 @@
 
 | Stage | Scope | Status |
 | --- | --- | --- |
-| 1 | Import, preview, new MP4; named actions; progress/cancel/errors | Local prototype/checks/audit complete; post-audit upload approved; Android CI and phone test pending |
+| 1 | Import, preview, new MP4; named actions; progress/cancel/errors | **CI passed; test APK available; waiting for phone test** |
 | 2 | Basic saving/persistent undo/timeline; search/sorting/performance | Not started; wait for stage-1 phone test and stage-2 approval |
 | 3 | Autosave/full projects/storage/backup/relink | Not started |
 | 4 | Proxies; normal exports from originals | Not started |
@@ -79,7 +79,7 @@ Other continuing risks: this is a long-term, large project; one phone cannot est
 
 - Stage-1 implementation and the **post-audit source/CI upload are approved**. The user approved the public destination/context, standard-runner policy and no-reply identity after seeing the audit. Recheck files before every push and stay within this stage-1 source/build-fix/artifact scope.
 - Local Git configuration/commit is permitted with the approved GitHub identity and no-reply address. Never expose a saved credential or invent an author.
-- Java/Javac, Git and GitHub CLI are available locally; Gradle/Kotlin CLI are not installed and no Android SDK is configured. The requested APK build will use GitHub Actions, not an assumed local Android build.
+- Java/Javac, Git and GitHub CLI are available locally; Gradle/Kotlin CLI are not installed and no Android SDK is configured. The APK was built on the approved standard GitHub-hosted runner, not an assumed local Android build.
 - No user video is needed for automated CI. Phone media testing stays on the RMX3834.
 - Release keys/passwords stay outside Git/Actions uploads. Ephemeral CI debug keys may require uninstalling an older test APK before installing a later one; this is not a release-signing plan.
 
@@ -101,7 +101,7 @@ Other continuing risks: this is a long-term, large project; one phone cannot est
 
 ### Stage-1 local implementation / validation — 2026-12-30
 
-- Tool/version decisions and official references: [BUILD-NOTES.md](BUILD-NOTES.md). AGP **8.13.2**, Gradle **8.13**, OpenJDK **17**, Kotlin/Compose compiler **2.3.21**, compile/target SDK **36**, build tools **35.0.0**, Compose BOM **2026.03.00**, Media3 **1.11.2**. No Android Gradle build has run locally or remotely.
+- Tool/version decisions and official references: [BUILD-NOTES.md](BUILD-NOTES.md). AGP **8.13.2**, Gradle **8.13**, OpenJDK **17**, Kotlin/Compose compiler **2.3.21**, compile/target SDK **36**, build tools **35.0.0**, Compose BOM **2026.03.00**, Media3 **1.11.2**. At this local-only checkpoint no Android Gradle build had run; subsequent CI evidence is recorded below.
 - Local test host: Termux/aarch64, OpenJDK **17.0.21.1**. Kotlin compiler/test-only JARs were downloaded over HTTPS from Maven Central and checked against its published checksums (SHA-1 where stronger sidecars were absent). They and compiled test output stay outside the source repository. No Android SDK/Gradle installation or user video was needed for these JVM checks.
 - Implemented source: one-file picker read access; Media3 play/pause/seek; separate temporary H.264/AAC MP4 export and basic output checks; new app-owned Movies/FossEdit destination; per-step progress/cancel; cleanup; safe-code errors; lifecycle interruption; atomic cancel/final-publish boundary. These describe the **source design**, not proven device behavior.
 - Added project GPL notices/original vector artwork, exact official GPL/Apache license text, in-app license/source viewer, truthful [privacy notice](PRIVACY.md), no-network-permission manifest, debug-signing boundaries, manual-only standard-runner CI and [phone-only instructions](PHONE-ONLY.md). Production signing, full dependency/privacy audit and metadata removal verification are not finished or claimed.
@@ -126,9 +126,29 @@ Other continuing risks: this is a long-term, large project; one phone cannot est
 - Also addressed the backup/privacy warning with explicit no-backup/full-backup-disabled manifest configuration and Android 12+ cloud/device-transfer exclusions for all app-data domains. The official [Android backup documentation](https://developer.android.com/identity/data/autobackup) notes OEM device transfer may ignore `allowBackup=false` alone. Added source/APK assertions; physical backup behavior remains untested. Other warning categories are pinned SDK/dependency currency, `getUsableSpace` best-effort behavior and KTX style suggestions; they are not hidden or a reason for an unrelated toolchain upgrade now.
 - [Stage 1 APK #2](https://github.com/Skyspeedy/FossEdit/actions/runs/52760657536), source `151d53f`: **unit-test/lint/assemble step passed**, but the strict packaged-permission verifier failed before signature checking/artifact preparation. No APK was published. Inspected official Media3 1.11.2 manifests: common/exoplayer inherit `ACCESS_NETWORK_STATE`, and exoplayer inherits `WAKE_LOCK`. These are unnecessary for stage-1 local foreground playback, so remove them via manifest-merger directives rather than weakening the APK permission allowlist. Media3's pinned network observer handles absent network-state access with a security-exception fallback; no app network/background wake mode is enabled. Real phone playback still needs testing.
 
+### Successful CI / artifact verification — 2026-12-30
+
+- **Passed run:** [Stage 1 APK #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293), completed **2026-12-30 13:43 UTC**, exact source [288d1531cca2eaebb66d291d60d0d3683dc82079](https://github.com/Skyspeedy/FossEdit/tree/288d1531cca2eaebb66d291d60d0d3683dc82079). GitHub API confirms manual dispatch, success and only the standard `ubuntu-24.04` label in the GitHub Actions runner group.
+- **Download:** [FossEdit-stage1-debug-3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293/artifacts/18246110937) (ZIP; signed-in GitHub browser required). Extract it, then install `FossEdit-stage1-debug.apk`. Artifact expires **2027-01-13 13:43 UTC**. [Phone-only steps](PHONE-ONLY.md); do not download the test-report artifact for installation.
+- **Reports:** [stage1-test-reports-3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293/artifacts/18244419990). Downloaded HTML reports confirm **16 tests, 0 failures, 0 ignored**. Android lint passed with **0 errors and 13 warnings**: SDK/dependency currency, best-effort usable-space checks and KTX style suggestions. Gradle setup also warns that pinned 8.13 is out of date; this is disclosed, not suppressed or a claim of a production toolchain/security audit.
+
+| CI gate / independent artifact check | Actual result |
+| --- | --- |
+| Source preflight and checker tests | **Passed:** 63 reviewed text source files; 7 checker tests; no detected credential/media/private-path payload. |
+| `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` | **Passed** on the approved hosted runner. |
+| Packaged permission/minimum-API/license/private-payload checks | **Passed**. Legacy write permission capped at API 28 and AndroidX's app-signature-protected receiver permission are the only allowed entries; no Internet/network-state/wake-lock/camera/microphone/broad media-read access. Explicit no-backup configuration and extraction-rule resource present. |
+| APK signature verification | **Passed:** `apksigner verify --verbose`; v2 signature verified, one signer. Debug-signed test build, not a production signing/update plan. |
+| Artifact upload | **Passed:** only the six allowlisted distribution files, plus separate test/lint reports. No private signing key/password/video. |
+| Downloaded artifact recheck | **Passed:** exact six-file inventory, matching SHA-256, exact-source pointer, APK ZIP integrity, expected license/rule resources and no detected media/private-key payload. License texts match the reviewed source. Downloaded output stays outside source tracking. |
+
+APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,554 bytes**. APK SHA-256 (not the ZIP digest):
+
+```text
+217a5292c556e5ef5d3367e4d1fce26930c1d9cbef760342e1bcf53b13d9ceea
+```
+
 ### Not run / next gate
 
-- **Not yet passed/run:** full CI including built-APK permission/license/signature checks; release build; emulator/device install; video import/preview/export; A/V sync/orientation; cancellation/provider cleanup/low-space behavior on Android; process interruption; accessibility/RTL and backup-transfer testing.
-- Runs #1/#2 compiled, tested and assembled APKs, but the strict CI gates published no install artifact. Rerun the reviewed inherited-permission fix and record the actual outcome before offering an install.
-- The required new approval was explicitly received after [UPLOAD-AUDIT.md](UPLOAD-AUDIT.md) was reported. Source preflight was rerun successfully at checkpoint `577fa5c`; the tree was clean, no remote existed, the authenticated account was confirmed as `Skyspeedy`, and the requested repository returned not found before creation. This is not an Android build result.
-- After approved CI/build fixes, provide the real successful run/artifact link and stop for the user's RMX3834 / Android 15 tests. Do not start stage 2.
+- **Not run:** release build; emulator/device install; real video import/preview/export; A/V sync/orientation; cancellation/provider cleanup/low-space behavior on Android; process interruption; accessibility/RTL and physical backup-transfer testing. These remain unverified, even though CI passes.
+- This is an experimental debug test APK, not a production/F-Droid release. Identifying-metadata removal is not verified, and encoder/provider behavior is phone-dependent. Keep the editor visible during export; only the short final publish step is noncancellable.
+- Give the user the actual artifact link and phone-only steps; wait for the RMX3834 / Android 15 test. Record safe pass/fail text/error codes, not personal videos or keys. **Do not implement stage 2 without that test and separate approval.**

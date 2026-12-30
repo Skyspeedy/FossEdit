@@ -14,7 +14,11 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 
 ## Get the APK using only your phone
 
-Follow [PHONE-ONLY.md](PHONE-ONLY.md). No computer or signing key is needed. GitHub Actions uses only a standard GitHub-hosted Ubuntu runner, and builds only after an explicit manual request. Source and build artifacts must not be uploaded before the owner's final permission.
+**[Download stage-1 test build #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293/artifacts/18246110937)** (sign in to GitHub; ZIP expires 2027-01-13). Extract it, then open `FossEdit-stage1-debug.apk`. Follow [PHONE-ONLY.md](PHONE-ONLY.md) for installation and the test checklist. No computer or signing key is needed.
+
+[CI run #3 passed](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293): 16 unit tests, Android lint, debug APK, packaged-permission/license checks and signature verification. **Real phone/media behavior is still untested.** Warnings and exact source/checksum are recorded in [PROGRESS.md](PROGRESS.md). This is not a production release.
+
+GitHub Actions uses only a standard GitHub-hosted Ubuntu runner and builds only after an explicit manual request. The owner supplied the required post-audit source/build/artifact approval; no private keys, passwords or personal videos were uploaded.
 
 ## Important test-build limits
 

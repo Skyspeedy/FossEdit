@@ -1,6 +1,14 @@
 # Get and install FossEdit using only your Android phone
 
-These are instructions, **not a claim that a build has already passed**. Check [PROGRESS.md](PROGRESS.md) for the real build status and run link. Never send your videos, passwords, tokens or signing keys to GitHub or to a chat.
+**Stage 1 APK #3 passed CI on 2026-12-30. It is ready for a phone test, not yet device-verified.** Never send your videos, passwords, tokens or signing keys to GitHub or to a chat.
+
+## Download the already-built test APK
+
+1. Sign in to GitHub in your phone browser and open [FossEdit-stage1-debug-3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293/artifacts/18246110937). This downloads a ZIP, not a directly installable APK.
+2. If that link does not start a download, open [successful build #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293), scroll to **Artifacts**, and tap **FossEdit-stage1-debug-3**. Do not choose `stage1-test-reports-3`. Try the browser's **Desktop site** option if GitHub hides the controls.
+3. In your file manager, open the ZIP and choose **Extract**. Tap **FossEdit-stage1-debug.apk**, then follow section 4 below. You do **not** need to run another build first.
+
+The ZIP is about **14.2 MB** and expires **2027-01-13 13:43 UTC**. The APK checksum, exact source commit, passed checks and remaining warnings/untested cases are in [PROGRESS.md](PROGRESS.md). It is debug-signed; no key or password is needed to install it.
 
 ## 1. Source upload approval comes first
 
@@ -12,7 +20,7 @@ The requested target is a **new public `FossEdit` repository** under the authent
 
 Only source, documentation, licenses and workflow/scripts belong in that upload. No videos or private signing material. Do not create the repository with a conflicting existing project or overwrite existing work. Use the account's approved GitHub no-reply email for commits, not a private email.
 
-## 2. Start the build in your phone browser
+## 2. Start a new build in your phone browser (optional; not needed for APK #3)
 
 After the approved source upload:
 

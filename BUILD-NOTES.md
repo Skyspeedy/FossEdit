@@ -16,7 +16,7 @@ Checked on **2026-12-30**. Published metadata is not proof of a successful build
 | Coroutines Android | 1.10.2 | Pinned Android/main-thread dispatch + I/O/cancellation. |
 | Unit-test JUnit | 4.13.2 | Test only; no media fixtures or test videos. |
 
-Google Maven artifact metadata and Kotlin's Maven Central POM were read to check version existence. AAR metadata for the platform/UI dependencies was inspected for compileSdk/AGP requirements. Android compilation must still verify transitive compatibility.
+Google Maven artifact metadata and Kotlin's Maven Central POM were read to check version existence. AAR metadata for the platform/UI dependencies was inspected for compileSdk/AGP requirements. [CI run #3](https://github.com/Skyspeedy/FossEdit/actions/runs/52761860293) subsequently compiled this pinned stack and passed unit tests, Android lint, APK packaging and package/signature verification. This establishes a successful debug build, not device behavior or a full dependency/security/release audit. Gradle 8.13's out-of-date notice and remaining lint warnings are disclosed in [PROGRESS.md](PROGRESS.md); reassess the build stack before a production release rather than silently removing the warnings.
 
 ## References
 
