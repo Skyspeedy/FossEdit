@@ -89,6 +89,35 @@ def ui():
     return list(tree.iter('node'))
 
 
+def failure_category():
+    # Disposable, synthetic emulator only. Do not forward logs, exception messages, paths or UI values.
+    if shell('getprop', 'ro.build.version.sdk') != '35' or not any(
+            shell('getprop', name) == '1' for name in ['ro.boot.qemu', 'ro.kernel.qemu']):
+        return
+    try:
+        alive = bool(shell('pidof', PACKAGE))
+    except sp.CalledProcessError:
+        alive = False
+    print('FossEdit process still present:', alive)
+    reasons = shell('dumpsys', 'activity', 'exit-info', PACKAGE)
+    codes = re.findall(r'\breason=(\d{1,3})\b', reasons)
+    if codes:
+        print('Recent Android exit reason numbers:', [int(i) for i in codes[:3]])
+    crash = shell('logcat', '-b', 'crash', '-d', '-t', '180')
+    for error in ['NullPointerException', 'IndexOutOfBoundsException', 'IllegalArgumentException',
+                  'IllegalStateException', 'NoSuchMethodError', 'OutOfMemoryError', 'NoClassDefFoundError',
+                  'SecurityException', 'RuntimeException', 'StackOverflowError', 'ClassCastException',
+                  'ConcurrentModificationException', 'Fatal signal', 'TimeoutException']:
+        if error in crash:
+            print('Emulator crash category:', error)
+    for name in ['EditorViewModel', 'MediaPlan', 'PreviewEngine', 'PreviewPanel', 'EditorScreen', 'MainActivity',
+                 'OutputDialog', 'OutputSettings', 'ProxyBuilder', 'Proxies', 'Preview', 'Timeline', 'TaskService',
+                 'EditorSession', 'Mp4Exporter', 'VideoInspector', 'OutputProbe', 'PlayerView', 'ExoPlayerImpl']:
+        lines = re.findall(r'\(' + name + r'\.(?:kt|java):(\d{1,5})\)', crash)
+        if lines:
+            print('Source location:', name, [int(i) for i in lines[:4]])
+
+
 def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, checkable=False):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
@@ -495,6 +524,7 @@ def check_quality(root, number):
     tap('Suggested: 15 fps')
     tap('Suggested: 1000 kb/s')
     locate('Estimated proxy storage: [0-9].*')
+    print('PASS: selected custom proxy settings and displayed storage estimate')
     tap('Make proxies')
     locate('Proxy preview · 640 × 360', timeout=150)
     locate('Audio peaks near the playhead')
@@ -611,6 +641,12 @@ def main():
                 check_proxies(root, builds[-1][0])
             else:
                 check_quality(root, builds[-1][0])
+        except RuntimeError:
+            try:
+                failure_category()
+            except (sp.SubprocessError, OSError):
+                print('Emulator diagnostics unavailable')
+            raise
         finally:
             emulator.terminate()
             try:
