@@ -32,6 +32,7 @@
 
 ## Android 15 update check
 
+- Framing suite: reviewed #11 → #12 pins, synthetic colour chart, stage choice, pixel tests, fixed diagnostics and test links. Only on the disposable Actions emulator, with FossEdit focused, sample the preview using an in-memory display capture piped to FFmpeg. Keep images in memory and generated files on the runner; print fixed test milestones and failing sample indices only. No signing, upload, new runner permissions or personal inputs.
 - Recovery suite: reviewed #10 → #11 pins, build and phone links, stage selection, cancellation, reboot, relinking, export checks and allowlisted diagnostics. Shared the synthetic long-chart generator with 5B. On the disposable emulator only, check for unfinished files, confirm one UUID-named protected file outside cache and compare its digest in memory. Report pass/fail, fixed labels and error categories. No footage, private files, device filenames, project data or device logs are uploaded. Same standard runner and read-only workflow permissions, no signing.
 - Reviewed the longer background fixture generated from the existing test chart, document picker, notification progress timing, both source checks and the two Undo steps. The extra footage lives only on the temporary runner. No new workflow, APK or upload.
 - Reviewed the matching-snapshot update, notification ID and numeric checks using the Android 15 source and synthetic controls. Only a progress flag is logged; no notification record, intent, UI XML or device files leave the disposable runner. Same test pins and permissions.

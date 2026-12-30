@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""One disposable Actions emulator. No signing, input media, screenshots or artifact uploads."""
+"""One disposable Actions emulator. No signing, personal input media or artifact uploads."""
 from pathlib import Path
 import hashlib
 import json
@@ -26,6 +26,7 @@ BUILDS = [
     (9, '5B', 52840531171, '099727aa060c0be10923ef02c21e5442d7d5afe4d86df0bb10b0d0b8c70681db'),
     (10, '5B', 52844829166, '1563cddf747ec2164df9d19fc30c58491a08e0d8d4c24dfdfd491bdf73596e66'),
     (11, '5C', 52852912061, 'bb558eb3438a32c42f8637ec906d1f4df1c62f5d7b05f696ae0cf4b557568e34'),
+    (12, '6A', 52862334344, '5f0e2da3ef22467c393cc6fa0b7233896a08e9d4c145b7ac707ca7240742b155'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -109,7 +110,8 @@ def failure_category():
     print('Editor window focused:', any('mCurrentFocus=' in line and PACKAGE in line for line in windows.splitlines()))
     events = shell('logcat', '-b', 'main', '-d', '-t', '400', 'ExoPlayerImplInternal:E', 'MediaCodec:E', '*:S')
     for kind in ['Playback error', 'Renderer error', 'Source error', 'DecoderInitializationException',
-                 'VideoFrameProcessingException', 'IllegalClippingException', 'CodecException', 'OutOfMemoryError']:
+                 'VideoFrameProcessingException', 'IllegalClippingException', 'CodecException', 'OutOfMemoryError',
+                 'ClassCastException', 'GlException', 'NoSuchElementException', 'IllegalStateException']:
         if kind in events:
             print('Decoder category:', kind)
     reasons = shell('dumpsys', 'activity', 'exit-info', PACKAGE)
@@ -126,7 +128,8 @@ def failure_category():
     for name in ['EditorViewModel', 'MediaPlan', 'PreviewEngine', 'PreviewPanel', 'EditorScreen', 'MainActivity',
                  'OutputDialog', 'OutputSettings', 'ProxyBuilder', 'Proxies', 'Preview', 'Timeline', 'TaskService',
                  'EditorSession', 'Mp4Exporter', 'VideoInspector', 'OutputProbe', 'PlayerView', 'ExoPlayerImpl',
-                 'RecoveryPanel', 'Recovery', 'RecoveryTransfers', 'ProjectStore', 'ProjectLibrary', 'ProjectMedia']:
+                 'RecoveryPanel', 'Recovery', 'RecoveryTransfers', 'ProjectStore', 'ProjectLibrary', 'ProjectMedia',
+                 'FramingDialog', 'FramingEffect', 'FramedRenderers', 'Framing', 'PieceRenderer']:
         lines = re.findall(r'\(' + name + r'\.(?:kt|java):(\d{1,5})\)', crash)
         if lines:
             print('Source location:', name, [int(i) for i in lines[:4]])
@@ -182,7 +185,9 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'Task interrupted or failed. Open FossEdit to check.', 'Cancelled before finishing.',
                    'Recovery copies', 'Low resolution', 'Full quality', 'Save recovery copy', 'Remove recovery copy',
                    'I cannot relink · Review recovery copies', 'Verify and use', 'Export with less detail',
-                   'Verifying video contents', 'Preparing a full-length recovery proxy'}
+                   'Verifying video contents', 'Preparing a full-length recovery proxy', 'Crop and rotate', 'Crop edges',
+                   'Rotate left', 'Rotate right', 'Fit inside', 'Fill canvas', 'Project aspect ratio', '1:1',
+                   'White', 'Reset this piece', 'Reset project canvas', 'Split', 'Join next'}
         print('Number of UI nodes:', len(rows))
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
@@ -230,9 +235,9 @@ def bar_contrast(file, seconds):
     return abs(sum(patch[::2]) - sum(patch[1::2])) * 2 / len(patch)
 
 
-def import_chart(root, number, size='640x360'):
+def import_chart(root, number, size='640x360', *, generate=generate_chart):
     source = root / MOVIE
-    generate_chart(source, size)
+    generate(source, size)
     install(root, number)
     # The launcher can be ready before shared storage is mounted on the first boot.
     adb('shell', 'until [ -d /sdcard/Android ]; do sleep 1; done', timeout=90)
@@ -647,7 +652,7 @@ def main():
     suite = os.environ['FOSSEDIT_SUITE']
     builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6],
               'quality': BUILDS[5:6] + BUILDS[7:8], 'background': BUILDS[7:8] + BUILDS[9:10],
-              'recovery': BUILDS[9:11]}[suite]
+              'recovery': BUILDS[9:11], 'framing': BUILDS[10:12]}[suite]
     if len(builds) != (4 if suite == 'timeline' else 2):
         sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:
@@ -688,6 +693,9 @@ def main():
             elif suite == 'recovery':
                 from recovery_suite import check_recovery
                 check_recovery(root, builds[0][0], builds[-1][0])
+            elif suite == 'framing':
+                from framing_suite import check_framing
+                check_framing(root, builds[0][0], builds[-1][0])
             else:
                 check_quality(root, builds[-1][0])
         except RuntimeError:

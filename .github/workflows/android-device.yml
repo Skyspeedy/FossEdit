@@ -8,7 +8,7 @@ on:
         description: "Which signed update path to check"
         required: true
         type: choice
-        default: recovery
+        default: framing
         options:
           - timeline
           - storage
@@ -16,6 +16,7 @@ on:
           - quality
           - background
           - recovery
+          - framing
       confirm_device_test:
         description: "Install the verified test APKs on a temporary Android 15 emulator"
         required: true
