@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -129,19 +130,20 @@ fun EditorScreen(
                     state.recovered?.let { RecoveryBanner(it) }
                     val description = stringResource(R.string.preview_description)
                     Box(Modifier.fillMaxWidth().height(204.dp).background(Color.Black), contentAlignment = Alignment.Center) {
-                        AndroidView(factory = { context -> PlayerView(context).apply {
-                            useController = false
-                            this.player = player
-                            contentDescription = description
-                        } }, modifier = Modifier.aspectRatio(canvas.width.toFloat() / canvas.height),
-                            onReset = null, onRelease = { it.player = null },
-                            update = {
-                                // Compose sizes the edited canvas and the shader fits each picture. Fitting
-                                // again to the decoder's source ratio shrinks rotated and square previews.
-                                it.resizeMode = if (state.playback?.framed == true) AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                    else AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                if (it.player !== player) it.player = player
-                            })
+                        // A replacement video graph gets a new SurfaceView and buffer queue.
+                        key(player) {
+                            AndroidView(factory = { context -> PlayerView(context).apply {
+                                useController = false
+                                this.player = player
+                            } }, modifier = Modifier.aspectRatio(canvas.width.toFloat() / canvas.height),
+                                onReset = null, onRelease = { it.player = null },
+                                update = {
+                                    it.contentDescription = description
+                                    // Compose sizes the edited canvas. Don't fit it to the source again.
+                                    it.resizeMode = if (state.playback?.framed == true) AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                        else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                })
+                        }
                     }
                     PreviewControls(state, onAction)
                     PreviewStrip(state)
@@ -301,7 +303,7 @@ private fun MessagePanel(message: UserMessage, dismiss: () -> Unit) {
                 Text(stringResource(R.string.export_saved, message.savedName))
             }
             Text(messageText(message))
-            if (message.problem == Problem.PROXY_LOST && message.code.isNotEmpty()) {
+            if ((message.problem == Problem.PROXY_LOST || message.problem == Problem.FRAMING_PREVIEW) && message.code.isNotEmpty()) {
                 Text(stringResource(R.string.proxy_player_code, message.code))
             }
             message.copiedVideo?.let { copied -> Text(stringResource(if (copied) R.string.video_copied else R.string.video_encoded)) }

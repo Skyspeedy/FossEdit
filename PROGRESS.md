@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** [Stage 6A framing #13](https://github.com/Skyspeedy/FossEdit/actions/runs/52866435520/artifacts/18287894174) signed and verified. Android 15 emulator checks passed through 5C #11. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Stage 6A framing. Skip #12 and #13. Android 15 emulator checks passed through 5C #11. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -35,7 +35,7 @@
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
 | 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
-| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12; signed #13 verified, emulator and phone checks pending |
+| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12 and #13; graphics reset fix awaiting signed checks |
 | 6B | Basic speed and freeze frame | Follows 6A |
 | 6C | Bounded reverse | Follows 6B |
 | 6D | Transitions and cut changes | Follows 6C |
@@ -343,3 +343,4 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 
 - Local API 36 resource and Kotlin/Compose compile passed. Synthetic controls detected the extra inner fit for portrait and square output and accepted the full surface. [Manual signed build](https://github.com/Skyspeedy/FossEdit/actions/runs/52866435520) passed on the standard runner at `e13c63ea775bb79ff1717e26cc570de8e7b012d1`. [Download #13](https://github.com/Skyspeedy/FossEdit/actions/runs/52866435520/artifacts/18287894174) (expires 2027-01-14 00:01 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52866435520/artifacts/18289067797): 98 passed, 0 failures or ignored. Lint: 0 errors, 44 warnings, 2 hints.
 - Independently verified the six-file distribution, licenses, source, APK checksum, ZIP, pinned v2/v3 signer, `org.fossedit.app.debug` version **20013**, permissions, private service and types, private provider and all backup/transfer exclusions. APK **15,641,008 bytes**, SHA-256 `dbb712e9b3e4509b2d6d8ff3aa0970d39f6b3492a92a8e31152ab6abd218939f`. Android 15 #11 → #13 and [RMX3834 checks](PHONE-ONLY.md#test-stage-6a--framing) pending.
+- **Skip #13.** [Android 15 #11 → #13](https://github.com/Skyspeedy/FossEdit/actions/runs/52867397841), harness `f95970e6b1ca026df8b9d82023212272f54c6f9a`: rotated preview passed; 192 decoded MP4 frames, first/last colour checks and AAC decoding passed. The cropped square still on white also passed. Applying it to playback produced a renderer/GL error. The process remained alive. Media3 1.11.2 retains its sink on stop and can re-register the prior format when receiving a fresh empty list of global effects. Recreate the player and surface when rebuilding a framed playlist; keep them across normal playback, seeks and cuts. Show the numeric preview code on error. Further device checks pending.

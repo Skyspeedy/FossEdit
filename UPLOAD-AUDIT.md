@@ -2,6 +2,7 @@
 
 ## Stage 6A — framing
 
+- #13 follow-up: reviewed ownership of the replacement player and surface, numeric error code and status/phone notes. No raw exception, source identity or video in the change. Same manual workflow, signer, runner and distribution.
 - #12 follow-up: reviewed one Compose player resize-mode change and four documentation updates. The chart's numeric bounds are from the disposable test, with no images or device data in the upload. Same workflow, permissions, signer and artifact inventory.
 - Reviewed project/backup migration, independent fixtures, edit history, recovery projection, playback and export selection, dimensions, frame layout, UI/search, synthetic tests, documentation and stage labels. Six new text files: Kotlin framing policy, renderer, shader, controls and tests, and one string resource file. No source footage, generated picture, project data, backup, tool cache, device log or signing material belongs in the upload.
 - Framing uses the existing Media3 libraries and local reads. No new permission, service or dependency. Build configuration, manual workflow and distribution script change version and artifact labels only. The same six distribution files and separate test/lint reports use the existing test environment and standard runner.

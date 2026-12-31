@@ -811,7 +811,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         try {
             val quality = current.preview.quality.remaining(timeline, current.proxies)
             val effects = timeline.framed || quality.effects
-            if (effectPipeline != effects || framedPipeline != timeline.framed) {
+            // stop() retains Media3's initialized sink. Reusing it on a new framed playlist can
+            // register the previous format with the empty bootstrap effects during a surface resize.
+            // Rebuild here, never between cuts in the same playlist or on ordinary play/seek.
+            if (effectPipeline != effects || framedPipeline || timeline.framed) {
                 val old = player
                 player = newPlayer(getApplication(), timeline.framed)
                 old.release()
