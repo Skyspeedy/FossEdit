@@ -2,6 +2,7 @@
 
 ## Stage 6D — transitions
 
+- Reviewed the seven text files for #21 → #22: manual suite selection, verified APK pin, focused-player geometry, shared stereo checks, generated transition tests, progress and this audit. Only the disposable Android 15 emulator uses generated video, PCM and test projects. Display pixels are inspected in memory; fixed labels and numeric diagnostics only. Same read-only device workflow on a standard runner, no artifact uploads, credentials, private files or signing changes.
 - Reviewed the 6C acceptance record and 6D changes: typed action, sparse junction deltas, old and new records, recovery projection, per-piece clocks, shader and still overlay, cut controls, search, strings, synthetic tests, compatibility and phone instructions. Measurements use synthetic inputs and aggregate counters. No captured display, personal media, project data, raw logs, private probe code, signing files or credentials included.
 - Build changes are limited to version and stage labels and 6D distribution/report names. Same manual standard runner, pinned test-only signer, validation before signing and six-file distribution plus separate reports. No new dependencies, permissions or uploads.
 

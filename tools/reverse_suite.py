@@ -71,9 +71,16 @@ def verify_chart(path, pieces):
                 flashes.append((t, i / 24, n // 24))
         elif (n < 144 and (max(r, g) > 90 or b < 165)) or (n >= 144 and (min(r, g) < 165 or b > 90)):
             raise RuntimeError('Incorrect blue or yellow picture')
+    if len(flashes) != duration:
+        raise RuntimeError('Missing visual markers')
+    verify_stereo(path, duration, flashes)
+    print('PASS: every picture index, stereo order and both track clocks;', len(expected), 'frames, seconds:', duration)
+
+
+def verify_stereo(path, duration, flashes, *, speeds=None, hold=None):
     sound = json.loads(invoke('ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries',
                               'stream=channels,start_time', '-of', 'json', path))['streams']
-    if len(sound) != 1 or sound[0]['channels'] != 2 or len(flashes) != duration:
+    if len(sound) != 1 or sound[0]['channels'] != 2 or not flashes:
         raise RuntimeError('Missing stereo or visual markers')
     audio_start = float(sound[0]['start_time'])
     pcm = array.array('h', decoded(path, '-map', '0:a:0', '-ar', '48000', '-f', 's16le'))
@@ -82,24 +89,33 @@ def verify_chart(path, pieces):
     errors = []
     for channel, base in enumerate([500, 1900]):
         samples = pcm[channel::2]
+        if hold:
+            start, end = (round((t - audio_start) * 48000) for t in hold)
+            if max(map(abs, samples[start:end])) > 500:
+                raise RuntimeError('Sound during the silent hold')
         bursts = []
+        quiet = 0
         for i in range(0, len(samples), 240):
-            if max(map(abs, samples[i:i + 240])) > 5000 and (not bursts or i - bursts[-1] > 9600):
-                bursts.append(i)
+            if max(map(abs, samples[i:i + 240])) > 5000:
+                if not bursts or quiet >= 20:
+                    bursts.append(i)
+                quiet = 0
+            else:
+                quiet += 1
         if len(bursts) != len(flashes):
             raise RuntimeError('Missing or repeated stereo bursts')
         for (video, target, second), start in zip(flashes, bursts):
             audio = audio_start + start / 48000
             errors.append(max(abs(video - target), abs(audio - target), abs(video - audio)))
-            tone = samples[start + 960:start + 3360]
+            factor = speeds[second] if speeds else 1
+            tone = samples[start + 480:start + 2880] if factor == 2 else samples[start + 960:start + 3360]
             frequency = 20 * sum(a <= 0 < b for a, b in zip(tone, tone[1:]))
-            if abs(frequency - base - 80 * second) > 35:
+            if abs(frequency - (base + 80 * second) * factor) > 35:
                 print('Timing: channel, source second, estimated frequency:', channel, second, frequency)
                 raise RuntimeError('Sound order or stereo channel mismatch')
     print('Timing: paired flashes and stereo bursts, worst A/V or target error ms:', len(flashes), round(max(errors) * 1000))
     if max(errors) > .085:
         raise RuntimeError('Stereo and picture timing mismatch')
-    print('PASS: every picture index, stereo order and both track clocks;', len(expected), 'frames, seconds:', duration)
 
 
 def preview(expected):

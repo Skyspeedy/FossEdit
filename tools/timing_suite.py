@@ -117,7 +117,7 @@ def measure(stage):
     print('Measurements:', stage, 'PSS and cache in KiB:', int(pss[1]), int(disk[1]))
 
 
-def player_pixels(ready, layout=None):
+def player_pixels(ready, layout=None, *, square=False):
     # No device recording. Only sample the focused synthetic player on the disposable emulator.
     if (os.getenv('GITHUB_ACTIONS'), os.getenv('GITHUB_REPOSITORY'), os.getenv('GITHUB_EVENT_NAME')) != (
             'true', REPO, 'workflow_dispatch') or not any(shell('getprop', name) == '1' for name in
@@ -130,9 +130,11 @@ def player_pixels(ready, layout=None):
         raise RuntimeError('Wrong foreground window')
     boxes = {n.get('content-desc') or n.get('text'): [int(v) for v in re.findall(r'-?\d+', n.get('bounds', ''))]
              for n in rows if n.get('package') == PACKAGE}
+    width = 357 if square else 634
+    x = (1080 - width) // 2
     if 'Video preview' in boxes:
         left, top, right, bottom = boxes['Video preview']
-        if abs(left - 223) > 10 or abs(right - 857) > 10 or abs(bottom - top - 357) > 10:
+        if abs(left - x) > 10 or abs(right - x - width) > 10 or abs(bottom - top - 357) > 10:
             raise RuntimeError('Unexpected timing player geometry')
     elif 'Play' in boxes:
         top = boxes['Play'][1] - 14 - 357
@@ -142,7 +144,7 @@ def player_pixels(ready, layout=None):
         raise RuntimeError('Unexpected timing preview layout')
     image = sp.run(['adb', '-s', SERIAL, 'exec-out', 'screencap', '-p'], capture_output=True,
                    timeout=15, check=True).stdout
-    return rgb_frame(['-i', 'pipe:0'], f'crop=634:357:223:{top},', image)
+    return rgb_frame(['-i', 'pipe:0'], f'crop={width}:357:{x}:{top},', image)
 
 
 def preview(hold, layout=None):

@@ -35,6 +35,7 @@ BUILDS = [
     (18, '6B', 52887772880, '85c0541af55b614c845da7ecb36daa5512cdd4b1782c9621f9f61b7a9d4f9ff4'),
     (19, '6C', 52897099729, '76fcbb610d41e4e34981b32bf7bbe43f92cb8a794bd607cee39cc0779c7bf741'),
     (21, '6C', 52905590645, '2313f9d93d0c5ee9dffa482a97a2275f75046fd3c421bfa8be0aa3bf692ebd0c'),
+    (22, '6D', 52912158589, '8a2952bdbb62f229d921229c8f5dbc8e57773674a5177aa3390a7fb11cc3ac61'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -150,7 +151,8 @@ def failure_category():
                  'RecoveryPanel', 'Recovery', 'RecoveryTransfers', 'ProjectStore', 'ProjectLibrary', 'ProjectMedia',
                  'FramingDialog', 'FramingEffect', 'FramedRenderers', 'Framing', 'PieceRenderer',
                  'Timing', 'TimingDialog', 'StillFrames', 'ImageRenderer', 'MediaCodecAudioRenderer', 'DefaultAudioSink',
-                 'ReverseBuilder', 'ReverseCodec', 'ReverseOrder', 'ReverseAudio', 'PlaneCopy', 'ReverseCache']:
+                 'ReverseBuilder', 'ReverseCodec', 'ReverseOrder', 'ReverseAudio', 'PlaneCopy', 'ReverseCache',
+                 'TransitionDialog', 'Transitions', 'TimelinePanel', 'TimelineTools', 'Find', 'FrameProgram']:
         lines = re.findall(r'\(' + name + r'\.(?:kt|java):(\d{1,5})\)', crash)
         if lines:
             print('Source location:', name, [int(i) for i in lines[:4]])
@@ -222,9 +224,23 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'White', 'Reset this piece', 'Reset project canvas', 'Split', 'Join next', 'Speed and freeze',
                    'Speed', 'Freeze frame', '0.5×', '1×', '2×', 'Suggested: 30 fps', 'Reading the frame…',
                    'Reverse', 'Reversed', 'Reverse piece', 'Play forward', 'Prepare reverse', 'Reversing video',
-                   'Reversing sound', 'Checking reverse files and sources'}
+                   'Reversing sound', 'Checking reverse files and sources', 'Transition', 'No transition',
+                   'Dip to black', 'Dip to white', '2 s', '4 s', 'Snap', 'Cyan', 'Roll cut 1 / 2'}
         print('Number of UI nodes:', len(rows))
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
+        if os.getenv('FOSSEDIT_SUITE') == 'transitions':
+            for node in rows:
+                if node.get('package') != PACKAGE:
+                    continue
+                text = node.get('text', '')
+                for label, regex in [('playhead ms', r'0:(\d\d)\.(\d{3}) / 0:\d\d\.\d{3}'),
+                                     ('selection', r'Clip ([1-3]) of ([1-3])'),
+                                     ('dip ms', r'[12] / [23] · Dip to (?:white|black) · (?:Shortened to )?0:0([0-4])\.(\d00).*'),
+                                     ('inactive', r'[12] / [23] · Dip to (?:white|black) · Inactive · .*')]:
+                    match = re.fullmatch(regex, text)
+                    if match:
+                        values = [int(v) for v in match.groups()]
+                        print('Test layout:', label, values[0] * 1000 + values[1] if label.endswith('ms') else values)
         if rows:
             category = {PACKAGE: 'editor', 'com.android.launcher3': 'launcher', 'com.android.systemui': 'system UI',
                         'com.android.permissioncontroller': 'permission', 'android': 'system dialog'}
@@ -693,7 +709,7 @@ def main():
     # Build #20 produced no APK. Select by run number, never by position in the pin list.
     numbers = {'timeline': (1, 2, 3, 4), 'storage': (4, 5), 'proxies': (5, 6), 'quality': (6, 8),
                'background': (8, 10), 'recovery': (10, 11), 'framing': (11, 16),
-               'timing': (16, 18), 'reverse': (18, 21)}[suite]
+               'timing': (16, 18), 'reverse': (18, 21), 'transitions': (21, 22)}[suite]
     builds = [build for build in BUILDS if build[0] in numbers]
     if tuple(build[0] for build in builds) != numbers:
         sys.exit('Test build pair not yet pinned')
@@ -744,6 +760,9 @@ def main():
             elif suite == 'reverse':
                 from reverse_suite import check_reverse
                 check_reverse(root, builds[0][0], builds[-1][0])
+            elif suite == 'transitions':
+                from transition_suite import check_transitions
+                check_transitions(root, builds[0][0], builds[-1][0])
             else:
                 check_quality(root, builds[-1][0])
         except RuntimeError:
