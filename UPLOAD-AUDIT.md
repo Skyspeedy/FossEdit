@@ -1,5 +1,9 @@
 # FossEdit public upload audit
 
+## Stage 6C — bounded reverse
+
+- Reviewed #18 acceptance and local probe record: public run identifiers, fixed test milestones and numeric synthetic measurements only. No video, PCM, images, logs or local probe files included.
+
 ## Stage 6B — speed and freeze
 
 - #17 follow-up: reviewed the export/proxy settings layout, explicit system insets, failure evidence and phone checklist. Actions remain in the same dialog; no change to file access, saved projects, signing or workflow permissions.
