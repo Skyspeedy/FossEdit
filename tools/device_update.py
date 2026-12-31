@@ -32,6 +32,7 @@ BUILDS = [
     (15, '6A', 52873776142, '38c3fe301f474cd227d8ef4396a38231d2b982e8079e88bdd0b7c23cbab769ac'),
     (16, '6A', 52877795939, 'e9f94476cb39100b201d473ecdad8bfd8891322c9e41d06c3683469eee5c5b99'),
     (17, '6B', 52880686083, '5c800225ae735d385296ec49929a9aa5d0ce644c54d2ba295861ca4e4ffe1948'),
+    (18, '6B', 52887772880, '85c0541af55b614c845da7ecb36daa5512cdd4b1782c9621f9f61b7a9d4f9ff4'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -680,7 +681,7 @@ def main():
     builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6],
               'quality': BUILDS[5:6] + BUILDS[7:8], 'background': BUILDS[7:8] + BUILDS[9:10],
               'recovery': BUILDS[9:11], 'framing': BUILDS[10:11] + BUILDS[15:16],
-              'timing': BUILDS[15:17]}[suite]
+               'timing': BUILDS[15:16] + BUILDS[17:18]}[suite]
     if len(builds) != (4 if suite == 'timeline' else 2):
         sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:

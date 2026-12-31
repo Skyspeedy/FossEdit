@@ -8,7 +8,7 @@ import re
 import subprocess as sp
 import time
 from device_update import (DEVICE_MOVIE, PACKAGE, REPO, SERIAL, editor_focused, export_summary, import_chart,
-                           install, invoke, launch, locate, read_export, shell, tap, ui)
+                           install, invoke, launch, locate, read_export, shell, tap)
 from framing_suite import rgb_frame
 
 
@@ -96,6 +96,7 @@ def sync(path, first, last, hold=0):
 def verify_movie(root, known, first, last, hold=0, *, started=False, capped=False):
     _, size, seconds = read_export(root, known, False, started=started)
     path = root / f'output-{len(known)}.mp4'
+    print('Measurements: MP4 number, bytes, video seconds:', len(known), path.stat().st_size, seconds)
     duration = 4 / first + hold + 4 / last
     if size != (640, 360) or abs(seconds - duration) > .13:
         raise RuntimeError('Changed output dimensions or duration')
@@ -174,29 +175,22 @@ def play_to_end(seconds, *, sample_hold=False):
     locate('Play')
 
 
-def apply_output(number, summary):
-    # On the full-screen settings page the footer sits directly above Android's navigation bar.
-    # Use the upper part of the enabled Compose button, not the baseline of its label.
+def apply_output(summary):
+    # Regression: the old footer could open the system launcher. Require a normal centre tap on
+    # the enabled header action and the updated editor in the same process, with no relaunch.
     rows = locate('Apply', snapshot=True)
     button = next((n for n in rows if n.get('package') == PACKAGE and n.get('clickable') == 'true'
                    and n.get('enabled') == 'true' and any(c.get('text') == 'Apply' for c in n.iter('node'))), None)
     if button is None or not editor_focused():
         raise RuntimeError('Missing focused settings action')
     left, top, right, bottom = map(int, re.findall(r'-?\d+', button.get('bounds', '')))
-    y = min(2300, top + (bottom - top) // 3)
-    if not (0 <= left < right <= 1080 and 0 <= top < y < bottom <= 2400):
-        raise RuntimeError('Settings button outside safe tap area')
+    if not (0 <= left < right <= 1080 and 0 < top < bottom <= 600):
+        raise RuntimeError('Apply is not in the settings header')
     pid = shell('pidof', PACKAGE)
-    shell('input', 'tap', (left + right) // 2, y)
-    # If Android opened Home or Overview, bring back the same singleTask activity once. A process
-    # restart or a lost setting still fails. Never dismiss an unknown system dialog or app error.
-    after = ui()
-    if after and after[0].get('package') == 'com.android.launcher3' and not editor_focused():
-        print('Test layout: launcher after settings, returning to editor')
-        launch(number)
-    if not pid or shell('pidof', PACKAGE) != pid:
-        raise RuntimeError('Editor restarted during settings change')
+    shell('input', 'tap', (left + right) // 2, (top + bottom) // 2)
     locate('Audio peaks near the playhead')
+    if not pid or shell('pidof', PACKAGE) != pid or not editor_focused():
+        raise RuntimeError('Editor restarted or lost focus during settings change')
     export_summary(summary)
     print('PASS: settings applied in the same editor process')
 
@@ -238,12 +232,12 @@ def check_timing(root, previous, number):
     locate(r'Original · H\.264')
     tap('Suggested: 30 fps')
     locate('Frame rate limit: 30 fps')
-    apply_output(number, r'Export: H\.264 · Short edge: Original · Frame cap: 30 fps · Bitrate: Original .*')
+    apply_output(r'Export: H\.264 · Short edge: Original · Frame cap: 30 fps · Bitrate: Original .*')
     verify_movie(root, known, 2, 2, capped=True)
     tap('Export settings')
     tap('Reset to Original')
     locate(r'Original · H\.264')
-    apply_output(number, r'Export: Original · H\.264 .*')
+    apply_output(r'Export: Original · H\.264 .*')
     print('PASS: double speed uncapped and capped at 30 fps, same duration and pitch')
     tap('Undo')
     locate('Audio peaks near the playhead')
@@ -289,11 +283,10 @@ def check_timing(root, previous, number):
     tap('Export a new MP4')
     # A snapshot during the request, not a peak measurement. The temporary MP4 is copied on publication.
     measure('export request')
-    mixed = verify_movie(root, known, 2, .5, 2, started=True)
+    verify_movie(root, known, 2, .5, 2, started=True)
     if shell('run-as', PACKAGE, 'ls', '-A', 'cache/stage1-exports'):
         raise RuntimeError('Temporary output not cleaned')
     measure('after export')
-    print('Measurements: mixed MP4 bytes:', mixed.stat().st_size)
     if shell('sha256sum', DEVICE_MOVIE).split()[0] != original:
         raise RuntimeError('Input bytes changed')
     print('PASS: silent freeze, restart and Redo, resumed video, four separate MP4s and unchanged source')
