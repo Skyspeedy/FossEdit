@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Stage 6A framing. Skip #12–#14. Android 15 emulator checks passed through 5C #11. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Stage 6A framing. Skip #12–#15. Android 15 emulator checks passed through 5C #11. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -35,7 +35,7 @@
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
 | 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
-| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#14; signed #15 verified, emulator and phone checks pending |
+| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#15; picture and MP4 checks passed on #15, post-export replay fix pending |
 | 6B | Basic speed and freeze frame | Follows 6A |
 | 6C | Bounded reverse | Follows 6B |
 | 6D | Transitions and cut changes | Follows 6C |
@@ -357,3 +357,5 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 
 - API 36 resources, Kotlin/Compose and 100 local JVM tests passed. [Manual build](https://github.com/Skyspeedy/FossEdit/actions/runs/52873776142) passed for `08b474452abc3567d6509d2c630679639df2d579` on the standard runner. [Download #15](https://github.com/Skyspeedy/FossEdit/actions/runs/52873776142/artifacts/18291873914) (expires 2027-01-14 00:54 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52873776142/artifacts/18292546150): 100 tests passed, 0 failures or ignored. Lint: 0 errors, 44 warnings and 2 hints.
 - Verified the six distribution files, licenses, source pointer, ZIP, checksum, single pinned v2/v3 signer, package and version **20015**, permissions, private provider and service, service types and all backup/transfer exclusions. APK **15,641,008 bytes**, SHA-256 `38c3fe301f474cd227d8ef4396a38231d2b982e8079e88bdd0b7c23cbab769ac`. The #11 → #15 emulator test additionally requires Play to return and replay to restore the first piece's framing. [RMX3834 checklist](PHONE-ONLY.md#test-stage-6a--framing) pending.
+- **Skip #15.** [Android 15 #11 → #15](https://github.com/Skyspeedy/FossEdit/actions/runs/52874593618), harness `620c4de159a656d10f6b5f1f5a39abc6469ee9de`: update, Redo, restart, rotation, crop, square, background, fit and fill passed. Proxy playback changed framing across the joined cut, returned to Play, and showed the expected last picture. Both MP4s passed size, duration, orientation, first/last colours per cut, 192/384-frame decoding and AAC checks. After export at the end, tapping Play did not produce a visible Pause. The test stopped before sampling replay or rechecking the source hash.
+- Export rebuilds the player. Media3 1.11.2 `MediaPeriodQueue` clamps a restored end position to duration minus one microsecond; `ExoPlayerImplInternal` requires reaching duration to report ended. Check the editor's saved end position too when starting playback, including after proxy verification. Pause at completion so a later seek does not start playing by itself.

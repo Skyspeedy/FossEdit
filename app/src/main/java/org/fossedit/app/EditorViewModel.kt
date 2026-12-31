@@ -124,7 +124,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     mutableState.update {
                         it.copy(previewReady = !it.trimming && (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED))
                     }
-                    if (playbackState == Player.STATE_ENDED) updatePlayhead()
+                    if (playbackState == Player.STATE_ENDED) {
+                        updatePlayhead()
+                        // A later slider seek should stay paused until the next explicit Play.
+                        pause()
+                    }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -455,9 +459,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     verifyProxyPlayback(play = true)
                     return
                 }
-                if (action.playing && player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)
-                player.playWhenReady = action.playing
-                if (!action.playing) updatePlayhead()
+                if (action.playing) startPreview() else {
+                    player.pause()
+                    updatePlayhead()
+                }
             }
             is EditorAction.SeekPreview -> current.project?.let { seek(it, action.positionMs) }
             is EditorAction.SetOutput -> {
@@ -534,6 +539,17 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             stopForSourceChange()
             if (visible && state.value.task == null) preparePreview()
         }
+    }
+
+    private fun startPreview() {
+        val current = state.value
+        val project = current.project ?: return
+        // After export or reopening, Media3 can prepare the saved end position one microsecond
+        // before the boundary. It reports READY there, even though the editor is at the end.
+        if (current.positionMs >= project.timeline.durationMs || player.playbackState == Player.STATE_ENDED) {
+            seek(project, 0L)
+        }
+        player.play()
     }
 
     private fun verifyProxyPlayback(play: Boolean) {
@@ -922,8 +938,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 mutableState.update { it.copy(task = null, taskStartedMs = 0, background = false, notifications = false) }
                 if (!cleared && visible && needsPrepare) preparePreview()
                 if (!cleared && visible && playAfterCheck && state.value.message == null && player.mediaItemCount > 0) {
-                    if (player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)
-                    player.play()
+                    startPreview()
                 }
                 playAfterCheck = false
                 pausingProxy = false

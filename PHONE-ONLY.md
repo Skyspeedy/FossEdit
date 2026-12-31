@@ -87,13 +87,13 @@ Uninstalling, clearing app data or deleting the project removes protected copies
 
 ## Test stage 6A — framing
 
-**Skip #12–#14**: #12 can shrink rotated previews, #13 can stop preview after a canvas change and #14 can stay on Pause at the end. Already installed? Keep the app and update in place.
+**Skip #12–#15**: #12 can shrink rotated previews, #13 can stop preview after a canvas change, #14 can stay on Pause at the end, and #15 can fail to replay after export. Already installed? Keep the app and update in place.
 
-1. Install [**6A build #15**](https://github.com/Skyspeedy/FossEdit/actions/runs/52873776142/artifacts/18291873914) as an **update**. Check **20015**. Open a saved project and try Redo. Use a spare short landscape SDR video with sound and something distinctive on one side for the next steps. With **Rotate right** and the automatic canvas, the picture should use the full preview height.
+1. Install the corrected **6A** test from [Progress](PROGRESS.md) as an **update**. Open a saved project and try Redo. Use a spare short landscape SDR video with sound and something distinctive on one side for the next steps. With **Rotate right** and the automatic canvas, the picture should use the full preview height.
 2. Pause in the middle, tap **Split**, then select the second half. Tap **Find**, type `crop` and choose **Crop and rotate**. Tap **Rotate right**, drag **Crop left** and tap **Cancel**. The picture and history should be unchanged.
 3. Repeat the edit. Scroll down, choose **1:1** and **White**, then **Apply**. Play from the beginning. Both halves should have a square canvas; only the second should turn and crop. Check the white space and the paused thumbnails. Try **Fill canvas** on that half. Undo it, close and reopen the app, then Redo. Drag a trim handle on the rotated part and check the picture.
 4. Select the first half, tap **Join next**, seek to each side of the cut and check that the two pictures remain different. Try a portrait clip, **Rotate left**, **9:16**, **Fit inside** and a different background. **Reset this piece** and **Reset project canvas** work separately. Check that one Undo reverses everything from one Apply.
-5. If available, make a low-resolution preview proxy. Compare playback with **Preview → Original**, including the cut. Let it reach the end: **Play** should return. Tap it to replay from the start. Check **Export settings** for the original file details and edited MP4 dimensions. Export with **Original**, open the new MP4 in **Movies → FossEdit** and compare framing, colour, timing and sound. Verify the source did not change. Test a smaller export separately.
+5. If available, make a low-resolution preview proxy. Compare playback with **Preview → Original**, including the cut. Let it reach the end: **Play** should return. Check **Export settings** for the original file details and edited MP4 dimensions. Export with **Original**. Tap **Play** in FossEdit to replay from the start. Open the new MP4 in **Movies → FossEdit** and compare framing, colour, timing and sound. Verify the source did not change. Test a smaller export separately.
 
 Record pass, fail or skipped for each step. Include any safe error code or preview lag, keeping filenames and footage private.
 
