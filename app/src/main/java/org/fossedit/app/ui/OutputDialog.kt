@@ -96,7 +96,7 @@ internal fun OutputDialog(state: EditorState, proxy: Boolean, dispatch: (EditorA
         val settings = draft
         value = if (originals) 0L else withContext(Dispatchers.Default) { catalog?.estimate(settings, proxy) }
     }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,7 +106,27 @@ internal fun OutputDialog(state: EditorState, proxy: Boolean, dispatch: (EditorA
                     FindButton(if (proxy) Section.PREVIEW else Section.OUTPUT)
                     TextButton(onClick = close) { Text(stringResource(R.string.close)) }
                 }
+                // Keep actions by the title, clear of transient navigation bars and the tablet taskbar.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { draft = OutputSettings() }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.reset_original)) }
+                    Button(onClick = {
+                        dispatch(when {
+                            originals -> EditorAction.UseOriginals
+                            proxy -> EditorAction.BuildProxies(project.id, project.revision, draft)
+                            else -> EditorAction.SetOutput(project.id, project.revision, draft)
+                        })
+                        close()
+                    }, enabled = supported, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(if (proxy && !originals) R.string.build_custom_proxy else R.string.apply_settings))
+                    }
+                }
+                HorizontalDivider()
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (supported) {
+                        Text(if (originals) stringResource(R.string.proxy_original) else outputLabel(draft), color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(if (proxy) R.string.proxy_estimate else R.string.output_estimate,
+                            estimate?.let { Formatter.formatFileSize(context, it) } ?: stringResource(R.string.not_reported)))
+                    }
                     state.recovered?.let { RecoveryBanner(it) }
                     when {
                         result == null -> Text(stringResource(R.string.read_formats))
@@ -133,25 +153,6 @@ internal fun OutputDialog(state: EditorState, proxy: Boolean, dispatch: (EditorA
                             }
                             Text(stringResource(R.string.output_limits), style = MaterialTheme.typography.bodySmall)
                         }
-                    }
-                }
-                HorizontalDivider()
-                if (supported) {
-                    Text(if (originals) stringResource(R.string.proxy_original) else outputLabel(draft), color = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(if (proxy) R.string.proxy_estimate else R.string.output_estimate,
-                        estimate?.let { Formatter.formatFileSize(context, it) } ?: stringResource(R.string.not_reported)))
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { draft = OutputSettings() }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.reset_original)) }
-                    Button(onClick = {
-                        dispatch(when {
-                            originals -> EditorAction.UseOriginals
-                            proxy -> EditorAction.BuildProxies(project.id, project.revision, draft)
-                            else -> EditorAction.SetOutput(project.id, project.revision, draft)
-                        })
-                        close()
-                    }, enabled = supported, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(if (proxy && !originals) R.string.build_custom_proxy else R.string.apply_settings))
                     }
                 }
             }

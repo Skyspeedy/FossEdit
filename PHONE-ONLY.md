@@ -99,11 +99,13 @@ Record pass, fail or skipped for each step. Include any safe error code or previ
 
 ## Test stage 6B — speed and freeze
 
-1. Install [**6B build #17**](https://github.com/Skyspeedy/FossEdit/actions/runs/52880686083/artifacts/18294034465) as an **update**. Check **20017**. Open an existing project and try Redo. For these checks start a separate project with a short, ordinary SDR video up to 1080p. Visible hand claps or taps you can hear make it easier to check the timing. Note the original length.
+Skip #17: tapping **Apply** in Export settings opened the Android launcher during testing. If already installed, keep your projects and update in place.
+
+1. Use the next verified 6B **update**. Open an existing project and try Redo. For these checks start a separate project with a short, ordinary SDR video up to 1080p. Visible hand claps or taps you can hear make it easier to check the timing. Note the original length.
 2. Pause, tap **Find**, type `speed` and open **Speed**. Try **0.5×**, check the proposed length, then **Cancel**. Nothing should change. Try **Speed and freeze → 2× → Apply**. Eight seconds should now play in four. Movement should speed up and voices should sound higher. Undo to return to normal.
 3. Pause near the middle and tap **Split**. Set the first clip to **2×** and the second to **0.5×**. Tap the first clip and play through the change. Listen for each visible tap. Drag a trim handle and Undo. Hold and drag the ↔ junction within the available footage; the total length should stay fixed. Undo again.
 4. Select the second clip, open **Speed and freeze → Freeze frame**, check the picture and apply the default two seconds. A separate silent clip should appear and the total should grow by two seconds. Change the still’s duration, Undo, close and reopen FossEdit, then Redo. Check seeking, replay and the next moving frame. Also try freezing near a trimmed end, with a rotated crop and with a video without sound.
-5. Export a new MP4, play it in the phone’s video player and compare picture, length, sound pitch, silence and clap timing. Check the original. Try a lower frame-rate cap if 2× exceeds your encoder. If available, compare proxy playback with Original. Cancel another export and check that no partial movie remains.
+5. Export a new MP4, play it in the phone’s video player and compare picture, length, sound pitch, silence and clap timing. Check the original. In **Export settings** choose a lower frame limit. Tap **Apply** near the top and check the new limit on the editor screen. Try **Reset to Original → Apply**. If available, compare proxy playback with Original. Cancel another export and check that no partial movie remains.
 6. Compare **Preview → Playback measurements** before and after, and note free space and any heat or stutters. Record pass, fail or skipped; only share timings, numbers and safe error codes. Your videos stay on your phone.
 
 ## Owner: building from the phone

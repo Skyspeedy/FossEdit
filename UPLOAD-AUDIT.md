@@ -2,6 +2,7 @@
 
 ## Stage 6B — speed and freeze
 
+- #17 follow-up: reviewed the export/proxy settings layout, explicit system insets, failure evidence and phone checklist. Actions remain in the same dialog; no change to file access, saved projects, signing or workflow permissions.
 - Reviewed editor actions, time map, cut arithmetic, old and new record layouts, history, source selection, proxy separation, preview clock, still loaders and export checks. The image address is an in-memory cut number; source access remains local and read-only. Fixtures use generated names, synthetic descriptions and numeric records. No personal project, source material, image files or device traces.
 - Reviewed localized controls and documentation. The build changes are the test version, label and 6B artifact names. Same manual Ubuntu runner, permissions, pinned signer, isolated signing step and six-file distribution. The test reports remain separate.
 - Checked the shared still decoding queue, Android 8.0 metadata and allocation guards, test build #16 evidence and phone instructions. Reviewed 41 changed UTF-8 files: 28 Kotlin sources and tests, three string resources, seven Markdown files, Gradle version, packaging helper and test workflow labels. No external media or test output.
