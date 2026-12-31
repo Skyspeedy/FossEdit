@@ -37,7 +37,7 @@
 | 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
 | 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#15; signed #16 verified; Android 15 emulator passed including post-export replay; phone checks pending |
 | 6B | Basic speed and freeze frame | Skip #17; signed #18 verified. Android 15 timing passed, physical checks pending |
-| 6C | Bounded reverse | Skip #19: emulator AAC failure. Testing corrected audio preparation; installed-app phone checks pending |
+| 6C | Bounded reverse | Skip #19; #20 produced no APK. Signed #21 verified; Android 15 reverse and installed-app phone checks pending |
 | 6D | Transitions and cut changes | Follows 6C |
 | 7 | Audio/sound effects/manual bleep | Not started |
 | 8 | Timed overlays | Not started |
@@ -426,3 +426,10 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 
 - [Build #20](https://github.com/Skyspeedy/FossEdit/actions/runs/52904124849) at `cf8873b3eb77d2ac4a3ad6d45842fcd152372bab` compiled the app but failed during unit-test compilation. The new delayed-encoder test passed `flip()` directly as a `ByteBuffer`; Android declares that return type as `Buffer`. No signed APK or reports. Split the flip and write statements, and use Android’s API definitions for the local test compilation check.
 - Confirmed the different method signatures in Android and Java. The corrected suite compiled against API 36 boot classes and the local app JAR. All 132 tests passed on the JVM. Signed build and Android 15 reverse check pending.
+- Two further RMX3834 standalone boundary checks used synthetic sources verified before reversal. At the pixel limit, a 1–5 s trim inside one 1920 × 1080 GOP retained all 96 pictures and four stereo markers. At the time and sample-count limits, 30 s of 320 × 180 at 60 fps retained all 1,800 pictures and 30 stereo markers. Both results were within the 5 ms grid. Elapsed 18.235 / 24.952 s, scratch 31,104,000 / 33,523,200 bytes, largest sampled PSS 74,045 / 78,118 KiB. These were separate tests, not 1080p at 60 fps.
+
+### Stage 6C build #21 — 2026-12-31
+
+- [Standard hosted build](https://github.com/Skyspeedy/FossEdit/actions/runs/52905590645) passed at `016c648fe407ae742a39e13f65de1c54670ffdca`. [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52905590645/artifacts/18304978324): 132 tests passed, none ignored. Lint 0 errors, 52 warnings and 2 hints. [Test artifact](https://github.com/Skyspeedy/FossEdit/actions/runs/52905590645/artifacts/18305686637) expires 2027-01-14 05:06 UTC. APK 15,743,408 bytes, SHA-256 `2313f9d93d0c5ee9dffa482a97a2275f75046fd3c421bfa8be0aa3bf692ebd0c`.
+- Verified the six files, ZIP, source pointer, license copies, checksum, sole pinned v2/v3 test signer, package `org.fossedit.app.debug` version **20021** (`0.6.3.21-debug`), permissions, private service and provider, and exclusions from Android backups and device transfer. Confirmed the corrected AAC helper, diagnostics and reverse cache prefix in the APK. Android 15 upgrade and [phone tests](PHONE-ONLY.md#test-stage-6c--reverse) pending.
+- Both added lint warnings concern API 30 gapless metadata keys. The local bytecode inlines the strings without referencing the newer fields; the decoder path first checks for each key. Android 8–10 behavior is untested. Verified the #18 → #21 pins against the local APKs and all nine suite selections. Missing, duplicate or out-of-order selections failed before download.

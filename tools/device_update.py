@@ -34,6 +34,7 @@ BUILDS = [
     (17, '6B', 52880686083, '5c800225ae735d385296ec49929a9aa5d0ce644c54d2ba295861ca4e4ffe1948'),
     (18, '6B', 52887772880, '85c0541af55b614c845da7ecb36daa5512cdd4b1782c9621f9f61b7a9d4f9ff4'),
     (19, '6C', 52897099729, '76fcbb610d41e4e34981b32bf7bbe43f92cb8a794bd607cee39cc0779c7bf741'),
+    (21, '6C', 52905590645, '2313f9d93d0c5ee9dffa482a97a2275f75046fd3c421bfa8be0aa3bf692ebd0c'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -689,11 +690,12 @@ def main():
     root = Path(os.environ['RUNNER_TEMP']) / 'fossedit-update'
     sdk = Path(os.environ['ANDROID_HOME'])
     suite = os.environ['FOSSEDIT_SUITE']
-    builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6],
-              'quality': BUILDS[5:6] + BUILDS[7:8], 'background': BUILDS[7:8] + BUILDS[9:10],
-              'recovery': BUILDS[9:11], 'framing': BUILDS[10:11] + BUILDS[15:16],
-              'timing': BUILDS[15:16] + BUILDS[17:18], 'reverse': BUILDS[17:19]}[suite]
-    if len(builds) != (4 if suite == 'timeline' else 2):
+    # Build #20 produced no APK. Select by run number, never by position in the pin list.
+    numbers = {'timeline': (1, 2, 3, 4), 'storage': (4, 5), 'proxies': (5, 6), 'quality': (6, 8),
+               'background': (8, 10), 'recovery': (10, 11), 'framing': (11, 16),
+               'timing': (16, 18), 'reverse': (18, 21)}[suite]
+    builds = [build for build in BUILDS if build[0] in numbers]
+    if tuple(build[0] for build in builds) != numbers:
         sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:
         root.mkdir()
