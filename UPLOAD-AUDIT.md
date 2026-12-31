@@ -35,6 +35,7 @@
 
 ## Android 15 update check
 
+- Reviewed the #15 pin and #11 → #15 selection, build evidence, phone instructions and additional checks for a return to Play and correct first-piece pixels after replay. Only the existing disposable emulator uses the generated chart and in-memory display samples. No added permissions, secrets or artifact uploads.
 - Reviewed #14 digest and run pin, #11 → #14 test selection, build evidence and phone notes. Failure diagnostics also report numeric source lines for a fixed list of rendering classes from the disposable emulator. No raw logs, media or private data.
 - Reviewed the #13 APK digest and run pin, #11 → #13 framing selection, public results and phone-test links. Reuse the same chart, sampling checks and manual runner. The upload contains only this test selection and documentation.
 - Reviewed the 6A focus guard: check the active UI root and the sole focused window against the exact test package. Inspect Android window state only in memory. Diagnostics expose a boolean and numeric test layout bounds only. Same signed pair and manual workflow.

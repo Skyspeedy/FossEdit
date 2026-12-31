@@ -185,6 +185,7 @@ def check_framing(root, previous, number):
     preview('fitted')
     tap('Play')
     locate(r'0:16\.000 / 0:16\.000', timeout=75)
+    locate('Play')
     preview('landscape')
     print('PASS: switched framing at playback cut between different edits of the same video with a proxy')
     tap('Crop and rotate')
@@ -195,6 +196,12 @@ def check_framing(root, previous, number):
     locate('MP4 picture: 720 × 720')
     tap('Close')
     verify_output(root, known, ['fitted', 'landscape'])
+    # A final playhead alone did not prove the player actually finished in build 14.
+    tap('Play')
+    tap('Pause')
+    locate(r'0:0[0-7]\.\d{3} / 0:16\.000')
+    preview('fitted')
+    print('PASS: Play returned at the end, replay reached the first piece with its original framing')
     if shell('sha256sum', DEVICE_MOVIE).split()[0] != original:
         raise RuntimeError('Input bytes changed')
     print('PASS: two separate MP4s, proxy-independent edited output size, unchanged source')

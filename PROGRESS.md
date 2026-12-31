@@ -35,7 +35,7 @@
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
 | 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
-| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#14; preview end fix awaiting signed checks |
+| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#14; signed #15 verified, emulator and phone checks pending |
 | 6B | Basic speed and freeze frame | Follows 6A |
 | 6C | Bounded reverse | Follows 6B |
 | 6D | Transitions and cut changes | Follows 6C |
@@ -352,3 +352,8 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - [First emulator attempt](https://github.com/Skyspeedy/FossEdit/actions/runs/52870029566/attempts/1), harness `94640f3a1eb02fbddc630d1009ad4db0aac339e1`: both APKs verified but Android SDK Manager rejected the emulator ZIP. No app test ran. Retried only the failed job on a new standard runner, using the same pins.
 - **Skip #14.** [Android 15 #11 → #14](https://github.com/Skyspeedy/FossEdit/actions/runs/52870029566/attempts/2): rotated preview and 192-frame export with AAC, square draft and playback, crop, fit, fill, white background, restart and Redo passed. Distinct framing on both clips and the first proxy picture passed. Playback reached 0:16.000 but still showed Pause; the idle waveform never returned. The final preview picture and two-piece MP4 were not verified.
 - In Media3 1.11.2 the preview frame-drop effect waits for the next input and discards the pending texture at the end. The video graph expects the final input timestamp back. Simulating the pinned selection rule on 192 frames at 24 fps gave a last output of 7,916,667 µs instead of the registered 7,958,333 µs at targets of 15, 24 and 30 fps. Move preview frame selection before sink registration for both framed and ordinary clips. Keep the first and known final frames, allow a decoder retry of the same timestamp and restart the interval clock on cut or seek. Export has its own cap.
+
+### Stage 6A build #15 — 2026-12-31
+
+- API 36 resources, Kotlin/Compose and 100 local JVM tests passed. [Manual build](https://github.com/Skyspeedy/FossEdit/actions/runs/52873776142) passed for `08b474452abc3567d6509d2c630679639df2d579` on the standard runner. [Download #15](https://github.com/Skyspeedy/FossEdit/actions/runs/52873776142/artifacts/18291873914) (expires 2027-01-14 00:54 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52873776142/artifacts/18292546150): 100 tests passed, 0 failures or ignored. Lint: 0 errors, 44 warnings and 2 hints.
+- Verified the six distribution files, licenses, source pointer, ZIP, checksum, single pinned v2/v3 signer, package and version **20015**, permissions, private provider and service, service types and all backup/transfer exclusions. APK **15,641,008 bytes**, SHA-256 `38c3fe301f474cd227d8ef4396a38231d2b982e8079e88bdd0b7c23cbab769ac`. The #11 → #15 emulator test additionally requires Play to return and replay to restore the first piece's framing. [RMX3834 checklist](PHONE-ONLY.md#test-stage-6a--framing) pending.
