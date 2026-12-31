@@ -213,6 +213,10 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'Speed', 'Freeze frame', '0.5×', '1×', '2×', 'Suggested: 30 fps', 'Reading the frame…'}
         print('Number of UI nodes:', len(rows))
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
+        if rows:
+            category = {PACKAGE: 'editor', 'com.android.launcher3': 'launcher', 'com.android.systemui': 'system UI',
+                        'com.android.permissioncontroller': 'permission', 'android': 'system dialog'}
+            print('Test layout: active window category:', category.get(rows[0].get('package'), 'other'))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
     return False
 

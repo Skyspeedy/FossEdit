@@ -7,8 +7,8 @@ import os
 import re
 import subprocess as sp
 import time
-from device_update import (DEVICE_MOVIE, PACKAGE, REPO, SERIAL, editor_focused, import_chart, install,
-                           invoke, launch, locate, read_export, shell, tap)
+from device_update import (DEVICE_MOVIE, PACKAGE, REPO, SERIAL, editor_focused, export_summary, import_chart,
+                           install, invoke, launch, locate, read_export, shell, tap, ui)
 from framing_suite import rgb_frame
 
 
@@ -174,6 +174,33 @@ def play_to_end(seconds, *, sample_hold=False):
     locate('Play')
 
 
+def apply_output(number, summary):
+    # On the full-screen settings page the footer sits directly above Android's navigation bar.
+    # Use the upper part of the enabled Compose button, not the baseline of its label.
+    rows = locate('Apply', snapshot=True)
+    button = next((n for n in rows if n.get('package') == PACKAGE and n.get('clickable') == 'true'
+                   and n.get('enabled') == 'true' and any(c.get('text') == 'Apply' for c in n.iter('node'))), None)
+    if button is None or not editor_focused():
+        raise RuntimeError('Missing focused settings action')
+    left, top, right, bottom = map(int, re.findall(r'-?\d+', button.get('bounds', '')))
+    y = min(2300, top + (bottom - top) // 3)
+    if not (0 <= left < right <= 1080 and 0 <= top < y < bottom <= 2400):
+        raise RuntimeError('Settings button outside safe tap area')
+    pid = shell('pidof', PACKAGE)
+    shell('input', 'tap', (left + right) // 2, y)
+    # If Android opened Home or Overview, bring back the same singleTask activity once. A process
+    # restart or a lost setting still fails. Never dismiss an unknown system dialog or app error.
+    after = ui()
+    if after and after[0].get('package') == 'com.android.launcher3' and not editor_focused():
+        print('Test layout: launcher after settings, returning to editor')
+        launch(number)
+    if not pid or shell('pidof', PACKAGE) != pid:
+        raise RuntimeError('Editor restarted during settings change')
+    locate('Audio peaks near the playhead')
+    export_summary(summary)
+    print('PASS: settings applied in the same editor process')
+
+
 def check_timing(root, previous, number):
     source = import_chart(root, previous, generate=generate)
     original = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -211,12 +238,12 @@ def check_timing(root, previous, number):
     locate(r'Original · H\.264')
     tap('Suggested: 30 fps')
     locate('Frame rate limit: 30 fps')
-    tap('Apply')
+    apply_output(number, r'Export: H\.264 · Short edge: Original · Frame cap: 30 fps · Bitrate: Original .*')
     verify_movie(root, known, 2, 2, capped=True)
     tap('Export settings')
     tap('Reset to Original')
     locate(r'Original · H\.264')
-    tap('Apply')
+    apply_output(number, r'Export: Original · H\.264 .*')
     print('PASS: double speed uncapped and capped at 30 fps, same duration and pitch')
     tap('Undo')
     locate('Audio peaks near the playhead')

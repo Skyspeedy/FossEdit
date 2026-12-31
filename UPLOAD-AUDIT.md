@@ -42,6 +42,7 @@
 
 ## Android 15 update check
 
+- Reviewed timing settings tap bounds, same-process and applied-summary checks, one launcher-only return to the existing single-task activity and fixed window categories. No PID, package name, UI content or coordinates logged. The unchanged APK pair is used; reviewed the failed run record separately.
 - Timing selector correction: checked the synthetic `slow` query against the Speed alias and the two evidence notes. Same #16 → #17 pins, device workflow, emulator-only guard and diagnostic allowlist.
 - Reviewed the #16 → #17 timing suite, pins, links and instructions. Only the disposable Android 15 emulator and generated test patterns are used. Sample the focused preview in memory; decode the test exports on the runner. Log only fixed checks and categories, numeric timing, resource and size readings, allowlisted source line numbers and bounded Media3 codes. No raw UI, images, audio, device logs or project files uploaded. Manual Ubuntu workflow, read-only permissions, no signing.
 - Reviewed #16 run and digest, #11 → #16 selection, build evidence, phone link and two additional assertions for the saved position and ready waveform after export. Only the existing synthetic chart, disposable emulator and fixed test milestones are used. Same manual workflow and read-only permissions.
