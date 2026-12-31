@@ -191,7 +191,8 @@ def check_timing(root, previous, number):
     measure('original')
     tap('Find')
     tap('Search here')
-    shell('input', 'text', 'speed')
+    # locate() ignores case. Use an alias so the query itself cannot match the Speed result.
+    shell('input', 'text', 'slow')
     tap('Speed')
     tap(r'0\.5×')
     locate(r'Project length: 0:08\.000 → 0:16\.000')
