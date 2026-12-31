@@ -23,7 +23,7 @@ Confirmed user setup: **no computer; RMX3834, Android 15**. Phone RAM, available
 | 7 | [Audio and sound effects](07-audio-sound-effects.md) | Basic audio editing, bundled/imported sounds and manual bleep |
 | 8 | [Overlays](08-overlays.md) | Draggable, timed text/image/video layers |
 | 9 | [Text styles](09-text-styles.md) | Fonts, styling, animation and presets |
-| 10 | [Early public release](10-early-release.md) | Licensing/privacy/signing basics finished before publication; metadata removal, Reduce lag and tutorial |
+| 10 | [Early public release](10-early-release.md) | Licensing/privacy/signing basics, [GitHub APK distribution and upgrade tests](10-early-release.md#release-apks-and-updates), metadata removal, Reduce lag and tutorial |
 | 11 | [Keyframes and advanced audio](11-keyframes-advanced-audio.md) | Diamond keyframes; proposed home for the after-stage-10 audio and speed-curve work |
 | 12 | [Effects and scope](12-effects-and-scope.md) | Color, filters, LUTs, masks, blends, effects and explicit time/layer scope |
 | 13 | [Captions, templates and content](13-captions-templates-content.md) | Caption editing/project word timestamps with estimated labels for plain SRT; templates/review/content after stage 12 |

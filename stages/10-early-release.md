@@ -19,6 +19,19 @@ Read [RULES.md](../RULES.md). Everything below must be complete before publishin
 - Verify the exported file and warn if anything could not be removed
 - Warn that this does not hide faces, voices, visible text or other details in the content, or a revealing file name
 
+## Release APKs and updates
+
+These requirements start with the first public release and apply to each later release.
+
+- Publish complete, signed APKs on [GitHub Releases](https://github.com/Skyspeedy/FossEdit/releases). Keep the same application ID and release signing key, separate from the test signer. Increase `versionCode` with every release so Android can update the installed app in place.
+- Do not build a self-installing updater or distribute patch updates. Document how to install a full APK over the existing app from a phone, and describe [Obtainium](https://github.com/ImranR98/Obtainium) as an optional way to follow GitHub Releases.
+- Compare download sizes against a universal APK. Publish separate, individually installable APKs by processor architecture (ABI) only if the savings are meaningful. If so, label each APK and explain how to choose the right one.
+- If included, the **Check for updates** button only opens the GitHub Releases page in the browser. Hide it in F-Droid builds.
+
+### Upgrade test before publication
+
+Create and edit projects in an older release, then install the candidate over it **without uninstalling or clearing storage**. Verify that all projects reopen with their edits, Undo/Redo, linked media access and private copies intact. Reboot, reopen and export. Record both versions and the results using the [project upgrade checks](../PROJECT-FORMAT.md#future-update-gate). For the first release, rehearse with an earlier release-signed candidate with a lower `versionCode`.
+
 ## Dependencies and boundaries
 
 - The working name must be checked for availability before this first public release. Do not claim the name is cleared by this split.

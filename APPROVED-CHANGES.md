@@ -1,8 +1,12 @@
 # Approved changes — authoritative over original stage timing
 
-The latest approval below supersedes the earlier stage-2 grouping and stage-1-only implementation status. Never include credentials, private keys, passwords or user media in Git, build logs or artifacts.
+The roadmap approval below supersedes the earlier stage-2 grouping and stage-1-only implementation status. Never include credentials, private keys, passwords or user media in Git, build logs or artifacts.
 
-## Latest approval — 2026-12-30
+## Release-stage addition — 2026-12-31
+
+Apply the [APK distribution and update requirements](stages/10-early-release.md#release-apks-and-updates) at the first public release and recheck them at [final release](stages/20-final-release.md). This is a future release requirement; current development and test builds continue as planned.
+
+## Roadmap approval — 2026-12-30
 
 - **Whole roadmap:** the owner clarified this applies to the entire FossEdit roadmap, not just stage 2 or the next steps. Continue in order until stopped. Existing feature dependencies, licensing, preservation of originals, signing isolation, privacy and truthful test records still apply.
 - **Continuation:** after reviewing the 78-file audit the owner chose “Push and build” through `9e64b61`, then gave standing approval to continue until told to stop and explicitly instructed moving to each next step without approval requests or questions. This supersedes the pauses between stages and parts, including waiting for a phone result. Work in order with distinct commits, builds, test checklists and actual evidence. Record phone checks as pending until reported, never as passed by permission. Keep source audits, standard GitHub-hosted test runners, the test-only signing boundary, and no personal uploads.
