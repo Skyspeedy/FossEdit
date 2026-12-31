@@ -94,7 +94,7 @@ class VideoInspector(private val context: Context) {
     suspend fun checkOutput(file: File, timeline: Timeline, settings: OutputSettings) {
         val size = settings.size(timeline.canvas)
         val timed = timeline.retimed || timeline.curves.isNotEmpty()
-        checkMp4(file, size.width, size.height, timeline.durationMs, timeline.hasAudio,
+        checkMp4(file, size.width, size.height, timeline.playedMs, timeline.hasAudio,
             max(120L, timeline.spans.size * 40L).coerceAtMost(if (timed) 200L else 1000L),
             settings.codec.mime, checkSoundLength = timed && timeline.hasAudio)
     }

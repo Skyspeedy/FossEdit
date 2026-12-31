@@ -131,7 +131,7 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
     fun estimate(settings: OutputSettings, proxy: Boolean = false): Long? {
         if (!supported(settings, proxy)) return null
         var bytes = 0.0
-        fun add(format: SourceFormat, size: Dimensions, length: Long, fps: Double? = format.fps): Boolean {
+        fun add(format: SourceFormat, size: Dimensions, lengthMs: Double, fps: Double? = format.fps): Boolean {
             val hasAudio = if (proxy) format.video.hasAudio else timeline.hasAudio
             val audio = if (hasAudio) format.audioBps ?: 128000 else 0
             val video = settings.bitrate?.toDouble() ?: run {
@@ -141,17 +141,17 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
                 val rate = if (settings.rate != null && fps != null) minOf(1.0, settings.rate / fps) else 1.0
                 bits * pixels * rate
             }
-            bytes += (video + audio) * length / 8000.0
+            bytes += (video + audio) * lengthMs / 8000.0
             return true
         }
         if (proxy) {
             for ((format, size) in previewSizes.getValue(requireNotNull(settings.side))) {
-                if (!add(format, size, format.video.durationMs)) return null
+                if (!add(format, size, format.video.durationMs.toDouble())) return null
             }
         } else {
             val size = settings.size(timeline.canvas)
             for ((index, piece) in timeline.spans.withIndex()) {
-                if (!add(formats.getValue(piece.media.source), size, piece.lengthMs, playedRates[index])) return null
+                if (!add(formats.getValue(piece.media.source), size, piece.playedUs / 1000.0, playedRates[index])) return null
             }
         }
         return if (bytes.isFinite() && bytes in 1.0..Long.MAX_VALUE.toDouble()) bytes.roundToLong() else null

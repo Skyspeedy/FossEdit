@@ -23,7 +23,6 @@ import org.fossedit.app.domain.ProxyMap
 import org.fossedit.app.domain.ProxySize
 import org.fossedit.app.domain.ReverseInputs
 import org.fossedit.app.domain.Speed
-import org.fossedit.app.domain.playedUs
 import org.fossedit.app.domain.previewCanvas
 import org.fossedit.app.domain.reverseRange
 import org.fossedit.app.model.VideoInfo
@@ -85,9 +84,6 @@ internal class MediaPlan(private val timeline: Timeline, private val reverse: Re
         require(!copyVideo || (!timeline.framed && !timeline.retimed))
         val items = timeline.spans.indices.map { cut(it, emptyMap(), preview = false).build() }
         val size = settings.size(canvas)
-        // The Transformer graph adds the played duration of every preceding item to its timestamps.
-        // Accumulate in microseconds; don't add one extra 500 µs per odd-length 2× cut.
-        var playedUs = 0L
         val edited = items.mapIndexed { index, item ->
             val span = timeline.spans[index]
             // Only an exact, independently verified sync sample can skip start-of-cut decoding.
@@ -105,14 +101,13 @@ internal class MediaPlan(private val timeline: Timeline, private val reverse: Re
                 })
             }
             if (timeline.framed) {
-                builder.setEffects(Effects(emptyList(), listOf(framing(index, size, playedUs))))
+                builder.setEffects(Effects(emptyList(), listOf(framing(index, size, timeline.playedStartUs(index)))))
             } else if (items.size > 1 || settings.side != null) {
                 // As in the preview, fit inside the first clip's displayed rectangle, never crop.
                 val fit = Presentation.createForWidthAndHeight(size.width, size.height,
                     Presentation.LAYOUT_SCALE_TO_FIT)
                 builder.setEffects(Effects(emptyList(), listOf(fit)))
             }
-            playedUs += span.playedUs
             builder.build()
         }
         val sequence = if (timeline.hasAudio) EditedMediaItemSequence.withAudioAndVideoFrom(edited)

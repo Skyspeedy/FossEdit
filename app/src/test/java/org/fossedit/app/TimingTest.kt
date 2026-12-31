@@ -44,6 +44,40 @@ class TimingTest {
         assertSame(original, original.edit(EditorAction.SetSpeed(clip.id, 0, Speed.NORMAL)))
     }
 
+    @Test fun playedTimeRoundsOnceAcrossOddFastCutsHoldsAndSlowMotion() {
+        val clips = List(480) {
+            Clip(listOf(Span(video, 0, 251, speed = Speed.DOUBLE, reversed = true),
+                Span(video, 251, 252, holdMs = 100), Span(video, 251, 502, speed = Speed.HALF)))
+        }
+        val t = Timeline(clips)
+        // 125.5 + 100 + 502 ms per group, not 728 ms per group.
+        assertEquals(349440L, t.durationMs)
+        assertEquals(349200L, t.playedMs)
+        assertEquals(349200000L, t.durationUs)
+        for (i in clips.indices) {
+            val start = t.startMs(i)
+            val expected = i * 727500L
+            assertEquals(expected, t.playedStartUs(3 * i))
+            assertEquals(expected + 125500, t.playedStartUs(3 * i + 1))
+            assertEquals((expected + 500) / 1000, t.playedPositionMs(start))
+            assertEquals((expected + 226000) / 1000, t.playedPositionMs(start + 226))
+        }
+        assertEquals(t.playedMs, t.playedPositionMs(t.durationMs))
+    }
+
+    @Test fun adjacentHalfMillisecondPiecesKeepIndependentEditPositions() {
+        val a = Span(video, 0, 1, speed = Speed.DOUBLE)
+        val clip = Clip(listOf(a, a.copy(fromMs = 1, untilMs = 2)))
+        val t = Timeline(listOf(clip))
+        assertEquals(1L, clip.playedMs)
+        assertEquals(2L, t.durationMs)
+        assertEquals(PlayPosition(1, 0), t.position(1))
+        assertEquals(500L, t.playedStartUs(1))
+        assertEquals(1000L, Timeline(clip.split(1)).durationUs)
+        assertEquals(listOf(0L, 1L, 1L), (0L..2L).map(t::playedPositionMs))
+        assertEquals(0L, Timeline(emptyList()).playedPositionMs(1))
+    }
+
     @Test fun splitAndJoinRespectRatesRoundingAndOriginalTrimHandles() {
         for (speed in Speed.entries) {
             val group = Clip(listOf(moving, moving.copy(speed = speed)))

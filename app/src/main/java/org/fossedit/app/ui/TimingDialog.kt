@@ -43,6 +43,7 @@ import org.fossedit.app.domain.Section
 import org.fossedit.app.domain.Span
 import org.fossedit.app.domain.Speed
 import org.fossedit.app.domain.canFreeze
+import org.fossedit.app.domain.roundedMs
 import org.fossedit.app.media.FreezeDraft
 import org.fossedit.app.media.PreviewTiles
 import org.fossedit.app.model.EditorState
@@ -105,8 +106,8 @@ internal fun TimingDialog(state: EditorState, dispatch: (EditorAction) -> Unit) 
     var hold by remember(clip.id, piece) { mutableLongStateOf(if (span.frozen) span.holdMs else 2000L) }
     val allowed = clip.spans[piece].media.canFreeze()
     val current = span.frameMs(point.localMs)
-    val total = timeline.durationMs - (if (span.frozen || !freeze) span.lengthMs else 0L) +
-        (if (freeze) hold else speed.duration(span.sourceLengthMs))
+    val remainingUs = timeline.durationUs - (if (span.frozen || !freeze) span.playedUs else 0L)
+    val total = roundedMs(remainingUs + if (freeze) hold * 1000 else speed.timelineDelta(span.sourceLengthMs * 1000))
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var complete by remember(span, current, freeze) { mutableStateOf(false) }
@@ -151,7 +152,7 @@ internal fun TimingDialog(state: EditorState, dispatch: (EditorAction) -> Unit) 
                     valueRange = Span.MIN_HOLD.toFloat()..Span.MAX_HOLD.toFloat(), steps = 298,
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = duration })
             }
-            if (!freeze || allowed) Text(stringResource(R.string.time_result, preciseTime(timeline.durationMs),
+            if (!freeze || allowed) Text(stringResource(R.string.time_result, preciseTime(timeline.playedMs),
                 preciseTime(total)), color = MaterialTheme.colorScheme.primary)
         }
     }, confirmButton = {

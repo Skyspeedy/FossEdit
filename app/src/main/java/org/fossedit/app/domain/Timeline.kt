@@ -14,6 +14,7 @@ internal fun validId(value: String) = value.length == 36 && runCatching { UUID.f
 data class Clip(val spans: List<Span>, val id: String = newId()) {
     init { require(validId(id) && spans.isNotEmpty()) }
     val lengthMs = spans.fold(0L) { sum, span -> Math.addExact(sum, span.lengthMs) }
+    internal val playedMs get() = roundedMs(spans.sumOf { it.playedUs })
     val first get() = spans.first()
     val last get() = spans.last()
 
@@ -101,6 +102,21 @@ class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle(), va
 
     init {
         require(durationMs <= Long.MAX_VALUE / 1000)
+    }
+
+    // Keep a distinct edit position even for a 1 ms source at 2x. Only round elapsed
+    // time after summing exact piece durations, including half-millisecond boundaries.
+    private val playedStartsUs = LongArray(spans.size + 1).apply {
+        for (i in spans.indices) this[i + 1] = this[i] + spans[i].playedUs
+    }
+    internal val durationUs get() = playedStartsUs.last()
+    internal val playedMs get() = roundedMs(durationUs)
+    internal fun playedStartUs(piece: Int) = playedStartsUs[piece]
+    internal fun playedPositionMs(editMs: Long): Long {
+        if (editMs <= 0) return 0
+        if (editMs >= durationMs) return playedMs
+        val point = position(editMs)
+        return roundedMs(playedStartUs(point.index)) + point.localMs
     }
 
     internal val curves = dipCurves()

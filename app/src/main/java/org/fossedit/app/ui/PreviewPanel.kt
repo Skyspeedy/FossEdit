@@ -223,8 +223,8 @@ internal fun PreviewStrip(state: EditorState) {
         } else {
             tile.bitmap?.let { FramePicture(it, timeline.canvas, timeline.layout(slice.span), Modifier.size(86.dp, 50.dp)) }
             Column(Modifier.weight(1f)) {
-                val interval = stringResource(R.string.tile_range, preciseTime(slice.timelineMs),
-                    preciseTime(slice.timelineMs + slice.playedMs))
+                val interval = stringResource(R.string.tile_range, preciseTime(timeline.playedPositionMs(slice.timelineMs)),
+                    preciseTime(timeline.playedPositionMs(slice.timelineMs + slice.playedMs)))
                 Text(interval, style = MaterialTheme.typography.labelSmall)
                 if (tile.peaks.isEmpty()) Text(stringResource(if (slice.span.hasAudio) R.string.wave_unavailable else R.string.no_audio),
                     style = MaterialTheme.typography.labelSmall)

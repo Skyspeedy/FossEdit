@@ -29,8 +29,6 @@ data class Transition(val dip: Dip, val durationMs: Long) {
     }
 }
 
-internal val Span.playedUs: Long get() = if (frozen) holdMs * 1000 else speed.timelineDelta(sourceLengthMs * 1000)
-
 /** Transformer supplies composition time after speed. ExoPlayer supplies adjusted renderer time
  * before speed. A seek can put the beginning of this piece *before* the graph's zero timestamp. */
 internal class DipClock(private val curve: DipCurve, private val startUs: Long, private val speed: Speed = Speed.NORMAL) {

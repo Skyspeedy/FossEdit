@@ -287,7 +287,7 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
         val title = clip.first.media.displayName.ifBlank { getString(R.string.unnamed_video) }
         val section = if (missing) Section.MISSING else Section.CLIPS
         add(SearchItem("clip.${clip.id}", section, title,
-            "${getString(section.label())} · ${i + 1} · ${preciseTime(clip.lengthMs)}",
+            "${getString(section.label())} · ${i + 1} · ${preciseTime(clip.playedMs)}",
             clip.spans.joinToString(" ") { it.media.displayName }))
     }
 }

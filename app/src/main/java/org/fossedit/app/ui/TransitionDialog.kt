@@ -92,7 +92,7 @@ internal fun TransitionDialog(state: EditorState, dispatch: (EditorAction) -> Un
     }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.cut_position, stringResource(R.string.transition_cut, index + 1, index + 2),
-                preciseTime(cut.timeMs)), style = MaterialTheme.typography.titleMedium)
+                preciseTime(project.timeline.playedPositionMs(cut.timeMs))), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(dip == null, { dip = null; dispatch(EditorAction.Visit("transition.off")) },
                     label = { Text(stringResource(R.string.no_transition)) })

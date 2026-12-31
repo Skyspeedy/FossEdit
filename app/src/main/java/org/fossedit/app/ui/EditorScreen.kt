@@ -211,8 +211,9 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
     val position = state.positionMs.coerceIn(0L, duration)
     val window = heldRange ?: editWindow(0L..duration, position, state.zoom)
     val width = (window.last - window.first).coerceAtLeast(1)
-    val positionLabel = stringResource(R.string.position_description,
-        preciseTime(position), preciseTime(duration))
+    val elapsed = preciseTime(project.timeline.playedPositionMs(position))
+    val total = preciseTime(project.timeline.playedMs)
+    val positionLabel = stringResource(R.string.position_description, elapsed, total)
     val seekLabel = stringResource(R.string.seek_description)
     if (state.reversePending) {
         Text(stringResource(R.string.reverse_pending), style = MaterialTheme.typography.bodySmall)
@@ -224,12 +225,13 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
             enabled = state.task == null && state.previewReady, modifier = Modifier.sizeIn(minHeight = 48.dp).spotlight("preview.set_playing")) {
             Text(stringResource(if (state.playing) R.string.pause else R.string.play))
         }
-        Text(stringResource(R.string.position_text, preciseTime(position), preciseTime(duration)),
+        Text(stringResource(R.string.position_text, elapsed, total),
             modifier = Modifier.weight(1f))
         PreviewButton(state, onAction)
     }
     if (state.zoom > 1) {
-        Text(stringResource(R.string.visible_range, state.zoom, preciseTime(window.first), preciseTime(window.last)),
+        Text(stringResource(R.string.visible_range, state.zoom, preciseTime(project.timeline.playedPositionMs(window.first)),
+            preciseTime(project.timeline.playedPositionMs(window.last))),
             style = MaterialTheme.typography.labelMedium)
     }
     if (project.clips.size > 1 || state.zoom > 1) {

@@ -118,6 +118,8 @@ Skip #17: tapping **Apply** in Export settings opened the Android launcher durin
 
 ## Test stage 6D — transitions
 
+Skip #22: the long press opened the rolling cut control but dragging failed to shorten the transition in two Android 15 checks. If it is already installed, keep app storage and update in place.
+
 1. Use the verified **6D update** over your earlier test app. Choose **Update** and keep storage. Open a saved project, check Undo and Redo, then use a separate eight-second video with movement and a few audible taps. Note the length, free space and **Preview → Playback measurements**.
 2. Pause near the middle, tap **Split** and then tap **↔** between the clips. Try **Dip to white → Cancel**. Playback should still cut straight across. Tap again, choose **Dip to black → 2 s → Apply**, then play. The picture should darken for one second, reach black at the cut, then return over one second. Listen for an uninterrupted soundtrack. The total length should stay the same.
 3. Hold and drag the junction to move the cut, or tap the junction and choose **Roll cut**. Move it until one clip has about a second left. Look for **!** and **Shortened**. Move even closer to the end (under 0.2 seconds) and check **Inactive**. Move it back to the middle. The two-second dip should return. Check Undo, Redo and reopening. Hold and drag the clip itself to reorder and check that Undo restores the junction.

@@ -82,7 +82,7 @@ class Mp4Exporter(private val context: Context) {
             val result = encode(composition, outputFile, control, progress, settings, catalog.candidates(settings),
                 copyVideo, stills, catalog.editedRate(settings))
             progress(TaskProgress(TaskStep.CHECKING))
-            if (!settings.validFrameCount(result.videoFrameCount, timeline.durationMs, timeline.spans.size)) {
+            if (!settings.validFrameCount(result.videoFrameCount, timeline.playedMs, timeline.spans.size)) {
                 throw MediaFailure(Problem.OUTPUT_CHECK)
             }
             withContext(Dispatchers.IO) { inspector.checkOutput(outputFile, timeline, settings) }

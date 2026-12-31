@@ -4,7 +4,9 @@ package org.fossedit.app.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -45,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -250,55 +254,51 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
     LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth().spotlight("timeline.select").pointerInput(clips, state.task == null, rtl, state.zoom, state.snapping, linked) {
             if (state.task != null || clips.size < 2) return@pointerInput
-            var rolling: Junction? = null
-            var dragX = 0f
-            detectDragGesturesAfterLongPress(
-                onDragStart = { point ->
-                    dispatch(EditorAction.SetPreviewPlaying(false))
-                    finger = point.x
-                    val info = list.layoutInfo
-                    val x = if (rtl) info.viewportSize.width - point.x else point.x
-                    val item = info.visibleItemsInfo.firstOrNull { x >= it.offset && x < it.offset + it.size }
-                        ?: return@detectDragGesturesAfterLongPress
-                    val onCut = item.index < clips.lastIndex && x >= item.offset + item.size - touchWidth
-                    rolling = null
-                    if (onCut) {
-                        if (!linked) return@detectDragGesturesAfterLongPress
-                        chosenCut = item.index
-                        val cut = project.timeline.junction(item.index)
-                        if (!cut.movable) return@detectDragGesturesAfterLongPress
-                        rolling = cut
-                        dragX = 0f
-                    } else {
-                        chosenCut = -1
-                        moving = item.index
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                val info = list.layoutInfo
+                finger = held.position.x
+                val x = if (rtl) info.viewportSize.width - finger else finger
+                val item = info.visibleItemsInfo.firstOrNull { x >= it.offset && x < it.offset + it.size }
+                    ?: return@awaitEachGesture
+                val onCut = item.index < clips.lastIndex && x >= item.offset + item.size - touchWidth
+                if (onCut && !linked) return@awaitEachGesture
+                dispatch(EditorAction.SetPreviewPlaying(false))
+                chosenCut = if (onCut) item.index else -1
+                val cut = if (onCut) project.timeline.junction(item.index) else null
+                moving = if (onCut) -1 else item.index
+                destination = moving
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                var released = false
+                try {
+                    // Before the hold, taps and scrolls belong to the children. After it, take
+                    // motion before LazyRow's scroll detector can consume the first large move.
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+                        if (change.id != held.id || change.isConsumed) break
+                        released = change.changedToUp()
+                        change.consume()
+                        if (!change.pressed) break
+                        if (cut != null) {
+                            if (!cut.movable) continue
+                            val dx = (change.position.x - held.position.x) * if (rtl) -1 else 1
+                            val window = editWindow(cut.range, 0, state.zoom)
+                            val time = ((window.last - window.first) * dx.toDouble() / viewWidth).roundToLong()
+                            preview(cut, time.coerceIn(window))
+                        } else {
+                            finger = change.position.x
+                            destination = target(finger)
+                        }
                     }
-                    destination = moving
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                },
-                onDrag = { change, amount ->
-                    change.consume()
-                    val cut = rolling
-                    if (cut != null) {
-                        dragX += if (rtl) -amount.x else amount.x
-                        val window = editWindow(cut.range, 0, state.zoom)
-                        val time = ((window.last - window.first) * dragX.toDouble() / viewWidth).roundToLong()
-                        preview(cut, time.coerceIn(window))
-                    } else if (moving >= 0) {
-                        finger = change.position.x
-                        destination = target(finger)
-                    }
-                },
-                onDragEnd = {
-                    if (rolling != null) finish(true)
-                    else if (moving in clips.indices && destination in clips.indices && destination != moving) {
+                } finally {
+                    if (cut != null) finish(released)
+                    else if (released && moving in clips.indices && destination in clips.indices && destination != moving) {
                         dispatch(EditorAction.Move(clips[moving].id, destination))
                     }
                     moving = -1
-                    rolling = null
-                },
-                onDragCancel = { if (rolling != null) finish(false); moving = -1; rolling = null },
-            )
+                }
+            }
         }) {
         itemsIndexed(clips, key = { _, clip -> clip.id }) { i, clip ->
             val active = i == selection
@@ -319,7 +319,7 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
                         Text(stringResource(R.string.clip_label, i + 1,
                             if (clip.spans.size == 1) name else stringResource(R.string.joined_name, name, clip.spans.size - 1)),
                             style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (missing) stringResource(R.string.missing_clip) else preciseTime(clip.lengthMs),
+                        Text(if (missing) stringResource(R.string.missing_clip) else preciseTime(clip.playedMs),
                             style = MaterialTheme.typography.labelMedium)
                         if (clip.spans.size == 1 && (clip.first.frozen || clip.first.speed != Speed.NORMAL)) {
                             Text(stringResource(if (clip.first.frozen) R.string.freeze_frame else clip.first.speed.label()),
@@ -366,7 +366,7 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
     }
     if (linked && junction != null) {
         val label = stringResource(R.string.adjust_cut, chosenCut + 1, chosenCut + 2)
-        val at = preciseTime(junction.timeMs + (shift ?: 0L))
+        val at = preciseTime(project.timeline.playedPositionMs(junction.timeMs) + (shift ?: 0L))
         Text(stringResource(R.string.cut_position, label, at), modifier = Modifier.spotlight("timeline.roll"),
             style = MaterialTheme.typography.labelLarge)
         if (!junction.movable) Text(stringResource(R.string.cut_locked))

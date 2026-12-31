@@ -32,6 +32,7 @@ data class Span(val media: VideoInfo, val fromMs: Long = 0, val untilMs: Long = 
     }
 
     val lengthMs = if (frozen) holdMs else speed.duration(sourceLengthMs)
+    internal val playedUs get() = if (frozen) holdMs * 1000 else speed.timelineDelta(sourceLengthMs * 1000)
 
     /** ExoPlayer positions are relative to the clipped source, or to the image's own display time. */
     fun playerMs(localMs: Long): Long {
@@ -79,6 +80,8 @@ data class Span(val media: VideoInfo, val fromMs: Long = 0, val untilMs: Long = 
         const val MAX_REVERSE_MS = 30_000L
     }
 }
+
+internal fun roundedMs(us: Long) = us / 1000 + if (us % 1000 >= 500) 1 else 0
 
 /** Bound a decoded 4-byte SDR still to 8,294,400 bytes before requesting it from Android. */
 internal const val MAX_STILL_PIXELS = 1920L * 1080
