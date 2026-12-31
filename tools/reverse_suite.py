@@ -113,18 +113,39 @@ def preview(expected):
         raise RuntimeError('Wrong paused reverse picture')
 
 
+def check_motion(samples, mixed):
+    # Counter 144..287 is yellow, 0..143 blue. Reconstruct the played clock from the fixture,
+    # rather than assuming the cut has happened at a fixed time after the verification request.
+    halves = [[], []]
+    previous = -1
+    for before, after, n in samples:
+        second = n < 144
+        played = 144 + n if mixed and second else 287 - n
+        if not 0 <= n < 288 or played <= previous:
+            raise RuntimeError('Wrong playback direction or stalled preview')
+        if not before - 2.75 <= played / 24 <= after + .5:
+            raise RuntimeError('Preview picture outside the playback clock window')
+        halves[int(second)].append(played)
+        previous = played
+    if any(len(part) < 2 or part[-1] - part[0] < 18 for part in halves):
+        raise RuntimeError('Insufficient motion in one or both halves')
+
+
 def motion(layout, start, mixed=False):
-    # Sample moving pictures on either side of the midpoint. The wall clock includes player startup
-    # and grabbing the synthetic screen; it is deliberately coarser than the decoded MP4 checks.
-    numbers = []
-    for second in (2, 4.5, 8, 10.5):
+    samples = []
+    for second in (3.25, 4.75, 6, 8.5, 10, 11.5):
         time.sleep(max(0, start + second - time.monotonic()))
-        numbers.append(frame_number(player_pixels(None, layout), 100, 100))
-    print('Measurements: active playback counters near 2, 4.5, 8 and 10.5 seconds:', numbers)
-    a, b, c, d = numbers
-    if not (144 <= b < a <= 287 and 0 <= c < 144 and 0 <= d < 144 and a - b >= 18 and
-            (d - c if mixed else c - d) >= 18):
-        raise RuntimeError('Wrong playback direction in one or both halves')
+        before = time.monotonic() - start
+        pixels = player_pixels(None, layout)
+        after = time.monotonic() - start
+        n = frame_number(pixels, 100, 100)
+        samples.append((before, after, n))
+        print('Measurements: playback sample start/end ms and counter:', round(before * 1000), round(after * 1000), n)
+        # Outside the flashing patch and the bars. A blank surface is not a valid counter zero.
+        r, g, b = pixels[15030:15033]
+        if not (b > 165 and max(r, g) < 90 if n < 144 else min(r, g) > 165 and b < 90):
+            raise RuntimeError('Missing or incorrect playback picture behind the counter')
+    check_motion(samples, mixed)
 
 
 def export(root, known, pieces, *, low=False):
