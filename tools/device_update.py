@@ -31,6 +31,7 @@ BUILDS = [
     (14, '6A', 52869208896, '81e5fac57f6feab602f0f19f37738f40f7e20c2b74af4f4e8fc67620fdde5cb7'),
     (15, '6A', 52873776142, '38c3fe301f474cd227d8ef4396a38231d2b982e8079e88bdd0b7c23cbab769ac'),
     (16, '6A', 52877795939, 'e9f94476cb39100b201d473ecdad8bfd8891322c9e41d06c3683469eee5c5b99'),
+    (17, '6B', 52880686083, '5c800225ae735d385296ec49929a9aa5d0ce644c54d2ba295861ca4e4ffe1948'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -124,7 +125,8 @@ def failure_category():
         if kind in events:
             print('Decoder category:', kind)
     for name in ['GlUtil', 'GlProgram', 'FrameProgram', 'FinalShaderProgramWrapper', 'DefaultVideoFrameProcessor',
-                 'FramedRenderers', 'BaseGlShaderProgram', 'PlaybackVideoGraphWrapper', 'PieceRenderer']:
+                 'FramedRenderers', 'BaseGlShaderProgram', 'PlaybackVideoGraphWrapper', 'PieceRenderer',
+                 'ImageRenderer', 'ExternallyLoadedImageDecoder', 'StillFrames', 'MediaCodecAudioRenderer', 'DefaultAudioSink']:
         lines = re.findall(r'\(' + name + r'\.(?:kt|java):(\d{1,5})\)', events)
         if lines:
             print('Source location:', name, [int(i) for i in lines[:4]])
@@ -143,7 +145,8 @@ def failure_category():
                  'OutputDialog', 'OutputSettings', 'ProxyBuilder', 'Proxies', 'Preview', 'Timeline', 'TaskService',
                  'EditorSession', 'Mp4Exporter', 'VideoInspector', 'OutputProbe', 'PlayerView', 'ExoPlayerImpl',
                  'RecoveryPanel', 'Recovery', 'RecoveryTransfers', 'ProjectStore', 'ProjectLibrary', 'ProjectMedia',
-                 'FramingDialog', 'FramingEffect', 'FramedRenderers', 'Framing', 'PieceRenderer']:
+                 'FramingDialog', 'FramingEffect', 'FramedRenderers', 'Framing', 'PieceRenderer',
+                 'Timing', 'TimingDialog', 'StillFrames', 'ImageRenderer', 'MediaCodecAudioRenderer', 'DefaultAudioSink']:
         lines = re.findall(r'\(' + name + r'\.(?:kt|java):(\d{1,5})\)', crash)
         if lines:
             print('Source location:', name, [int(i) for i in lines[:4]])
@@ -173,6 +176,10 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                 code = re.fullmatch(r'Preview player code: ([0-9]{1,6})', node.get('text', ''))
                 if code:
                     print('Preview player error code:', code.group(1))
+                code = re.match(r'This phone could not export this video without a format fallback '
+                                r'\(Media3 code ([0-9]{1,6}|fallback)\)\.', node.get('text', ''))
+                if code:
+                    print('Error category: encoder code', code.group(1))
             for reason in ['Could not make this backup', 'Could not restore this backup', 'The selected video',
                            'This file does not match', 'Could not copy', 'The cache size changed', 'Not enough local storage',
                            'Preview stopped', 'This phone could not export', 'The temporary MP4', 'Could not save the change',
@@ -180,7 +187,8 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                            'The preview copies do not fit', 'These settings are unavailable', 'Could not read all the original',
                            'Could not start background work', 'The last task was interrupted', 'Background time ran out',
                            'Could not verify a complete recovery copy', 'A matching original is required',
-                           'The available videos changed', 'Review the current recovery files', 'Recovery was turned off']:
+                           'The available videos changed', 'Review the current recovery files', 'Recovery was turned off',
+                           'That edit is outside', 'The action failed safely', 'The new MP4 could not be saved']:
                 if any(n.get('text', '').startswith(reason) for n in rows):
                     print('Error category:', reason)
             raise RuntimeError('FossEdit displayed an error during ' + pattern)
@@ -201,7 +209,8 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'I cannot relink · Review recovery copies', 'Verify and use', 'Export with less detail',
                    'Verifying video contents', 'Preparing a full-length recovery proxy', 'Crop and rotate', 'Crop edges',
                    'Rotate left', 'Rotate right', 'Fit inside', 'Fill canvas', 'Project aspect ratio', '1:1',
-                   'White', 'Reset this piece', 'Reset project canvas', 'Split', 'Join next'}
+                   'White', 'Reset this piece', 'Reset project canvas', 'Split', 'Join next', 'Speed and freeze',
+                   'Speed', 'Freeze frame', '0.5×', '1×', '2×', 'Suggested: 30 fps', 'Reading the frame…'}
         print('Number of UI nodes:', len(rows))
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         raise RuntimeError('Expected UI control did not appear: ' + pattern)
@@ -666,7 +675,8 @@ def main():
     suite = os.environ['FOSSEDIT_SUITE']
     builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6],
               'quality': BUILDS[5:6] + BUILDS[7:8], 'background': BUILDS[7:8] + BUILDS[9:10],
-              'recovery': BUILDS[9:11], 'framing': BUILDS[10:11] + BUILDS[15:16]}[suite]
+              'recovery': BUILDS[9:11], 'framing': BUILDS[10:11] + BUILDS[15:16],
+              'timing': BUILDS[15:17]}[suite]
     if len(builds) != (4 if suite == 'timeline' else 2):
         sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:
@@ -710,6 +720,9 @@ def main():
             elif suite == 'framing':
                 from framing_suite import check_framing
                 check_framing(root, builds[0][0], builds[-1][0])
+            elif suite == 'timing':
+                from timing_suite import check_timing
+                check_timing(root, builds[0][0], builds[-1][0])
             else:
                 check_quality(root, builds[-1][0])
         except RuntimeError:

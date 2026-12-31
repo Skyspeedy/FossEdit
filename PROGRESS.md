@@ -36,7 +36,7 @@
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
 | 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
 | 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#15; signed #16 verified; Android 15 emulator passed including post-export replay; phone checks pending |
-| 6B | Basic speed and freeze frame | Implemented locally; signed build and device checks pending |
+| 6B | Basic speed and freeze frame | Signed #17 verified; Android 15 timing and physical phone checks pending |
 | 6C | Bounded reverse | Follows 6B |
 | 6D | Transitions and cut changes | Follows 6C |
 | 7 | Audio/sound effects/manual bleep | Not started |
@@ -374,3 +374,9 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - Isolated probe of the pinned Media3 Sonic PCM implementation: synthetic stereo pulses at 44.1 and 48 kHz, 8 and 120 seconds, 0.5× and 2× with pitch following speed. All pulses detected; maximum offset and length discrepancy one sample. Retained short arrays were 59,664–69,376 bytes, without growth between the two test lengths. This excludes player, application, decoder, encoder and GPU costs. [Bitmap limits](BUILD-NOTES.md#stage-6b-speed-and-freezes) are allocation bounds, not measurements of total memory.
 - Local FFmpeg controls accepted normal, 0.5×, 2× and 2× → silent red-centre hold → 0.5× fixtures (maximum marker error 21 ms); rejected a deliberate 170 ms sound offset, incorrect pitch and a missing held marker. A separate 2× control accepted 192 uncapped and 120 capped frames in four seconds and rejected swapped cap labels. Simulated preview checks distinguished held and resumed pictures. These are harness checks, not Android results.
 - Local API 36 resources, Kotlin/Compose and 114 JVM tests passed, including timing boundaries, variable sample order, roll and split arithmetic, preview and export limits, recovery projection and old/new project history.
+
+### Stage 6B build #17 — 2026-12-31
+
+- [Manual build](https://github.com/Skyspeedy/FossEdit/actions/runs/52880686083) passed on the standard runner at `0596427212507d77b126329ae726501f7dad5b19`. [Download #17](https://github.com/Skyspeedy/FossEdit/actions/runs/52880686083/artifacts/18294034465) (expires 2027-01-14 01:45 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52880686083/artifacts/18295101407): 114 tests passed, 0 failures or ignored. Lint: 0 errors, 47 warnings and 2 hints.
+- Independently verified six distribution files, licenses, source pointer, ZIP, checksum, single pinned v2/v3 signer, package and **20017**, permissions, private provider and service, service types and backup/transfer exclusions. APK **15,681,968 bytes**, SHA-256 `5c800225ae735d385296ec49929a9aa5d0ce644c54d2ba295861ca4e4ffe1948`.
+- The [timing harness](tools/timing_suite.py) uses generated flashes and clicks for #16 → #17. Local checks passed for 64 selectors, workflow lint, nine Python tests, capture guards, numeric resource counters and VFR decoding. The 240-frame synthetic mixed movie passed; a control holding the frame just before the intended cut failed as expected. Android 15 run and [RMX3834 checks](PHONE-ONLY.md#test-stage-6b--speed-and-freeze) pending.
