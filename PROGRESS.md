@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Stage 6A framing. Skip #12 and #13. Android 15 emulator checks passed through 5C #11. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Stage 6A framing. Skip #12–#14. Android 15 emulator checks passed through 5C #11. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -35,7 +35,7 @@
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
 | 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
-| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12 and #13; signed #14 verified, emulator and phone checks pending |
+| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#14; preview end fix awaiting signed checks |
 | 6B | Basic speed and freeze frame | Follows 6A |
 | 6C | Bounded reverse | Follows 6B |
 | 6D | Transitions and cut changes | Follows 6C |
@@ -349,3 +349,6 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 
 - Local API 36 resource and Kotlin/Compose compile passed. [Manual build](https://github.com/Skyspeedy/FossEdit/actions/runs/52869208896) passed at `7227666db144d07ac0236bfe9a3929c2465e3fe5`. [Download #14](https://github.com/Skyspeedy/FossEdit/actions/runs/52869208896/artifacts/18290101574) (expires 2027-01-14 00:21 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52869208896/artifacts/18288864189): 98 tests passed, 0 failures or ignored. Lint: 0 errors, 44 warnings and 2 hints.
 - Independently verified six distribution files, licenses, source pointer, ZIP, checksum, pinned single v2/v3 signer, package and **20014**, permissions, private service and provider, service types and all backup/transfer exclusions. APK **15,641,008 bytes**, SHA-256 `81e5fac57f6feab602f0f19f37738f40f7e20c2b74af4f4e8fc67620fdde5cb7`. Android 15 #11 → #14 and [RMX3834 checks](PHONE-ONLY.md#test-stage-6a--framing) pending.
+- [First emulator attempt](https://github.com/Skyspeedy/FossEdit/actions/runs/52870029566/attempts/1), harness `94640f3a1eb02fbddc630d1009ad4db0aac339e1`: both APKs verified but Android SDK Manager rejected the emulator ZIP. No app test ran. Retried only the failed job on a new standard runner, using the same pins.
+- **Skip #14.** [Android 15 #11 → #14](https://github.com/Skyspeedy/FossEdit/actions/runs/52870029566/attempts/2): rotated preview and 192-frame export with AAC, square draft and playback, crop, fit, fill, white background, restart and Redo passed. Distinct framing on both clips and the first proxy picture passed. Playback reached 0:16.000 but still showed Pause; the idle waveform never returned. The final preview picture and two-piece MP4 were not verified.
+- In Media3 1.11.2 the preview frame-drop effect waits for the next input and discards the pending texture at the end. The video graph expects the final input timestamp back. Simulating the pinned selection rule on 192 frames at 24 fps gave a last output of 7,916,667 µs instead of the registered 7,958,333 µs at targets of 15, 24 and 30 fps. Move preview frame selection before sink registration for both framed and ordinary clips. Keep the first and known final frames, allow a decoder retry of the same timestamp and restart the interval clock on cut or seek. Export has its own cap.

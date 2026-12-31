@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -46,10 +45,15 @@ class MediaPlan(private val timeline: Timeline) {
         val indices = if (scrub == null) timeline.spans.indices else scrub..scrub
         return indices.map { index ->
             val builder = if (scrub == null) cut(index, proxies) else item(index, proxies)
-            if (timeline.framed) builder.setTag(PieceEffects(buildList {
-                if (quality.rate > 0 && scrub == null) add(FrameDropEffect.createDefaultFrameDropEffect(quality.rate.toFloat()))
-                add(framing(index, size))
-            }))
+            if (timeline.framed || quality.effects) builder.setTag(PieceEffects(buildList {
+                if (timeline.framed) add(framing(index, size))
+                else if (quality.side > 0) {
+                    val media = timeline.spans[index].media
+                    val proxy = proxies[media.source]?.size
+                    val side = minOf(proxy?.width ?: media.width, proxy?.height ?: media.height)
+                    if (quality.side < side) add(Presentation.createForShortSide(quality.side))
+                }
+            }, if (scrub == null) quality.rate.toFloat() else 0f))
             builder.build()
         }
     }

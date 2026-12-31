@@ -104,8 +104,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     var player by mutableStateOf(newPlayer(application))
         private set
 
-    private fun newPlayer(application: Application, framed: Boolean = false): ExoPlayer = ExoPlayer.Builder(application,
-        (if (framed) FramedRenderers(application) else DefaultRenderersFactory(application)).setEnableDecoderFallback(true))
+    private fun newPlayer(application: Application, effects: Boolean = false): ExoPlayer = ExoPlayer.Builder(application,
+        (if (effects) FramedRenderers(application) else DefaultRenderersFactory(application)).setEnableDecoderFallback(true))
         .setUseLazyPreparation(true)
         .setUsePlatformDiagnostics(false)
         .build().apply {
@@ -814,16 +814,15 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             // stop() retains Media3's initialized sink. Reusing it on a new framed playlist can
             // register the previous format with the empty bootstrap effects during a surface resize.
             // Rebuild here, never between cuts in the same playlist or on ordinary play/seek.
-            if (effectPipeline != effects || framedPipeline || timeline.framed) {
+            if (effectPipeline || effects) {
                 val old = player
-                player = newPlayer(getApplication(), timeline.framed)
+                player = newPlayer(getApplication(), effects)
                 old.release()
                 effectPipeline = effects
                 framedPipeline = timeline.framed
             }
             // An empty global list enables the video graph. PieceRenderer supplies each cut's actual edits.
-            if (framedPipeline) player.setVideoEffects(emptyList())
-            else if (effectPipeline) player.setVideoEffects(previewEngine.effects(quality, timeline, current.proxies))
+            if (framedPipeline || quality.side > 0) player.setVideoEffects(emptyList())
             player.setMediaItems(MediaPlan(timeline).preview(current.proxies, quality), position.index, position.localMs)
             frameStart = SystemClock.elapsedRealtime()
             player.prepare()
