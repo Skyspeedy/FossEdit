@@ -57,3 +57,28 @@ internal class ReverseAudio(private val file: RandomAccessFile, val rate: Int, v
         return size
     }
 }
+
+/** Feed complete AAC-LC blocks even if the codec drops an incomplete last block at EOS.
+ * Queue two more silent blocks to drain the delayed signal. Android C2 returned two priming
+ * packets starting at zero in the round-trip probe; keep only the actual cut's packet count. */
+internal class ReverseAacInput(private val pcm: ReverseAudio, private val androidC2: Boolean) {
+    private val blockBytes = 1024 * pcm.stride
+    private val silence = ByteArray(blockBytes)
+    val packets = ((pcm.total + 1023) / 1024).toInt()
+    private var queued = 0
+    val timeUs get() = queued * 1_024_000_000L / pcm.rate
+    val endUs = (packets + 2) * 1_024_000_000L / pcm.rate
+
+    fun read(output: ByteBuffer): Int {
+        if (queued == packets + 2) return 0
+        require(output.remaining() >= blockBytes)
+        val block = output.slice().apply { limit(blockBytes) }
+        pcm.read(block)
+        block.put(silence, 0, block.remaining())
+        queued++
+        return blockBytes
+    }
+
+    // Other codecs can explicitly signal priming with negative presentation timestamps.
+    fun keep(index: Int, ptsUs: Long) = if (androidC2) index >= 2 else ptsUs >= -512_000_000L / pcm.rate
+}

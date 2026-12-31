@@ -12,7 +12,7 @@ internal data class ReverseRange(val media: VideoInfo, val fromMs: Long, val unt
 
     init { require(Span(media, fromMs, untilMs).canReverse()) }
 
-    fun key(hash: String) = streamDigest("reverse1:$hash:$fromMs:$untilMs".byteInputStream(), {})
+    fun key(hash: String) = streamDigest("reverse2:$hash:$fromMs:$untilMs".byteInputStream(), {})
 }
 
 internal fun Span.reverseRange() = ReverseRange(media, fromMs, untilMs).also { require(reversed) }

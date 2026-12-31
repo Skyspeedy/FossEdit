@@ -18,6 +18,7 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import org.fossedit.app.domain.ReverseAacInput
 import org.fossedit.app.domain.ReverseAudio
 import org.fossedit.app.domain.ReverseOrder
 import org.fossedit.app.domain.ReverseRange
@@ -109,7 +110,8 @@ internal class ReverseCodec(private val context: Context, private val range: Rev
 
     /** Input returns false at EOS; output can stop a partial decoder pass once all requested
      * pictures have arrived. Encoder passes always drain through EOS. Bound a stalled codec. */
-    private fun MediaCodec.pump(input: (Int) -> Boolean, output: (Int, MediaCodec.BufferInfo) -> Boolean) {
+    private fun MediaCodec.pump(input: (Int) -> Boolean, eosUs: Long = duration,
+                                output: (Int, MediaCodec.BufferInfo) -> Boolean) {
         val info = MediaCodec.BufferInfo()
         var sentEnd = false
         var last = SystemClock.elapsedRealtime()
@@ -118,7 +120,7 @@ internal class ReverseCodec(private val context: Context, private val range: Rev
             val slot = if (sentEnd) -1 else dequeueInputBuffer(0)
             if (slot >= 0) {
                 if (!input(slot)) {
-                    queueInputBuffer(slot, 0, 0, duration, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    queueInputBuffer(slot, 0, 0, eosUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                     sentEnd = true
                 }
                 last = SystemClock.elapsedRealtime()
@@ -150,7 +152,7 @@ internal class ReverseCodec(private val context: Context, private val range: Rev
                 source.advance()
                 true
             }
-        }, output)
+        }, eosUs = endUs, output = output)
     }
 
     private fun MediaCodec.bytes(index: Int, info: MediaCodec.BufferInfo) = requireNotNull(getOutputBuffer(index)).apply {
@@ -185,6 +187,12 @@ internal class ReverseCodec(private val context: Context, private val range: Rev
         require(source.sampleTrackIndex >= 0)
         if (source.sampleTime < range.endUs) {
             var decoded = false
+            // We place and trim by extractor timestamps, including after seeking into a file.
+            // Applying whole-file gapless trimming to this partial decode shifts the samples
+            // and can discard the whole buffer on a cut shorter than one AAC packet.
+            for (key in listOf(MediaFormat.KEY_ENCODER_DELAY, MediaFormat.KEY_ENCODER_PADDING)) {
+                if (format.containsKey(key)) format.setInteger(key, 0)
+            }
             codec(format, false) { decoder ->
                 decoder.decode(source, range.endUs, false) { index, info ->
                     val actual = decoder.getOutputFormat(index)
@@ -207,23 +215,26 @@ internal class ReverseCodec(private val context: Context, private val range: Rev
         var bytes = 0
         lateinit var actual: MediaFormat
         codec(target, true) { encoder ->
+            val input = ReverseAacInput(pcm, encoder.name == "c2.android.aac.encoder")
+            var emitted = 0
+            phase = "aac-input"
             encoder.pump({ index ->
-                val t = pcm.timeUs
-                val n = pcm.read(requireNotNull(encoder.getInputBuffer(index)))
+                val t = input.timeUs
+                val n = input.read(requireNotNull(encoder.getInputBuffer(index)))
                 if (n > 0) encoder.queueInputBuffer(index, 0, n, t, 0)
                 n > 0
-            }) { index, info ->
-                // Ignore encoder priming packets before zero and padding beyond the requested cut.
-                if (info.presentationTimeUs >= -500_000L * 1024 / rate && packets.size * 1024L < pcm.total) {
+            }, input.endUs) { index, info ->
+                if (input.keep(emitted++, info.presentationTimeUs) && packets.size < input.packets) {
                     require(info.size <= 2 * 1024 * 1024 - bytes)
                     packets.add(ByteArray(info.size).also { encoder.bytes(index, info).get(it) })
                     bytes += info.size
                 }
                 false
             }
+            phase = "aac-output"
+            require(packets.size == input.packets && pcm.emitted == pcm.total)
             actual = encoder.outputFormat
         }
-        require(packets.size * 1024L >= pcm.total)
         Sound(actual, packets, rate)
     }
 

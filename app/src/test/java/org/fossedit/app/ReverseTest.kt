@@ -84,6 +84,59 @@ class ReverseTest {
         }
     }
 
+    @Test fun aacFinishesShortLastBlocksAndRemovesTheAndroidEncoderDelay() {
+        for (frames in listOf(1, 480, 576, 1024, 2049, 24_000, 576_000)) for (channels in 1..2) {
+            // Model an encoder that ignores partial blocks at EOS, delays by two packets and
+            // never reports negative PTS. Check the actual samples, including the very last one.
+            RandomAccessFile(temp.newFile(), "rw").use { file ->
+                val pcm = ReverseAudio(file, 48_000, channels, 0, (frames * 1_000_000L + 24_000) / 48_000)
+                val source = ByteBuffer.allocate(frames * pcm.stride)
+                repeat(frames) { i -> repeat(channels) { source.putShort((i * 2 + it + 1).toShort()) } }
+                pcm.write(0, source.flip())
+                val input = ReverseAacInput(pcm, true)
+                val result = ByteArrayOutputStream()
+                val block = ByteBuffer.allocate(1024 * pcm.stride)
+                val delayed = Array(2) { ByteArray(block.capacity()) { -1 } }
+                var i = 0
+                while (true) {
+                    val pts = input.timeUs
+                    assertEquals(i * 1024L * 1_000_000 / 48_000, pts)
+                    val bytes = input.read(block)
+                    if (bytes == 0) break
+                    assertEquals(block.capacity(), bytes)
+                    val slot = delayed[i % 2]
+                    if (input.keep(i, pts)) result.write(slot)
+                    block.array().copyInto(slot)
+                    i++
+                }
+                assertEquals(input.endUs, input.timeUs)
+                assertEquals((frames + 1023) / 1024, input.packets)
+                assertEquals(input.packets * block.capacity(), result.size())
+                val received = ByteBuffer.wrap(result.toByteArray())
+                for (frame in frames - 1 downTo 0) repeat(channels) {
+                    assertEquals((frame * 2 + it + 1).toShort(), received.short)
+                }
+                while (received.hasRemaining()) assertEquals(0, received.get().toInt())
+            }
+        }
+    }
+
+    @Test fun explicitNegativeAacPrimingDoesNotMoveStereoOrPublishExtraPadding() {
+        RandomAccessFile(temp.newFile(), "rw").use { file ->
+            val pcm = ReverseAudio(file, 8000, 2, 0, 250)
+            pcm.write(0, ByteBuffer.wrap(byteArrayOf(7, 8, 9, 10, 1, 2, 3, 4)))
+            val input = ReverseAacInput(pcm, false)
+            assertFalse(input.keep(0, -128000))
+            assertTrue(input.keep(1, 0))
+            assertEquals(1, input.packets)
+            assertThrows(IllegalArgumentException::class.java) { input.read(ByteBuffer.allocate(4095)) }
+            val block = ByteBuffer.allocate(4096)
+            assertEquals(4096, input.read(block))
+            val expected = byteArrayOf(1, 2, 3, 4, 7, 8, 9, 10).copyOf(4096)
+            assertArrayEquals(expected, block.array())
+        }
+    }
+
     @Test fun croppedPlaneTransfersLeavePaddingAndAdjacentInterleavedChromaAlone() {
         val random = Random(25)
         repeat(200) {

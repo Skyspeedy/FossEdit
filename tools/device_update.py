@@ -183,7 +183,7 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                                 r'\(Media3 code ([0-9]{1,6}|fallback)\)\.', node.get('text', ''))
                 if code:
                     print('Error category: encoder code', code.group(1))
-                step = re.fullmatch(r'Reverse step: (index|pcm|aac|picture|encoder|decoder|window|yuv-out|yuv-in|avc|mux|finish|stall)',
+                step = re.fullmatch(r'Reverse step: (index|pcm|aac|aac-input|aac-output|picture|encoder|decoder|window|yuv-out|yuv-in|avc|mux|finish|stall)',
                                     node.get('text', ''))
                 if step:
                     print('Error category: reverse step', step.group(1))
