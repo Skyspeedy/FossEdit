@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Stage 6A framing. Skip #12 because of a rotated preview scaling error. Android 15 emulator checks passed through 5C #11. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** [Stage 6A framing #13](https://github.com/Skyspeedy/FossEdit/actions/runs/52866435520/artifacts/18287894174) signed and verified. Android 15 emulator checks passed through 5C #11. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -35,7 +35,7 @@
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
 | 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
-| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12; preview fix awaiting signed checks |
+| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12; signed #13 verified, emulator and phone checks pending |
 | 6B | Basic speed and freeze frame | Follows 6A |
 | 6C | Bounded reverse | Follows 6B |
 | 6D | Transitions and cut changes | Follows 6C |
@@ -338,3 +338,8 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - Prepared #11 → #12 emulator checks. Local FFmpeg controls passed four asymmetric patterns and negative controls, simulated player-region extraction and frame indices 0, 191, 192 and 383 in a generated square MP4. Android pixel checks and [physical RMX3834 tests](PHONE-ONLY.md#test-stage-6a--framing) pending.
 - [First framing run](https://github.com/Skyspeedy/FossEdit/actions/runs/52863210706), harness `b51214e4e10cae2e20382a107f9e460757edc699`: installation, saved Redo, Find, cancel and rotation controls passed. The app was running and the audio peaks were visible. The test stopped before sampling any picture: the windows-only report did not confirm focus. Check the full window manager focus line and the active UI root package before sampling. No app rebuild.
 - **Skip #12.** [Android 15 pixel test](https://github.com/Skyspeedy/FossEdit/actions/runs/52864507100), harness `25545f4e78061654f9f00bffae78e9cf5cb63e3e`, confirmed focus. The rotated picture filled only the central 31% × 32% of the intended portrait canvas. The default inner source fit followed by the shader fit predicts 63 × 113 in a 201 × 357 preview, matching the observed bounds. Use the edited surface directly for framed playback and restore the normal source fit when unframed. The run stopped before export. Retest with the same chart and independent pixel checks.
+
+### Stage 6A build #13 — 2026-12-31
+
+- Local API 36 resource and Kotlin/Compose compile passed. Synthetic controls detected the extra inner fit for portrait and square output and accepted the full surface. [Manual signed build](https://github.com/Skyspeedy/FossEdit/actions/runs/52866435520) passed on the standard runner at `e13c63ea775bb79ff1717e26cc570de8e7b012d1`. [Download #13](https://github.com/Skyspeedy/FossEdit/actions/runs/52866435520/artifacts/18287894174) (expires 2027-01-14 00:01 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52866435520/artifacts/18289067797): 98 passed, 0 failures or ignored. Lint: 0 errors, 44 warnings, 2 hints.
+- Independently verified the six-file distribution, licenses, source, APK checksum, ZIP, pinned v2/v3 signer, `org.fossedit.app.debug` version **20013**, permissions, private service and types, private provider and all backup/transfer exclusions. APK **15,641,008 bytes**, SHA-256 `dbb712e9b3e4509b2d6d8ff3aa0970d39f6b3492a92a8e31152ab6abd218939f`. Android 15 #11 → #13 and [RMX3834 checks](PHONE-ONLY.md#test-stage-6a--framing) pending.

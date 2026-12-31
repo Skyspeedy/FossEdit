@@ -33,6 +33,7 @@
 
 ## Android 15 update check
 
+- Reviewed the #13 APK digest and run pin, #11 → #13 framing selection, public results and phone-test links. Reuse the same chart, sampling checks and manual runner. The upload contains only this test selection and documentation.
 - Reviewed the 6A focus guard: check the active UI root and the sole focused window against the exact test package. Inspect Android window state only in memory. Diagnostics expose a boolean and numeric test layout bounds only. Same signed pair and manual workflow.
 - Framing suite: reviewed #11 → #12 pins, synthetic colour chart, stage choice, pixel tests, fixed diagnostics and test links. Only on the disposable Actions emulator, with FossEdit focused, sample the preview using an in-memory display capture piped to FFmpeg. Keep images in memory and generated files on the runner; print fixed test milestones and failing sample indices only. No signing, upload, new runner permissions or personal inputs.
 - Recovery suite: reviewed #10 → #11 pins, build and phone links, stage selection, cancellation, reboot, relinking, export checks and allowlisted diagnostics. Shared the synthetic long-chart generator with 5B. On the disposable emulator only, check for unfinished files, confirm one UUID-named protected file outside cache and compare its digest in memory. Report pass/fail, fixed labels and error categories. No footage, private files, device filenames, project data or device logs are uploaded. Same standard runner and read-only workflow permissions, no signing.
