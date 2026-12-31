@@ -36,6 +36,7 @@ BUILDS = [
     (19, '6C', 52897099729, '76fcbb610d41e4e34981b32bf7bbe43f92cb8a794bd607cee39cc0779c7bf741'),
     (21, '6C', 52905590645, '2313f9d93d0c5ee9dffa482a97a2275f75046fd3c421bfa8be0aa3bf692ebd0c'),
     (22, '6D', 52912158589, '8a2952bdbb62f229d921229c8f5dbc8e57773674a5177aa3390a7fb11cc3ac61'),
+    (23, '6D', 52938900889, '7d90d0aeb720744998e7e1ede5c79de67fa07015dadd99523f854e77ecdb10bb'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -234,6 +235,9 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                     continue
                 text = node.get('text', '')
                 for label, regex in [('playhead ms', r'0:(\d\d)\.(\d{3}) / 0:\d\d\.\d{3}'),
+                                     ('roll ms', r'Roll cut 1 / 2 · 0:(\d\d)\.(\d{3})'),
+                                     ('move', r'Move clip ([12]) to position ([12])'),
+                                     ('history', r'Applied: ([0-5]) · Redo: ([0-5]) · Limit: 50'),
                                      ('selection', r'Clip ([1-3]) of ([1-3])'),
                                      ('dip ms', r'[12] / [23] · Dip to (?:white|black) · (?:Shortened to )?0:0([0-4])\.(\d00).*'),
                                      ('inactive', r'[12] / [23] · Dip to (?:white|black) · Inactive · .*')]:
@@ -709,7 +713,7 @@ def main():
     # Build #20 produced no APK. Select by run number, never by position in the pin list.
     numbers = {'timeline': (1, 2, 3, 4), 'storage': (4, 5), 'proxies': (5, 6), 'quality': (6, 8),
                'background': (8, 10), 'recovery': (10, 11), 'framing': (11, 16),
-               'timing': (16, 18), 'reverse': (18, 21), 'transitions': (21, 22)}[suite]
+               'timing': (16, 18), 'reverse': (18, 21), 'transitions': (21, 23)}[suite]
     builds = [build for build in BUILDS if build[0] in numbers]
     if tuple(build[0] for build in builds) != numbers:
         sys.exit('Test build pair not yet pinned')

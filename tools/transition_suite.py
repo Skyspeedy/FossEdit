@@ -238,12 +238,13 @@ BLACK = r'1 / 2 · Dip to black · 0:04\.000'
 SHORT = r'1 / 2 · Dip to black · Shortened to 0:0[0-3]\.\d00 from 0:04\.000'
 
 
-def hold_drag(x, y, end, held, moved):
+def hold_drag(x, y, end, held, moved, *, cancel=False):
     # Android's draganddrop may cross touch slop before Compose handles the long press.
     # Check both UI states with the finger still down, then independently check the commit.
     if not 0 < x < end < 1080 or not 0 < y < 2340 or not editor_focused():
         raise RuntimeError('Unexpected test drag path')
     current = x
+    release = 'CANCEL'
     shell('input', 'motionevent', 'DOWN', x, y)
     try:
         locate(held, timeout=8)
@@ -253,15 +254,29 @@ def hold_drag(x, y, end, held, moved):
             shell('input', 'motionevent', 'MOVE', current, y)
         locate(moved, timeout=8)
         print('PASS: editor displayed the expected drag draft')
+        if not cancel:
+            release = 'UP'
     finally:
-        shell('input', 'motionevent', 'UP', current, y)
+        shell('input', 'motionevent', release, current, y)
 
 
 def check_gestures():
-    rows = locate(CUT, snapshot=True)
-    l, t, r, b = bounds(rows, CUT, description=True)
-    x, y = (l + r) // 2, (t + b) // 2
-    hold_drag(x, y, x + 135, r'Roll cut 1 / 2 · 0:06\.000', SHORT)
+    def roll(cancel):
+        rows = locate(CUT, snapshot=True)
+        l, t, r, b = bounds(rows, CUT, description=True)
+        x, y = (l + r) // 2, (t + b) // 2
+        hold_drag(x, y, x + 135, r'Roll cut 1 / 2 · 0:06\.000', SHORT, cancel=cancel)
+
+    roll(cancel=True)
+    locate(BLACK)
+    locate(r'0:03\.500 / 0:12\.000')
+    locate('Audio peaks near the playhead')
+    tap('History')
+    locate('Applied: 3 · Redo: 1 · Limit: 50')
+    locate('4 · Transition · Can redo')
+    tap('Close')
+    print('PASS: interrupted junction drag restored preview, dip and Redo branch')
+    roll(cancel=False)
     locate(SHORT)
     locate(r'0:0[89]\.\d{3} / 0:12\.000')
     tap('Undo')
