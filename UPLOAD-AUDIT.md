@@ -36,6 +36,7 @@
 
 ## Android 15 update check
 
+- Reviewed #16 run and digest, #11 → #16 selection, build evidence, phone link and two additional assertions for the saved position and ready waveform after export. Only the existing synthetic chart, disposable emulator and fixed test milestones are used. Same manual workflow and read-only permissions.
 - Reviewed the #15 pin and #11 → #15 selection, build evidence, phone instructions and additional checks for a return to Play and correct first-piece pixels after replay. Only the existing disposable emulator uses the generated chart and in-memory display samples. No added permissions, secrets or artifact uploads.
 - Reviewed #14 digest and run pin, #11 → #14 test selection, build evidence and phone notes. Failure diagnostics also report numeric source lines for a fixed list of rendering classes from the disposable emulator. No raw logs, media or private data.
 - Reviewed the #13 APK digest and run pin, #11 → #13 framing selection, public results and phone-test links. Reuse the same chart, sampling checks and manual runner. The upload contains only this test selection and documentation.

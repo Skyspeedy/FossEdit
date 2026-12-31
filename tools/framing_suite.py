@@ -196,7 +196,10 @@ def check_framing(root, previous, number):
     locate('MP4 picture: 720 × 720')
     tap('Close')
     verify_output(root, known, ['fitted', 'landscape'])
-    # A final playhead alone did not prove the player actually finished in build 14.
+    # Export recreates the player. Require a ready preview at the same saved boundary before replay.
+    locate('Audio peaks near the playhead')
+    locate(r'0:16\.000 / 0:16\.000')
+    print('PASS: rebuilt the preview at the saved timeline end after export')
     tap('Play')
     tap('Pause')
     locate(r'0:0[0-7]\.\d{3} / 0:16\.000')

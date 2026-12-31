@@ -35,7 +35,7 @@
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
 | 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
-| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#15; picture and MP4 checks passed on #15, post-export replay fix pending |
+| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#15; signed #16 verified; post-export replay retest and phone checks pending |
 | 6B | Basic speed and freeze frame | Follows 6A |
 | 6C | Bounded reverse | Follows 6B |
 | 6D | Transitions and cut changes | Follows 6C |
@@ -359,3 +359,8 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 - Verified the six distribution files, licenses, source pointer, ZIP, checksum, single pinned v2/v3 signer, package and version **20015**, permissions, private provider and service, service types and all backup/transfer exclusions. APK **15,641,008 bytes**, SHA-256 `38c3fe301f474cd227d8ef4396a38231d2b982e8079e88bdd0b7c23cbab769ac`. The #11 → #15 emulator test additionally requires Play to return and replay to restore the first piece's framing. [RMX3834 checklist](PHONE-ONLY.md#test-stage-6a--framing) pending.
 - **Skip #15.** [Android 15 #11 → #15](https://github.com/Skyspeedy/FossEdit/actions/runs/52874593618), harness `620c4de159a656d10f6b5f1f5a39abc6469ee9de`: update, Redo, restart, rotation, crop, square, background, fit and fill passed. Proxy playback changed framing across the joined cut, returned to Play, and showed the expected last picture. Both MP4s passed size, duration, orientation, first/last colours per cut, 192/384-frame decoding and AAC checks. After export at the end, tapping Play did not produce a visible Pause. The test stopped before sampling replay or rechecking the source hash.
 - Export rebuilds the player. Media3 1.11.2 `MediaPeriodQueue` clamps a restored end position to duration minus one microsecond; `ExoPlayerImplInternal` requires reaching duration to report ended. Check the editor's saved end position too when starting playback, including after proxy verification. Pause at completion so a later seek does not start playing by itself.
+
+### Stage 6A build #16 — 2026-12-31
+
+- Local API 36 resources and Kotlin/Compose compile passed. [Manual build](https://github.com/Skyspeedy/FossEdit/actions/runs/52877795939) passed at `64cfdd9c2d169e88c0e54b6f7ad5baeedcb54824`. [Download #16](https://github.com/Skyspeedy/FossEdit/actions/runs/52877795939/artifacts/18294445268) (expires 2027-01-14 01:24 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52877795939/artifacts/18293951463): 100 tests passed, 0 failures or ignored. Lint: 0 errors, 44 warnings and 2 hints.
+- Independently checked six distribution files, licenses, source pointer, ZIP, checksum, single pinned v2/v3 signer, package and **20016**, permissions, private service and provider, service types and backup/transfer exclusions. APK **15,641,008 bytes**, SHA-256 `e9f94476cb39100b201d473ecdad8bfd8891322c9e41d06c3683469eee5c5b99`. The #11 → #16 emulator check requires the rebuilt preview at the saved end before testing Play, Pause, first-piece pixels and the original digest. [RMX3834 checklist](PHONE-ONLY.md#test-stage-6a--framing) pending.
