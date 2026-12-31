@@ -66,7 +66,8 @@ class PreviewTiles(private val context: Context) {
                 require(opts.outWidth in 1..192 && opts.outHeight in 1..192)
                 BitmapFactory.decodeByteArray(tile.jpeg, 0, tile.jpeg.size)
             }
-            TileImage(bitmap, tile.peaks)
+            // Disk tiles use source time, including when the same source interval plays both ways.
+            TileImage(bitmap, if (slice.span.reversed) tile.peaks.reversedArray() else tile.peaks)
         }
     }
 

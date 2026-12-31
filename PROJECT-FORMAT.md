@@ -61,6 +61,12 @@ The editor and one active foreground task share the same in-memory project and c
 - **`FEDL` v3** permits up to three replacement clips for a single `timeline.freeze` change: optional prefix, hold, optional suffix. Resizing a hold and `timeline.speed` replace one clip. v1/v2 readers still enforce two replacement references. Undo and Redo reference the same immutable records.
 - **`FEBA` v3** uses the same new piece fields and replacement count bound. Older archives retain their original field ordering and defaults. See [timing tests](app/src/test/java/org/fossedit/app/TimingTest.kt) and the independent migration fixtures below.
 
+## Stage 6C reverse
+
+- **`FEIX` v7** and **`FEDL` v4** retain the earlier index and delta fields. `timeline.reverse` replaces the affected clip and is undoable. As before, existing immutable clips and deltas can stay at older versions when the index advances. Preparing playback, checking or clearing the reverse cache does not edit the project.
+- **`FECL` and `FEBA` v4** append a single direction byte to every v3 piece after the hold length. Zero is forward, one is reversed. Older versions read as forward. Reject any other value. A reversed piece must be moving, at most 30,000 source milliseconds, with even source dimensions of at least 16 and at most 2,073,600 pixels per picture. Codec and sample-count checks happen when preparing it. No generated reverse file, checksum or location goes into a saved project or backup.
+- Keep `[from, until)` ascending. Reverse starts at the high boundary and ends at the low one. Trim Start changes `until`, End changes `from`. Split, freeze, snap marks and rolling cuts use the same direction-aware boundaries. Handle times count in source milliseconds, and playhead time still increases. Join preserves separate pieces across gaps, directions, limits or differently rounded speeds. See [reverse tests](app/src/test/java/org/fossedit/app/ReverseTest.kt).
+
 ## Future update gate
 
 1. Keep the frozen fixtures in [ProjectStoreTest.kt](app/src/test/java/org/fossedit/app/ProjectStoreTest.kt). Add a fixture for every distributed schema and test old projects with edits and redo, missing files, interruption and a second reopen after saving. Do not regenerate old fixtures with the new writer.

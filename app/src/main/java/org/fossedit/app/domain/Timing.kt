@@ -19,13 +19,15 @@ enum class Speed(val source: Int, val played: Int) {
 
 /** Half-open source interval. A freeze points to one source millisecond, never a stored picture. */
 data class Span(val media: VideoInfo, val fromMs: Long = 0, val untilMs: Long = media.durationMs,
-                val framing: Framing = Framing(), val speed: Speed = Speed.NORMAL, val holdMs: Long = 0) {
+                val framing: Framing = Framing(), val speed: Speed = Speed.NORMAL, val holdMs: Long = 0,
+                val reversed: Boolean = false) {
     val frozen get() = holdMs != 0L
     val hasAudio get() = !frozen && media.hasAudio
     val sourceLengthMs get() = untilMs - fromMs
 
     init {
         require(fromMs >= 0 && fromMs < untilMs && untilMs <= media.durationMs)
+        if (reversed) require(canReverse())
         if (frozen) require(holdMs in MIN_HOLD..MAX_HOLD && speed == Speed.NORMAL && sourceLengthMs == 1L && media.canFreeze())
     }
 
@@ -43,27 +45,38 @@ data class Span(val media: VideoInfo, val fromMs: Long = 0, val untilMs: Long = 
         else -> speed.timelineDelta(playerMs.coerceAtLeast(0L))
     }
 
-    fun frameMs(localMs: Long) = if (frozen) fromMs else fromMs + playerMs(localMs).coerceAtMost(sourceLengthMs - 1)
+    fun canReverse() = !frozen && sourceLengthMs <= MAX_REVERSE_MS && media.width >= 16 && media.height >= 16 &&
+        media.width % 2 == 0 && media.height % 2 == 0 && media.width.toLong() * media.height <= MAX_STILL_PIXELS
+
+    // Source boundaries stay ascending on disk. The left edge in played time can be the high boundary.
+    val startSource get() = if (reversed) untilMs else fromMs
+    val endSource get() = if (reversed) fromMs else untilMs
+    val direction get() = if (reversed) -1 else 1
+    fun boundaryMs(localMs: Long) = if (frozen) fromMs else startSource + direction * playerMs(localMs)
+    fun frameMs(localMs: Long) = (boundaryMs(localMs) - if (reversed) 1 else 0).coerceIn(fromMs, untilMs - 1)
+    fun withStart(at: Long) = if (reversed) copy(untilMs = at) else copy(fromMs = at)
+    fun withEnd(at: Long) = if (reversed) copy(fromMs = at) else copy(untilMs = at)
 
     fun splitAt(ms: Long): Pair<Span, Span> {
         require(ms in 1 until lengthMs)
         if (frozen) return copy(holdMs = ms) to copy(holdMs = holdMs - ms)
-        val point = fromMs + playerMs(ms)
-        return copy(untilMs = point) to copy(fromMs = point)
+        val point = boundaryMs(ms)
+        return withEnd(point) to withStart(point)
     }
 
     fun merge(next: Span): Span? {
-        if (media != next.media || framing != next.framing || speed != next.speed) return null
+        if (media != next.media || framing != next.framing || speed != next.speed || reversed != next.reversed) return null
         if (frozen || next.frozen) return if (frozen && next.frozen && fromMs == next.fromMs && holdMs + next.holdMs <= MAX_HOLD)
             copy(holdMs = holdMs + next.holdMs) else null
-        if (untilMs != next.fromMs) return null
+        if (endSource != next.startSource || reversed && sourceLengthMs + next.sourceLengthMs > MAX_REVERSE_MS) return null
         // Two independently rounded odd-length 2× pieces must not lose a millisecond on join.
-        return copy(untilMs = next.untilMs).takeIf { it.lengthMs == lengthMs + next.lengthMs }
+        return withEnd(next.endSource).takeIf { it.lengthMs == lengthMs + next.lengthMs }
     }
 
     companion object {
         const val MIN_HOLD = 100L
         const val MAX_HOLD = 30_000L
+        const val MAX_REVERSE_MS = 30_000L
     }
 }
 
@@ -74,12 +87,17 @@ fun VideoInfo.canFreeze() = width.toLong() * height <= MAX_STILL_PIXELS
 /** Select in presentation order, even when decoded samples arrive out of order. Never snap across a trim. */
 internal fun Span.freezeSampleMs(requestMs: Long, timesUs: Sequence<Long>): Long? {
     require(requestMs in fromMs until untilMs)
-    val target = requestMs * 1000
+    // Reverse frameMs is the millisecond immediately before the exclusive boundary.
+    // A sample beginning within that millisecond (e.g. 41,667 us) is already on screen.
+    val target = requestMs * 1000 + if (reversed) 999 else 0
     var selected: Long? = null
     for (time in timesUs) {
         if (time < fromMs * 1000 || time >= untilMs * 1000) continue
         val old = selected
-        if (old == null || abs(time - target) < abs(old - target) ||
+        // In reverse a sample remains visible up to the next presentation timestamp.
+        if (reversed) {
+            if (old == null || time <= target && (old > target || time > old) || old > target && time < old) selected = time
+        } else if (old == null || abs(time - target) < abs(old - target) ||
             (abs(time - target) == abs(old - target) && time < old)) selected = time
         if (time == target) break
     }
@@ -91,7 +109,7 @@ internal fun Clip.replacePiece(index: Int, span: Span): Clip = if (spans[index] 
 
 /** Select the changed piece even on Redo after reopening a project. The delta contains both clocks. */
 internal fun Change.timeAnchor(previousMs: Long, next: Timeline, undo: Boolean): Long? {
-    if (action != "timeline.speed" && action != "timeline.freeze") return null
+    if (action != "timeline.speed" && action != "timeline.freeze" && action != "timeline.reverse") return null
     val original = before.singleOrNull() ?: return null
     if (from != to || from !in next.clips.indices) return null
     val start = next.startMs(from)
@@ -120,9 +138,9 @@ internal fun Clip.freeze(action: EditorAction.FreezeFrame): List<Clip> {
     if (piece.frozen) return listOf(replacePiece(action.piece, piece.copy(holdMs = action.durationMs)))
     // Keep the chosen frame independent from the exact point where moving footage resumes.
     val at = action.frameMs
-    val cut = piece.fromMs + piece.playerMs(action.localMs)
-    val left = spans.take(action.piece) + listOfNotNull(if (cut > piece.fromMs) piece.copy(untilMs = cut) else null)
-    val right = listOfNotNull(if (cut < piece.untilMs) piece.copy(fromMs = cut) else null) + spans.drop(action.piece + 1)
+    val cut = piece.boundaryMs(action.localMs)
+    val left = spans.take(action.piece) + listOfNotNull(if (cut != piece.startSource) piece.withEnd(cut) else null)
+    val right = listOfNotNull(if (cut != piece.endSource) piece.withStart(cut) else null) + spans.drop(action.piece + 1)
     return buildList {
         if (left.isNotEmpty()) add(Clip(left))
         add(Clip(listOf(Span(piece.media, at, at + 1, piece.framing, holdMs = action.durationMs))))
@@ -132,9 +150,10 @@ internal fun Clip.freeze(action: EditorAction.FreezeFrame): List<Clip> {
 
 internal fun DataOutputStream.writePiece(span: Span) {
     writeLong(span.fromMs); writeLong(span.untilMs); writeFraming(span.framing)
-    writeUTF(span.speed.name); writeLong(span.holdMs)
+    writeUTF(span.speed.name); writeLong(span.holdMs); writeBoolean(span.reversed)
 }
 
 internal fun DataInputStream.readPiece(media: VideoInfo, version: Int) = Span(media, readLong(), readLong(),
     if (version >= 2) readFraming() else Framing(),
-    if (version >= 3) Speed.valueOf(readUTF()) else Speed.NORMAL, if (version >= 3) readLong() else 0L)
+    if (version >= 3) Speed.valueOf(readUTF()) else Speed.NORMAL, if (version >= 3) readLong() else 0L,
+    version >= 4 && readUnsignedByte().also { require(it <= 1) } == 1)

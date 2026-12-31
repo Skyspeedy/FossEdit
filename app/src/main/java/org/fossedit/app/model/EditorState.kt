@@ -37,6 +37,7 @@ enum class TaskStep {
     OPENING, WRITING_EDIT, CHECKING_LINKS, RETRY_ENCODER, COPYING, BACKING_UP, RESTORING, DELETING,
     PROXY_SCAN, PROXY_BUILD, PROXY_CHECK, PROXY_RETRY,
     RECOVERY_BUILD, RECOVERY_CHECK,
+    REVERSE_CHECK, REVERSE_AUDIO, REVERSE_VIDEO,
 }
 
 data class TaskProgress(
@@ -58,6 +59,7 @@ enum class Problem {
     BACKUP, RESTORE, COPY, RELINK, CACHE_CHANGED, DELETE_PROJECT, BACKUP_CLEANUP, PRIVATE_COPY,
     PROXY_BUILD, PROXY_LIMIT, PROXY_CHECK, PROXY_LOST, CACHE_CLEANUP,
     OUTPUT_SETTINGS, HDR_VIDEO, FRAMING_PREVIEW, TIMING_PREVIEW,
+    REVERSE_LIMIT, REVERSE_FORMAT, REVERSE_CHANGED, REVERSE_CHECK,
     BACKGROUND_START, TASK_TIMEOUT, TASK_INTERRUPTED, TASK_RECEIPT,
     RECOVERY, RECOVERY_ORIGINAL, RECOVERY_CHANGED, RECOVERY_WARNING, RECOVERY_CLEANUP,
 }
@@ -101,6 +103,7 @@ data class EditorState(
     val playing: Boolean = false,
     val positionMs: Long = 0,
     val previewReady: Boolean = false,
+    val reversePending: Boolean = false,
     val message: UserMessage? = null,
 ) {
     val selected get() = project?.clips?.firstOrNull { it.id == selectedId }

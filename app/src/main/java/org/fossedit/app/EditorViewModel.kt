@@ -48,6 +48,8 @@ import org.fossedit.app.domain.PreviewStatus
 import org.fossedit.app.domain.RecoveryCopy
 import org.fossedit.app.domain.RecoveryQuality
 import org.fossedit.app.domain.RecoverySession
+import org.fossedit.app.domain.ReverseInputs
+import org.fossedit.app.domain.Timeline
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.Usage
 import org.fossedit.app.domain.WorkKind
@@ -58,6 +60,8 @@ import org.fossedit.app.domain.timeAnchor
 import org.fossedit.app.domain.recoveryFor
 import org.fossedit.app.domain.recoverySelection
 import org.fossedit.app.domain.retainProxies
+import org.fossedit.app.domain.reverseRanges
+import org.fossedit.app.domain.withRecovery
 import org.fossedit.app.media.MediaPlan
 import org.fossedit.app.media.Mp4Exporter
 import org.fossedit.app.media.ProjectLibrary
@@ -68,6 +72,7 @@ import org.fossedit.app.media.StillFrames
 import org.fossedit.app.media.PreviewEngine
 import org.fossedit.app.media.ProxyBuilder
 import org.fossedit.app.media.RecoveryTransfers
+import org.fossedit.app.media.ReverseBuilder
 import org.fossedit.app.media.editingCache
 import org.fossedit.app.media.outputCatalog
 import org.fossedit.app.media.VideoInspector
@@ -88,6 +93,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val transfers = ProjectTransfers(application, library)
     private val exporter = Mp4Exporter(application)
     private val proxyBuilder = ProxyBuilder(application, exporter)
+    private val reverseBuilder = ReverseBuilder(application)
+    private var reverseInputs: ReverseInputs = emptyMap()
     private val recovery = RecoveryTransfers(application, library, proxyBuilder)
     private var playAfterCheck = false
     private var pausingProxy = false
@@ -168,6 +175,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                             useOriginals()
                             mutableState.update { it.copy(message = UserMessage(problem = Problem.PROXY_LOST,
                                 code = error.errorCode.toString())) }
+                        } else if (state.value.playback?.hasReverse == true) {
+                            invalidateReverse()
+                            preparePreview()
+                            report(Problem.REVERSE_CHECK)
                         } else {
                             val problem = if (timedPipeline) Problem.TIMING_PREVIEW else if (framedPipeline) Problem.FRAMING_PREVIEW else Problem.PREVIEW
                             mutableState.update { it.copy(previewReady = false,
@@ -196,7 +207,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             val cleaned = exporter.cleanInterrupted() or withContext(Dispatchers.IO) {
-                library.cleanInterrupted() or editingCache(application).proxies.cleanInterrupted()
+                library.cleanInterrupted() or editingCache(application).proxies.cleanInterrupted() or reverseBuilder.cleanInterrupted()
             }
             val unfinished = withContext(Dispatchers.IO) {
                 val pending = receipt.getBoolean("active", false)
@@ -290,6 +301,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 changePreview(current.preview.copy(options = action.options, fallback = false))
             }
             EditorAction.MeasurePreview -> changePreview(current.preview.copy(probe = null, limited = false, fallback = false), true)
+            EditorAction.PrepareReverse -> {
+                val project = current.project ?: return
+                if (!project.timeline.hasReverse || current.unavailable.isNotEmpty()) return
+                runTask(TaskStep.REVERSE_CHECK, kind = longTask) { control ->
+                    prepareReverse(current, project, control)
+                    null
+                }
+            }
             is EditorAction.BuildProxies -> {
                 val project = current.project ?: return
                 if (current.recovered != null) { report(Problem.RECOVERY_ORIGINAL); return }
@@ -373,6 +392,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             is EditorAction.OpenProject -> runTask(TaskStep.OPENING) {
                 val project = withContext(Dispatchers.IO) { library.open(action.id) }
                 val missing = checkSources(project)
+                reverseInputs = emptyMap()
                 mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false, output = OutputSettings()) }
                 load(project, missing, 0)
                 rememberUse("project.${project.id}")
@@ -393,6 +413,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 if (!clean) UserMessage(problem = Problem.DELETE_PROJECT) else null
             }
             is EditorAction.FreeSpace -> runTask(TaskStep.CLEANING, false) {
+                if (reverseInputs.isNotEmpty()) invalidateReverse()
                 if (current.proxies.isNotEmpty()) stopForSourceChange()
                 mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false) }
                 val cleared = withContext(Dispatchers.IO) {
@@ -414,6 +435,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             EditorAction.CheckSources -> runTask(TaskStep.CHECKING_LINKS, kind = longTask) {
                 val project = requireNotNull(current.project)
                 val missing = checkSources(project)
+                if (reverseInputs.isNotEmpty()) invalidateReverse()
                 if (current.proxies.isNotEmpty() && !withContext(Dispatchers.IO) { proxyBuilder.usable(current.proxies) }) {
                     mutableState.update { it.copy(proxies = emptyMap()) }
                     load(project, missing, current.positionMs)
@@ -479,8 +501,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             EditorAction.CancelTrim -> if (current.trimming) preparePreview()
             is EditorAction.SetPreviewPlaying -> {
                 if (!current.previewReady) return
-                if (action.playing && current.proxies.isNotEmpty()) {
-                    verifyProxyPlayback(play = true)
+                if (action.playing && (current.proxies.isNotEmpty() || current.playback?.hasReverse == true)) {
+                    verifyPlayback(play = true)
                     return
                 }
                 if (action.playing) startPreview() else {
@@ -519,11 +541,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                             load(project, missing, current.positionMs)
                             return@runTask UserMessage(problem = Problem.RECOVERY_CHANGED)
                         }
-                        try { withContext(Dispatchers.IO) { recovery.verify(project, active.copies, ::updateProgress) } }
-                        catch (failure: MediaFailure) {
-                            load(project, missing, current.positionMs)
-                            throw failure
-                        }
+                        verifyRecovery(current, project, missing)
                     } else if (missing.isNotEmpty()) {
                         load(project, missing, current.positionMs)
                         return@runTask null
@@ -538,7 +556,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     needsPrepare = true
                     player.stop()
                     player.clearMediaItems()
-                    exporter.export(active?.media ?: project.timeline, action.settings, control, ::updateProgress, active)
+                    val timeline = active?.media ?: project.timeline
+                    val checked = verifyReverse(timeline, control)
+                    exporter.export(timeline, action.settings, control, ::updateProgress, active, checked)
                 }
             }
             EditorAction.CancelTask -> cancelTask(hidden = false)
@@ -576,25 +596,77 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         player.play()
     }
 
-    private fun verifyProxyPlayback(play: Boolean) {
+    private fun verifyPlayback(play: Boolean) {
         val current = state.value
         val project = current.project ?: return
-        runTask(TaskStep.CHECKING_LINKS) {
+        runTask(TaskStep.CHECKING_LINKS) { control ->
             val missing = checkSources(project)
-            if (missing.isNotEmpty()) {
+            if (missing != current.recovered?.missing.orEmpty()) {
                 load(project, missing, current.positionMs)
-            } else if (!withContext(Dispatchers.IO) {
+                return@runTask if (current.recovered != null) UserMessage(problem = Problem.RECOVERY_CHANGED) else null
+            }
+            if (current.proxies.isNotEmpty() && !withContext(Dispatchers.IO) {
                 if (play) proxyBuilder.usable(current.proxies)
                 else proxyBuilder.matchesOriginals(current.proxies, ::updateProgress)
             }) {
                 useOriginals()
                 return@runTask UserMessage(problem = Problem.PROXY_LOST)
-            } else playAfterCheck = play
+            }
+            verifyRecovery(current, project, missing)
+            verifyReverse(requireNotNull(current.playback), control)
+            playAfterCheck = play
             null
         }
     }
 
+    private fun invalidateReverse() {
+        stopForSourceChange()
+        reverseInputs = emptyMap()
+    }
+
+    private suspend fun verifyRecovery(current: EditorState, project: Project, missing: Set<LocalContentUri>) {
+        val active = current.recovered ?: return
+        try { withContext(Dispatchers.IO) { recovery.verify(project, active.copies, ::updateProgress) } }
+        catch (failure: MediaFailure) {
+            load(project, missing, current.positionMs)
+            throw failure
+        }
+    }
+
+    private suspend fun verifyReverse(timeline: Timeline, control: TaskControl): ReverseInputs {
+        if (!timeline.hasReverse) return emptyMap()
+        val expected = reverseInputs
+        return try {
+            withContext(Dispatchers.IO) { reverseBuilder.resolve(timeline, control, ::updateProgress, expected) }
+        } catch (e: MediaFailure) {
+            invalidateReverse()
+            throw e
+        }
+    }
+
+    /** Complete and verify every required range before publishing a new direction to history. */
+    private suspend fun prepareReverse(current: EditorState, next: Project, control: TaskControl) {
+        val old = requireNotNull(current.project)
+        val copies = current.recovered?.copies.orEmpty()
+        val timeline = next.timeline.withRecovery(copies)
+        suspend fun verifySources() {
+            val missing = checkSources(old)
+            if (missing != current.recovered?.missing.orEmpty()) {
+                load(old, missing, current.positionMs)
+                throw MediaFailure(if (copies.isEmpty()) Problem.REVERSE_CHANGED else Problem.RECOVERY_CHANGED)
+            }
+            verifyRecovery(current, old, missing)
+        }
+        invalidateReverse()
+        verifySources()
+        val resolved = withContext(Dispatchers.IO) { reverseBuilder.resolve(timeline, control, ::updateProgress) }
+        verifySources()
+        control.beginCommit()
+        reverseInputs = resolved
+    }
+
     private fun closeProject() {
+        reverseInputs = emptyMap()
         probe?.cancel()
         player.pause()
         player.stop()
@@ -603,7 +675,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         trimPiece = null
         mutableState.update { it.copy(project = null, unavailable = emptySet(), recovered = null, selectedId = null,
             proxies = emptyMap(), proxiesPaused = false, output = OutputSettings(),
-            positionMs = 0, playing = false, previewReady = false, trimming = false) }
+            positionMs = 0, playing = false, previewReady = false, trimming = false, reversePending = false) }
     }
 
     private suspend fun transfer(current: EditorState, action: EditorAction, control: TaskControl) {
@@ -612,7 +684,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
         if (!synced) report(Problem.PROJECT_SYNC)
         registerProject(project)
-        if (action is EditorAction.Relink) mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false) }
+        if (action is EditorAction.Relink) {
+            reverseInputs = emptyMap()
+            mutableState.update { it.copy(proxies = emptyMap(), proxiesPaused = false) }
+        }
         val time = when (action) {
             is EditorAction.ImportVideo -> current.project?.timeline?.durationMs ?: 0L
             is EditorAction.Relink -> current.positionMs
@@ -648,9 +723,15 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private fun applyEdit(action: EditorAction.Edit, current: EditorState) {
         val old = current.project ?: return
         if (current.trimming) needsPrepare = true
-        runTask(TaskStep.WRITING_EDIT, false) {
+        val reverse = action is EditorAction.SetReverse && action.reversed
+        runTask(if (reverse) TaskStep.REVERSE_CHECK else TaskStep.WRITING_EDIT, reverse,
+            kind = WorkKind.forAction(action, current)) { control ->
             val next = old.edit(action)
             if (next === old) return@runTask null
+            if (reverse) {
+                prepareReverse(current, next, control)
+                updateProgress(TaskProgress(TaskStep.WRITING_EDIT, cancellable = false))
+            }
             save(old, next)
             if (old.clips == next.clips && old.style == next.style) {
                 mutableState.update { it.copy(project = next) }
@@ -683,6 +764,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             project.recoverySelection(missing)?.takeIf { previous.toSet().containsAll(it) }
                 ?.let { RecoverySession(it, project.timeline) }
         }
+        if (state.value.project?.id != project.id || missing.isNotEmpty() && active == null) reverseInputs = emptyMap()
         mutableState.update { it.copy(project = project, unavailable = if (active == null) missing else emptySet(),
             recovered = active, previewReady = false,
             output = if (it.project?.id == project.id) it.output else OutputSettings(),
@@ -782,7 +864,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val clip = current.selected ?: return
         if (clip.id != action.id || current.unavailable.isNotEmpty()) return
         val span = if (action.edge == Edge.START) clip.first else clip.last
-        val time = (action.sourceMs - if (action.edge == Edge.END) 1 else 0).coerceIn(0, span.media.durationMs - 1)
+        val high = (action.edge == Edge.END) != span.reversed
+        val time = (action.sourceMs - if (high) 1 else 0).coerceIn(0, span.media.durationMs - 1)
         val project = current.project ?: return
         val first = project.timeline.position(project.timeline.startMs(project.index(clip.id))).index
         previewFrame(if (action.edge == Edge.START) first else first + clip.spans.lastIndex, time)
@@ -841,7 +924,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         visible = true
         if (state.value.background) mutableState.update { it.copy(notifications = TaskService.visibleNotices(getApplication())) }
         if (needsPrepare && state.value.task == null) {
-            if (state.value.proxies.isNotEmpty()) verifyProxyPlayback(play = false) else preparePreview()
+            val current = state.value
+            if (!current.reversePending && current.unavailable.isEmpty() && (current.proxies.isNotEmpty() ||
+                current.playback?.hasReverse == true && reverseInputs.isNotEmpty())) verifyPlayback(play = false) else preparePreview()
         }
     }
 
@@ -849,13 +934,17 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         probe?.cancel()
         needsPrepare = false
         trimPiece = null
-        mutableState.update { it.copy(trimming = false, previewReady = false) }
+        mutableState.update { it.copy(trimming = false, previewReady = false, reversePending = false) }
         player.pause()
         player.stop()
         player.clearMediaItems()
         val current = state.value
         val timeline = current.playback ?: return
         if (timeline.spans.isEmpty() || current.unavailable.isNotEmpty() || !visible) return
+        if (timeline.hasReverse && !reverseInputs.keys.containsAll(timeline.reverseRanges)) {
+            mutableState.update { it.copy(reversePending = true) }
+            return
+        }
         val position = timeline.position(current.positionMs)
         try {
             val quality = current.preview.quality.remaining(timeline, current.proxies)
@@ -876,7 +965,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             // An empty global list enables the video graph. PieceRenderer supplies each cut's actual edits.
             if (framedPipeline || quality.side > 0) player.setVideoEffects(emptyList())
             val start = timeline.spans[position.index].playerMs(position.localMs)
-            player.setMediaItems(MediaPlan(timeline).preview(current.proxies, quality), position.index, start)
+            player.setMediaItems(MediaPlan(timeline, reverseInputs).preview(current.proxies, quality), position.index, start)
             frameStart = SystemClock.elapsedRealtime()
             player.prepare()
         } catch (_: Exception) {
@@ -975,11 +1064,15 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 taskControl = null
                 mutableState.update { it.copy(task = null, taskStartedMs = 0, background = false, notifications = false) }
                 if (!cleared && visible && needsPrepare) preparePreview()
-                if (!cleared && visible && playAfterCheck && state.value.message == null && player.mediaItemCount > 0) {
-                    startPreview()
-                }
+                val resume = !cleared && visible && playAfterCheck && state.value.message == null && player.mediaItemCount > 0
+                val checkReverse = pausingProxy && state.value.playback?.hasReverse == true
                 playAfterCheck = false
                 pausingProxy = false
+                // Pause-and-play cancels the proxy encoder. Its cancelled job has not verified
+                // the prepared reverse files against their sources, so check before starting.
+                if (resume) {
+                    if (checkReverse) verifyPlayback(play = true) else startPreview()
+                }
             }
         }
         taskJob = execution

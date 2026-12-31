@@ -81,6 +81,7 @@ sealed interface EditorAction {
     data object ClearUsage : EditorAction { override val name = "search.clear_usage" }
     data class SetPreview(val options: PreviewOptions) : EditorAction { override val name = "preview.options" }
     data object MeasurePreview : EditorAction { override val name = "preview.measure" }
+    data object PrepareReverse : EditorAction { override val name = "preview.reverse" }
     data class SelectClip(val id: String) : EditorAction { override val name = "timeline.select" }
     data class PreviewTrim(val id: String, val edge: Edge, val sourceMs: Long) : EditorAction {
         override val name = "timeline.preview_trim"
@@ -96,6 +97,10 @@ sealed interface EditorAction {
     }
 
     sealed interface Edit : EditorAction
+    data class SetReverse(val id: String, val piece: Int, val reversed: Boolean) : Edit {
+        init { require(piece >= 0) }
+        override val name = "timeline.reverse"
+    }
     data class SetSpeed(val id: String, val piece: Int, val speed: Speed) : Edit {
         init { require(piece >= 0) }
         override val name = "timeline.speed"

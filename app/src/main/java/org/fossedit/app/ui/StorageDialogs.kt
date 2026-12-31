@@ -119,7 +119,7 @@ internal fun StorageDialogs(state: EditorState, dispatch: (EditorAction) -> Unit
                     if (size != null) {
                         Text(stringResource(R.string.cache_total, Formatter.formatFileSize(context, size.total)))
                         Text(stringResource(R.string.cache_details, Formatter.formatFileSize(context, size.tiles),
-                            Formatter.formatFileSize(context, size.proxies)))
+                            Formatter.formatFileSize(context, size.proxies), Formatter.formatFileSize(context, size.reverse)))
                     }
                     Text(stringResource(R.string.free_hint))
                 }

@@ -18,16 +18,24 @@ data class Clip(val spans: List<Span>, val id: String = newId()) {
     val last get() = spans.last()
 
     fun range(edge: Edge): LongRange = when (edge) {
-        Edge.START -> if (first.frozen) first.fromMs..first.fromMs else 0L until first.untilMs
-        Edge.END -> if (last.frozen) last.untilMs..last.untilMs else (last.fromMs + 1)..last.media.durationMs
+        Edge.START -> when {
+            first.frozen -> first.fromMs..first.fromMs
+            first.reversed -> (first.fromMs + 1)..minOf(first.media.durationMs, first.fromMs + Span.MAX_REVERSE_MS)
+            else -> 0L until first.untilMs
+        }
+        Edge.END -> when {
+            last.frozen -> last.untilMs..last.untilMs
+            last.reversed -> maxOf(0L, last.untilMs - Span.MAX_REVERSE_MS) until last.untilMs
+            else -> (last.fromMs + 1)..last.media.durationMs
+        }
     }
 
     fun trim(edge: Edge, sourceMs: Long): Clip {
         require(sourceMs in range(edge))
         val pieces = spans.toMutableList()
         when (edge) {
-            Edge.START -> pieces[0] = first.copy(fromMs = sourceMs)
-            Edge.END -> pieces[pieces.lastIndex] = last.copy(untilMs = sourceMs)
+            Edge.START -> pieces[0] = first.withStart(sourceMs)
+            Edge.END -> pieces[pieces.lastIndex] = last.withEnd(sourceMs)
         }
         return if (pieces == spans) this else Clip(pieces)
     }
@@ -84,7 +92,8 @@ class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
     val durationMs = spans.fold(0L) { sum, span -> Math.addExact(sum, span.lengthMs) }
     val hasAudio = spans.any { it.hasAudio }
     val hasStills = spans.any { it.frozen }
-    val retimed = hasStills || spans.any { it.speed != Speed.NORMAL }
+    val hasReverse = spans.any { it.reversed }
+    val retimed = hasStills || hasReverse || spans.any { it.speed != Speed.NORMAL }
     private val originals = spans.groupBy { it.media.source }
     val sources get() = originals.keys
     private val spanStarts = spans.runningFold(0L) { t, s -> t + s.lengthMs }
@@ -109,7 +118,7 @@ class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
         val playhead = position(atMs)
         val here = spans.getOrNull(playhead.index)
         return buildList {
-            if (here?.media?.source == span.media.source) add(if (here.frozen) here.fromMs else here.fromMs + here.playerMs(playhead.localMs))
+            if (here?.media?.source == span.media.source) add(here.boundaryMs(playhead.localMs))
             add(0L); add(span.media.durationMs)
             originals[span.media.source].orEmpty().forEach { add(it.fromMs); add(it.untilMs) }
         }
@@ -136,7 +145,7 @@ class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
     fun seekWithin(index: Int, source: LocalContentUri, sourceMs: Long): Long? {
         val span = spans.getOrNull(index) ?: return null
         if (span.frozen || span.media.source != source || sourceMs !in span.fromMs until span.untilMs) return null
-        return sourceMs - span.fromMs
+        return if (span.reversed) span.untilMs - 1 - sourceMs else sourceMs - span.fromMs
     }
 
     fun globalMs(index: Int, localMs: Long): Long = if (index in spans.indices) {
@@ -266,6 +275,12 @@ data class Project(
             val start = (cursor - action.count).coerceAtLeast(0)
             copy(revision = revision + 1, history = history.drop(start).take(action.count),
                 cursor = cursor - start, limit = action.count)
+        }
+        is EditorAction.SetReverse -> splice(action.id, action.name) { clip ->
+            require(action.piece in clip.spans.indices)
+            val span = clip.spans[action.piece]
+            require(!span.frozen)
+            listOf(clip.replacePiece(action.piece, span.copy(reversed = action.reversed)))
         }
         is EditorAction.SetSpeed -> splice(action.id, action.name) { clip ->
             require(action.piece in clip.spans.indices)

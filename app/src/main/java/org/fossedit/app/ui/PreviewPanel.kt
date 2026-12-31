@@ -183,7 +183,7 @@ internal fun PreviewStrip(state: EditorState) {
     }
     if (state.proxies.isNotEmpty() || state.proxiesPaused) {
         val current = timeline.spans.getOrNull(timeline.position(state.positionMs).index)
-        val proxy = state.proxies[current?.media?.source]?.takeUnless { current?.frozen == true }
+        val proxy = state.proxies[current?.media?.source]?.takeUnless { current?.frozen == true || current?.reversed == true }
         val label = when {
             state.proxiesPaused -> stringResource(R.string.proxy_paused)
             proxy != null -> stringResource(R.string.proxy_active, proxy.size.width, proxy.size.height)

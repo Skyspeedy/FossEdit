@@ -102,6 +102,11 @@ class VideoInspector(private val context: Context) {
         checkMp4(file, size.width, size.height, info.durationMs, info.hasAudio, 100L, "video/avc")
     }
 
+    internal suspend fun checkReverse(file: File, info: VideoInfo, durationMs: Long) {
+        checkMp4(file, info.displayWidth, info.displayHeight, durationMs, info.hasAudio, 90L, "video/avc",
+            checkSoundLength = info.hasAudio)
+    }
+
     private suspend fun checkMp4(file: File, width: Int, height: Int, duration: Long, audio: Boolean, tolerance: Long,
                                  mime: String, checkSoundLength: Boolean = false) {
         currentCoroutineContext().ensureActive()

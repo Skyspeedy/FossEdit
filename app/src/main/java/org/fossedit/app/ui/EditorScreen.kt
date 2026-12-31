@@ -180,6 +180,7 @@ fun EditorScreen(
         if (nav.panel == Panel.PREVIEW) PreviewDialog(state, onAction) { nav.panel = null }
         if (nav.panel == Panel.FRAMING) FramingDialog(state, onAction)
         if (nav.panel == Panel.SPEED || nav.panel == Panel.FREEZE) TimingDialog(state, onAction)
+        if (nav.panel == Panel.REVERSE) ReverseDialog(state, onAction)
         if (nav.panel == Panel.RECOVERY) RecoveryDialog(state, onAction)
         if (nav.panel == Panel.OUTPUT || nav.panel == Panel.PROXY) OutputDialog(state, nav.panel == Panel.PROXY, onAction)
         nav.find?.let { FindDialog(it, state, onAction) }
@@ -210,6 +211,11 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
     val positionLabel = stringResource(R.string.position_description,
         preciseTime(position), preciseTime(duration))
     val seekLabel = stringResource(R.string.seek_description)
+    if (state.reversePending) {
+        Text(stringResource(R.string.reverse_pending), style = MaterialTheme.typography.bodySmall)
+        Button(onClick = { onAction(EditorAction.PrepareReverse) }, enabled = state.task == null && !state.trimming,
+            modifier = Modifier.spotlight("preview.reverse")) { Text(stringResource(R.string.prepare_reverse)) }
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         OutlinedButton(onClick = { onAction(EditorAction.SetPreviewPlaying(!state.playing)) },
             enabled = state.task == null && state.previewReady, modifier = Modifier.sizeIn(minHeight = 48.dp).spotlight("preview.set_playing")) {
@@ -252,7 +258,7 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
             onAction(EditorAction.SeekPreview(project.timeline.snapSeek(raw, tolerance).coerceIn(window)))
         },
         onValueChangeFinished = { heldRange = null },
-        enabled = state.task == null && !state.trimming && (state.previewReady || heldRange != null),
+        enabled = state.task == null && !state.trimming && (state.previewReady || state.reversePending || heldRange != null),
         modifier = Modifier.fillMaxWidth().spotlight("preview.seek").semantics { contentDescription = seekLabel; stateDescription = positionLabel },
     )
 }
@@ -304,6 +310,9 @@ private fun MessagePanel(message: UserMessage, dismiss: () -> Unit) {
                 Text(stringResource(R.string.export_saved, message.savedName))
             }
             Text(messageText(message))
+            if (message.problem == Problem.REVERSE_FORMAT && message.code.isNotEmpty()) {
+                Text(stringResource(R.string.reverse_step, message.code))
+            }
             if (message.problem in setOf(Problem.PROXY_LOST, Problem.FRAMING_PREVIEW, Problem.TIMING_PREVIEW) && message.code.isNotEmpty()) {
                 Text(stringResource(R.string.proxy_player_code, message.code))
             }
@@ -354,6 +363,10 @@ private fun messageText(message: UserMessage): String {
             Problem.OUTPUT_SETTINGS -> R.string.output_unsupported
             Problem.FRAMING_PREVIEW -> R.string.framing_failed
             Problem.TIMING_PREVIEW -> R.string.timing_failed
+            Problem.REVERSE_LIMIT -> R.string.error_reverse_limit
+            Problem.REVERSE_FORMAT -> R.string.error_reverse_format
+            Problem.REVERSE_CHANGED -> R.string.error_reverse_changed
+            Problem.REVERSE_CHECK -> R.string.error_reverse_check
             Problem.HDR_VIDEO -> R.string.error_hdr
             Problem.BACKGROUND_START -> R.string.error_background
             Problem.TASK_TIMEOUT -> R.string.error_timeout

@@ -1,4 +1,4 @@
-# FossEdit — stage 6B prototype
+# FossEdit — stage 6C prototype
 
 An open-source Android video editor in small, user-tested stages. **This is a test build, not a finished editor or an F-Droid release.** Working name and application ID are not cleared for a public production release.
 
@@ -20,6 +20,7 @@ An open-source Android video editor in small, user-tested stages. **This is a te
 - **5C:** open **Projects → Recovery copies** and choose a source. Protection starts off. You can store the full file or a complete smaller proxy where supported. If a video is missing, first try **Relink video**. Otherwise review and verify the saved copies for this session. Low-resolution export requires confirmation each time. **Check videos** leaves recovery. **Free up space** keeps protected files.
 - **6A:** pause on a piece, then tap **Crop and rotate** or search `aspect ratio`. Try cropping from any original edge, rotating by 90°, fitting the picture inside the canvas, or filling the canvas. The aspect ratio and solid background apply to the whole project. Check the draft picture, then **Apply** to save both scopes as one undo step. Differently framed parts of a joined clip keep their edits. **Export settings** shows the edited MP4 dimensions.
 - **6B:** **Speed and freeze** changes the piece at the playhead. Choose **0.5×**, **1×** or **2×**; sound follows speed, including pitch. **Freeze frame** inserts a separate silent still for 0.1–30 seconds without consuming moving footage. Adjust it by selecting that piece and reopening the tool. Freezes need the linked source or explicitly verified recovery and are limited to sources up to 2,073,600 pixels (such as 1080p). Trim handles use source time; the playhead and rolling cuts use edited time.
+- **6C:** pause on a moving piece and choose **Reverse → Reverse piece**. This reverses both picture and sound. **Play forward** restores the direction. Split longer footage first: each reversed piece can use up to 30 seconds of source video, 1,800 frames and 2,073,600 pixels per frame, with even dimensions. Support depends on phone codecs. Reversing needs an extra full-size encode and can reduce quality. After changing a cut, clearing cache or reopening, tap **Prepare reverse** if shown. [Phone checks](PHONE-ONLY.md#test-stage-6c--reverse).
 - Typed named actions shared by the buttons and future integrations; no AI integration now.
 
 **Recovery is not a backup.** Deleting the project, clearing app storage or uninstalling removes these copies. Backups and project duplicates do not inherit recovery files. Pre-rendering needs measurements first. See [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md).

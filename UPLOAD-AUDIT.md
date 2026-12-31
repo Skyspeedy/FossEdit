@@ -2,6 +2,8 @@
 
 ## Stage 6C — bounded reverse
 
+- Reviewed 46 changed or new text files in the 145-file candidate: direction action and playback preparation, media mapping and record versions, original/recovery verification, platform codecs, private unlinked scratch, cache publication and cleanup. Source access is local and read-only. Error steps are fixed identifiers. The direction field is one byte; generated media, content keys and reverse storage locations are excluded from projects and backups.
+- Reviewed the UI, notification labels, privacy disclosure, build notes, implementation record and phone checklist. Tests use generated numeric data and fictitious provider references. The manual signed workflow changes only the 6C distribution and report names; the APK is still one of six public distribution files. The same test-only signing environment and standard hosted runner apply. No personal media, project data, generated build files, credentials or signer material in this upload.
 - Reviewed #18 acceptance and local probe record: public run identifiers, fixed test milestones and numeric synthetic measurements only. No video, PCM, images, logs or local probe files included.
 
 ## Stage 6B — speed and freeze

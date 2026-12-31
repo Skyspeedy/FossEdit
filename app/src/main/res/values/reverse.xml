@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="reverse">Reverse</string>
+    <string name="reversed">Reversed</string>
+    <string name="apply_reverse">Reverse piece</string>
+    <string name="play_forward">Play forward</string>
+    <string name="prepare_reverse">Prepare reverse</string>
+    <string name="reverse_pending">Check or rebuild reversed pieces for playback and export. You can still edit or use Undo.</string>
+    <string name="reverse_interval">Source: %1$s → %2$s</string>
+    <string name="reverse_note">Play this piece backwards, including sound. Start and End will count down in source time. Uses your selected footage at full size, even during proxy preview. Re-encoding can affect quality.</string>
+    <string name="reverse_disable">Return this piece to forward playback. Keep the same footage, framing and speed.</string>
+    <string name="reverse_bounds">Select a moving piece up to 30 seconds of source video, up to 2,073,600 pixels (1080p), with even dimensions. Split longer footage first.</string>
+    <string name="reverse_space">Up to 1,800 frames per piece. Needs compatible phone codecs, up to 32 MiB of scratch space and up to 256 MiB for rebuildable reverse files, plus 64 MiB free.</string>
+    <string name="find_reverse">backwards rewind forward reverse sound invertir atrás</string>
+    <string name="notice_reverse">FossEdit · Reverse</string>
+    <string name="step_reverse_check">Checking reverse files and sources</string>
+    <string name="step_reverse_audio">Reversing sound</string>
+    <string name="step_reverse_video">Reversing video</string>
+    <string name="error_reverse_limit">Reversed pieces exceed the cache limit. Shorten a piece or switch some pieces to forward playback.</string>
+    <string name="error_reverse_format">This phone could not reverse the piece. Try a shorter cut with up to 1,800 frames and mono or stereo sound, or use forward playback.</string>
+    <string name="reverse_step">Reverse step: %1$s</string>
+    <string name="error_reverse_changed">A source or reverse file changed or became unavailable. Check links and prepare the reversed pieces again.</string>
+    <string name="error_reverse_check">The reversed picture or sound could not be verified. Try Free up space, then prepare reverse again or switch to forward playback.</string>
+</resources>

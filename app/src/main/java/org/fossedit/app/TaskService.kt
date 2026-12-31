@@ -55,6 +55,9 @@ internal fun TaskStep.label() = when (this) {
     TaskStep.PROXY_RETRY -> R.string.step_proxy_retry
     TaskStep.RECOVERY_BUILD -> R.string.step_recovery_build
     TaskStep.RECOVERY_CHECK -> R.string.step_recovery_check
+    TaskStep.REVERSE_CHECK -> R.string.step_reverse_check
+    TaskStep.REVERSE_AUDIO -> R.string.step_reverse_audio
+    TaskStep.REVERSE_VIDEO -> R.string.step_reverse_video
 }
 
 /** No URI, output path, project, or editing instructions ever travel in an intent or notification. */
@@ -115,6 +118,7 @@ class TaskService : Service() {
         val title = when (task.kind) {
             WorkKind.EXPORT -> R.string.notice_export
             WorkKind.PROXIES -> R.string.notice_proxies
+            WorkKind.REVERSE -> R.string.notice_reverse
             WorkKind.BACKUP -> R.string.notice_backup
             WorkKind.RESTORE -> R.string.notice_restore
             WorkKind.COPY -> R.string.notice_copy

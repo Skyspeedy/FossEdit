@@ -53,6 +53,41 @@ internal fun Speed.label() = when (this) {
     Speed.DOUBLE -> R.string.speed_double
 }
 
+@Composable
+internal fun ReverseDialog(state: EditorState, dispatch: (EditorAction) -> Unit) {
+    val project = state.project ?: return
+    val timeline = project.timeline
+    val clip = timeline.clipAt(state.positionMs) ?: return
+    val index = project.index(clip.id)
+    val point = timeline.position(state.positionMs)
+    val piece = point.index - timeline.position(timeline.startMs(index)).index
+    val span = clip.spans[piece]
+    val nav = LocalNavigation.current
+    val close = { nav.panel = null }
+    AlertDialog(onDismissRequest = close, title = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.reverse), Modifier.weight(1f))
+            FindButton(Section.TIMING)
+        }
+    }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.frame_scope, index + 1, piece + 1, clip.spans.size))
+            Text(stringResource(R.string.reverse_interval, preciseTime(span.startSource), preciseTime(span.endSource)))
+            Text(stringResource(when {
+                span.reversed -> R.string.reverse_disable
+                !span.canReverse() -> R.string.reverse_bounds
+                else -> R.string.reverse_note
+            }))
+            if (!span.reversed && span.canReverse()) Text(stringResource(R.string.reverse_space))
+        }
+    }, confirmButton = {
+        if (span.canReverse()) Button(onClick = {
+            close()
+            dispatch(EditorAction.SetReverse(clip.id, piece, !span.reversed))
+        }) { Text(stringResource(if (span.reversed) R.string.play_forward else R.string.apply_reverse)) }
+    }, dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } })
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TimingDialog(state: EditorState, dispatch: (EditorAction) -> Unit) {

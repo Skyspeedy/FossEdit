@@ -12,8 +12,11 @@ data class Junction(val left: Clip, val right: Clip, val timeMs: Long) {
     private fun Span.shorter() = if (frozen) holdMs - Span.MIN_HOLD else speed.timelineDelta(sourceLengthMs - 1)
     private fun Span.longer(available: Long) = if (frozen) Span.MAX_HOLD - holdMs else speed.timelineDelta(available)
 
-    val range = -onGrid(minOf(left.last.shorter(), right.first.longer(right.first.fromMs)))..
-        onGrid(minOf(left.last.longer(left.last.media.durationMs - left.last.untilMs), right.first.shorter()))
+    private val extendRight = if (right.first.reversed) right.range(Edge.START).last - right.first.startSource else right.first.fromMs
+    private val extendLeft = if (left.last.reversed) left.last.endSource - left.range(Edge.END).first
+        else left.last.media.durationMs - left.last.untilMs
+    val range = -onGrid(minOf(left.last.shorter(), right.first.longer(extendRight)))..
+        onGrid(minOf(left.last.longer(extendLeft), right.first.shorter()))
     val movable get() = range.first != range.last
 
     fun valid(delta: Long) = delta in range && delta == onGrid(delta)
@@ -21,8 +24,9 @@ data class Junction(val left: Clip, val right: Clip, val timeMs: Long) {
     fun previewMs(delta: Long): Long {
         require(valid(delta))
         val span = if (delta < 0) right.first else left.last
-        return if (span.frozen) span.fromMs else span.speed.sourceDelta(delta) +
-            (if (delta < 0) span.fromMs else span.untilMs - 1)
+        if (span.frozen) return span.fromMs
+        val boundary = if (delta < 0) span.startSource else span.endSource
+        return boundary + span.direction * span.speed.sourceDelta(delta) - if ((delta < 0) == span.reversed) 1 else 0
     }
 
     fun shift(delta: Long): List<Clip> {
@@ -30,9 +34,9 @@ data class Junction(val left: Clip, val right: Clip, val timeMs: Long) {
         val a = left.last
         val b = right.first
         val earlier = if (a.frozen) left.replacePiece(left.spans.lastIndex, a.copy(holdMs = a.holdMs + delta))
-            else left.trim(Edge.END, a.untilMs + a.speed.sourceDelta(delta))
+            else left.trim(Edge.END, a.endSource + a.direction * a.speed.sourceDelta(delta))
         val later = if (b.frozen) right.replacePiece(0, b.copy(holdMs = b.holdMs - delta))
-            else right.trim(Edge.START, b.fromMs + b.speed.sourceDelta(delta))
+            else right.trim(Edge.START, b.startSource + b.direction * b.speed.sourceDelta(delta))
         return listOf(earlier, later)
     }
 

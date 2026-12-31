@@ -30,11 +30,11 @@ data class PreviewQuality(val side: Int = 0, val rate: Int = 0) {
     fun remaining(timeline: Timeline, proxies: ProxyMap): PreviewQuality {
         if (!effects || proxies.isEmpty()) return this
         val scale = side > 0 && timeline.spans.any { span ->
-            val size = proxies[span.media.source]?.size
+            val size = proxies[span.media.source]?.size.takeUnless { span.reversed }
             minOf(size?.width ?: span.media.width, size?.height ?: span.media.height) > side
         }
         val drop = rate > 0 && timeline.spans.any { span ->
-            !span.frozen && (proxies[span.media.source]?.settings?.rate ?: Int.MAX_VALUE) * span.speed.factor > rate
+            !span.frozen && (span.reversed || (proxies[span.media.source]?.settings?.rate ?: Int.MAX_VALUE) * span.speed.factor > rate)
         }
         return PreviewQuality(if (scale) side else 0, if (drop) rate else 0)
     }
@@ -43,7 +43,7 @@ data class PreviewQuality(val side: Int = 0, val rate: Int = 0) {
 /** Keep framing in project coordinates, even when rendering a smaller intermediate texture. */
 fun Timeline.previewCanvas(quality: PreviewQuality, proxies: ProxyMap): Dimensions {
     val original = canvas
-    val proxy = proxies[spans.first().media.source]?.size
+    val proxy = proxies[spans.first().media.source]?.size.takeUnless { spans.first().reversed }
     val limit = minOf(quality.side.takeIf { it > 0 } ?: original.shortSide,
         if (proxy == null) original.shortSide else minOf(proxy.width, proxy.height))
     return if (limit in 2 until original.shortSide) original.smaller(limit) else original
@@ -80,7 +80,11 @@ data class PreviewSlice(val span: Span, val fromMs: Long, val untilMs: Long, val
         fun near(timeline: Timeline, timeMs: Long): PreviewSlice? {
             val point = timeline.position(timeMs)
             val span = timeline.spans.getOrNull(point.index) ?: return null
-            val start = (span.frameMs(point.localMs) - span.fromMs) / SLICE_MS * SLICE_MS
+            val start = if (span.frozen) 0L else span.playerMs(point.localMs).coerceAtMost(span.sourceLengthMs - 1) / SLICE_MS * SLICE_MS
+            if (span.reversed) {
+                val end = span.untilMs - start
+                return PreviewSlice(span, maxOf(span.fromMs, end - SLICE_MS), end, timeline.globalMs(point.index, span.timelineMs(start)))
+            }
             val from = span.fromMs + start
             return PreviewSlice(span, from, minOf(span.untilMs, from + SLICE_MS), timeline.globalMs(point.index, span.timelineMs(start)))
         }

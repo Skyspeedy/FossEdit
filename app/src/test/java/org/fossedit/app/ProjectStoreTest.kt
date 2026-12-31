@@ -250,6 +250,22 @@ class ProjectStoreTest {
         assertEquals(old.clips, open.edit(EditorAction.Undo).clips)
     }
 
+    @Test fun frozenV7ReverseDeltaReusesTheForwardV1ClipAcrossSaves() {
+        fixture(7)
+        val old = store.open(projectId)
+        val original = temp.root.resolve("$projectId/clip-$clipId")
+        val bytes = original.readBytes()
+        val reversed = old.edit(EditorAction.Redo)
+        assertFalse(old.timeline.hasReverse)
+        assertEquals(Span(a, 100, 4100, reversed = true), reversed.timeline.spans.single())
+        store.commit(old, reversed)
+        val reopened = store.open(projectId)
+        assertEquals(reversed, reopened)
+        store.commit(reopened, reopened.edit(EditorAction.Undo))
+        assertEquals(old.clips, store.open(projectId).clips)
+        assertArrayEquals(bytes, original.readBytes())
+    }
+
     @Test fun deleteRequiresAnExactKnownVersionAndDoesNotTouchOtherProjects() {
         val one = Project("One").append(a)
         val two = Project("Two").append(a)
@@ -285,11 +301,11 @@ class ProjectStoreTest {
         }
         record("project.index") {
             writeBytes("FEIX"); writeInt(version); writeUTF("Frozen 2A"); writeLong(2); writeInt(0)
-            if (version in 5..6) { writeInt(1); writeUTF(clipId) } else writeInt(0)
+            if (version in 5..7) { writeInt(1); writeUTF(clipId) } else writeInt(0)
             writeInt(1); writeUTF(deltaId)
             if (version != 1) writeInt(20)
             if (version == 3 || version == 4) writeBoolean(true)
-            if (version in 5..6) { writeBoolean(false); writeInt(0); writeUTF("AUTO"); writeUTF("BLACK") }
+            if (version in 5..7) { writeBoolean(false); writeInt(0); writeUTF("AUTO"); writeUTF("BLACK") }
             if (version == 4) {
                 writeInt(1)
                 writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
@@ -305,7 +321,18 @@ class ProjectStoreTest {
             writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90)
             writeLong(1234567); writeLong(100); writeLong(4100)
         }
-        if (version == 6) {
+        if (version == 7) {
+            record("clip-$framedId") {
+                writeBytes("FECL"); writeInt(4); writeInt(1)
+                writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
+                writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90); writeLong(1234567)
+                writeLong(100); writeLong(4100); write(ByteArray(6)); writeUTF("NORMAL"); writeLong(0); writeByte(1)
+            }
+            record("delta-$deltaId") {
+                writeBytes("FEDL"); writeInt(4); writeUTF("timeline.reverse"); writeInt(0); writeInt(0)
+                writeInt(1); writeUTF(clipId); writeInt(1); writeUTF(framedId); writeBoolean(false)
+            }
+        } else if (version == 6) {
             val ids = (4..6).map { "00000000-0000-4000-8000-00000000000$it" }
             ids.forEachIndexed { i, key -> record("clip-$key") {
                 writeBytes("FECL"); writeInt(3); writeInt(1)

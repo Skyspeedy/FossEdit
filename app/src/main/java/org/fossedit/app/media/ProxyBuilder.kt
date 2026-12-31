@@ -31,7 +31,7 @@ import org.fossedit.app.model.TaskStep
 import org.fossedit.app.model.VideoInfo
 
 internal fun editingCache(context: Context) = EditingCache(previewCache(context),
-    ProxyCache(File(context.cacheDir, "editing-proxies")))
+    ProxyCache(File(context.cacheDir, "editing-proxies")), reverseCache(context))
 
 /** All file work on IO, one encoder at a time. Publication here only makes a disposable cache hit. */
 @OptIn(UnstableApi::class)

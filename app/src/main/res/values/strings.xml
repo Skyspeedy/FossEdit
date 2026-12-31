@@ -3,7 +3,7 @@
 <resources>
     <string name="app_name">FossEdit (test)</string>
     <string name="title">FossEdit</string>
-    <string name="stage_label">FossEdit · 6B test · %1$d</string>
+    <string name="stage_label">FossEdit · 6C test · %1$d</string>
     <string name="intro">Import a local video to start a project, or open one from this phone. Your originals stay unchanged.</string>
     <string name="import_video">Import video</string>
     <string name="export_mp4">Export a new MP4</string>

@@ -18,7 +18,7 @@ data class BackupOptions(val media: Boolean, val history: Boolean = false)
 object ProjectBackup {
     const val MISSING = "content://unlinked.fossedit/"
     private const val MAGIC = 0x46454241 // FEBA
-    private const val VERSION = 3
+    private const val VERSION = 4
     private const val CHUNK = 128 * 1024
     private const val MAX_RECORDS = Timeline.MAX_SPANS + 3 * Project.MAX_HISTORY
     private const val MAX_PIECES = 65536

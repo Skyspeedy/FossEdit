@@ -149,6 +149,11 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
             onAction(EditorAction.Visit(if (frozen) "timeline.freeze" else "timeline.speed"))
             nav.panel = if (frozen) Panel.FREEZE else Panel.SPEED
         }, enabled = enabled && linked) { Text(stringResource(R.string.time_edits)) }
+        OutlinedButton(onClick = {
+            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+            onAction(EditorAction.Visit("timeline.reverse"))
+            nav.panel = Panel.REVERSE
+        }, enabled = enabled && linked, modifier = Modifier.spotlight("timeline.reverse")) { Text(stringResource(R.string.reverse)) }
         OutlinedButton(onClick = { onAction(EditorAction.Split(current.id, offset)) },
             modifier = Modifier.spotlight("timeline.split"),
             enabled = enabled && !state.playing && current.canSplit(offset)) { Text(stringResource(R.string.split)) }
@@ -315,6 +320,8 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
                             Text(stringResource(if (clip.first.frozen) R.string.freeze_frame else clip.first.speed.label()),
                                 style = MaterialTheme.typography.labelSmall)
                         }
+                        if (clip.spans.any { it.reversed }) Text(stringResource(R.string.reversed),
+                            style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 if (i < clips.lastIndex) {
@@ -356,7 +363,7 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
 private fun TrimHandle(clip: Clip, edge: Edge, state: EditorState, project: Project, onAction: (EditorAction) -> Unit) {
     val start = edge == Edge.START
     val span = if (start) clip.first else clip.last
-    val original = if (start) span.fromMs else span.untilMs
+    val original = if (start) span.startSource else span.endSource
     val range = editWindow(clip.range(edge), original, state.zoom)
     val targets = remember(clip.id, edge, state.positionMs, range, state.snapping) {
         if (state.snapping) project.timeline.sourceMarks(clip, edge, state.positionMs).filter { it in range } else emptyList()

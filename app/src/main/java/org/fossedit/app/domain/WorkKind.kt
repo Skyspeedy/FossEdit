@@ -10,12 +10,14 @@ import org.fossedit.app.model.UserMessage
 
 /** Only an explicit long-running operation starts a foreground service. */
 enum class WorkKind(val mediaProcessing: Boolean) {
-    EXPORT(true), PROXIES(true), BACKUP(false), RESTORE(false), COPY(false), RECOVERY(true), VERIFY(false);
+    EXPORT(true), PROXIES(true), BACKUP(false), RESTORE(false), COPY(false), RECOVERY(true), VERIFY(false), REVERSE(true);
 
     companion object {
         fun forAction(action: EditorAction, state: EditorState): WorkKind? = when (action) {
             is EditorAction.ExportMp4 -> EXPORT
             is EditorAction.BuildProxies -> PROXIES
+            is EditorAction.SetReverse -> REVERSE.takeIf { action.reversed }
+            EditorAction.PrepareReverse -> REVERSE
             is EditorAction.Backup -> BACKUP
             is EditorAction.Restore -> RESTORE
             is EditorAction.CopyProject -> COPY
@@ -48,6 +50,6 @@ fun WorkKind.outcome(message: UserMessage?, paused: Boolean, missing: Boolean): 
     this == WorkKind.EXPORT && message?.savedName == null -> WorkOutcome.FAILED
     this == WorkKind.BACKUP && message?.backupSaved != true -> WorkOutcome.FAILED
     this == WorkKind.RESTORE && message?.restored != true -> WorkOutcome.FAILED
-    this == WorkKind.PROXIES && missing -> WorkOutcome.FAILED
+    (this == WorkKind.PROXIES || this == WorkKind.REVERSE) && missing -> WorkOutcome.FAILED
     else -> WorkOutcome.FINISHED
 }

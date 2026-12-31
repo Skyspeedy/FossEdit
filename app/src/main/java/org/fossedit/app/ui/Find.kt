@@ -55,7 +55,7 @@ import org.fossedit.app.domain.recoverySelection
 import org.fossedit.app.domain.search
 import org.fossedit.app.model.EditorState
 
-internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY, FRAMING, SPEED, FREEZE }
+internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY, FRAMING, SPEED, FREEZE, REVERSE }
 
 /** Shared destinations: finding an edit reveals the control; it never performs the edit. */
 internal class Navigation {
@@ -86,6 +86,7 @@ internal class Navigation {
             "timeline.framing" -> panel = Panel.FRAMING
             "timeline.speed" -> panel = Panel.SPEED
             "timeline.freeze" -> panel = Panel.FREEZE
+            "timeline.reverse" -> panel = Panel.REVERSE
             "history.show", "history.clear", "history.limit" -> panel = Panel.HISTORY
             "preview.options" -> panel = Panel.PREVIEW
             "preview.proxy_settings" -> panel = Panel.PROXY
@@ -140,6 +141,7 @@ internal fun historyTitle(key: String) = when (key) {
     "timeline.framing" -> R.string.framing
     "timeline.speed" -> R.string.speed
     "timeline.freeze" -> R.string.freeze_frame
+    "timeline.reverse" -> R.string.reverse
     "timeline.delete" -> R.string.delete_clip
     else -> R.string.history_change
 }
@@ -240,6 +242,8 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
         tool("timeline.framing", R.string.framing, R.string.find_framing)
         tool("timeline.speed", R.string.speed, R.string.find_speed, Section.TIMING)
         tool("timeline.freeze", R.string.freeze_frame, R.string.find_freeze, Section.TIMING)
+        tool("timeline.reverse", R.string.reverse, R.string.find_reverse, Section.TIMING)
+        if (state.reversePending) tool("preview.reverse", R.string.prepare_reverse, R.string.find_reverse)
         tool("frame.crop", R.string.crop_edges, R.string.find_crop, Section.FRAMING)
         tool("frame.rotate", R.string.rotate_right, R.string.find_rotate, Section.FRAMING)
         tool("frame.fit", R.string.frame_fit, R.string.find_fit, Section.FRAMING)

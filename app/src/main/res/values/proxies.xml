@@ -26,7 +26,7 @@
     <string name="error_proxy_lost">The preview copy is unavailable or the source changed. Switched to originals. Check the preview before exporting.</string>
     <string name="proxy_player_code">Preview player code: %1$s</string>
     <string name="error_cache_cleanup">Could not remove all temporary preview files. Try Free up space again.</string>
-    <string name="cache_details">Thumbnails and peaks: %1$s · Preview proxies: %2$s</string>
+    <string name="cache_details">Thumbnails and peaks: %1$s · Preview proxies: %2$s · Reversed pieces: %3$s</string>
     <string name="find_proxies">proxy proxies low resolution smaller copies playback lag resume vista previa</string>
     <string name="find_original">original playback reset source full resolution disable proxy fuente original</string>
 </resources>

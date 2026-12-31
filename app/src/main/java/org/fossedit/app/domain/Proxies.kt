@@ -149,18 +149,19 @@ class ProxyCache(private val root: File, private val space: () -> Long = { root.
     }
 }
 
-data class CacheSize(val tiles: Long, val proxies: Long) {
-    val total get() = tiles + proxies
+data class CacheSize(val tiles: Long, val proxies: Long, val reverse: Long = 0) {
+    val total get() = tiles + proxies + reverse
 }
 
 internal val previewFilesLock = Any()
 
-class EditingCache(val tiles: PreviewCache, val proxies: ProxyCache) {
-    fun size() = synchronized(previewFilesLock) { CacheSize(tiles.size(), proxies.size()) }
+class EditingCache(val tiles: PreviewCache, val proxies: ProxyCache, val reverse: ProxyCache? = null) {
+    fun size() = synchronized(previewFilesLock) { CacheSize(tiles.size(), proxies.size(), reverse?.size() ?: 0) }
 
     fun clear(shown: CacheSize): Boolean = synchronized(previewFilesLock) {
-        if (proxies.busy() || shown != size() || !tiles.clear(shown.tiles)) return@synchronized false
+        if (proxies.busy() || reverse?.busy() == true || shown != size() || !tiles.clear(shown.tiles)) return@synchronized false
         proxies.clear()
+        reverse?.clear()
         true
     }
 }

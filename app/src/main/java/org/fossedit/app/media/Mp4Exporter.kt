@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 import org.fossedit.app.domain.ExportPolicy
 import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.RecoverySession
+import org.fossedit.app.domain.ReverseInputs
 import org.fossedit.app.domain.TaskControl
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.model.MediaFailure
@@ -59,8 +60,8 @@ class Mp4Exporter(private val context: Context) {
         outputs.cleanInterruptedOutputs() || cleaned
     }
 
-    suspend fun export(timeline: Timeline, settings: OutputSettings, control: TaskControl,
-                       progress: (TaskProgress) -> Unit, recovered: RecoverySession? = null): UserMessage {
+    internal suspend fun export(timeline: Timeline, settings: OutputSettings, control: TaskControl,
+                                progress: (TaskProgress) -> Unit, recovered: RecoverySession?, reverse: ReverseInputs): UserMessage {
         var temp: File? = null
         try {
             progress(TaskProgress(TaskStep.PREPARING))
@@ -76,7 +77,7 @@ class Mp4Exporter(private val context: Context) {
                 }
             }
             temp = outputFile
-            val composition = withContext(Dispatchers.Default) { MediaPlan(timeline).composition(settings, copyVideo) }
+            val composition = withContext(Dispatchers.Default) { MediaPlan(timeline, reverse).composition(settings, copyVideo) }
             val stills = if (timeline.hasStills) StillFrames(context, timeline) else null
             val result = encode(composition, outputFile, control, progress, settings, catalog.candidates(settings),
                 copyVideo, stills, catalog.editedRate(settings))

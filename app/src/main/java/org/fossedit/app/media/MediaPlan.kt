@@ -20,18 +20,20 @@ import org.fossedit.app.domain.PreviewQuality
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.domain.ProxyMap
 import org.fossedit.app.domain.ProxySize
+import org.fossedit.app.domain.ReverseInputs
 import org.fossedit.app.domain.Speed
 import org.fossedit.app.domain.previewCanvas
+import org.fossedit.app.domain.reverseRange
 import org.fossedit.app.model.VideoInfo
 
 /** Shared clip boundaries, order and canvas for ExoPlayer and Transformer. */
 @OptIn(UnstableApi::class)
-class MediaPlan(private val timeline: Timeline) {
+internal class MediaPlan(private val timeline: Timeline, private val reverse: ReverseInputs = emptyMap()) {
     private val canvas = timeline.canvas
 
     private fun item(index: Int, proxies: ProxyMap): MediaItem.Builder {
         val span = timeline.spans[index]
-        val proxy = proxies[span.media.source]
+        val proxy = proxies[span.media.source].takeUnless { span.reversed }
         val uri = if (proxy == null) Uri.parse(span.media.source.value) else Uri.fromFile(proxy.file)
         return MediaItem.Builder().setMediaId(index.toString()).setUri(uri)
     }
@@ -41,6 +43,10 @@ class MediaPlan(private val timeline: Timeline) {
         if (span.frozen) return MediaItem.Builder().setMediaId(index.toString()).setUri(StillFrames.address(index))
             .setMimeType(if (preview) MimeTypes.APPLICATION_EXTERNALLY_LOADED_IMAGE else MimeTypes.IMAGE_RAW)
             .setImageDurationMs(span.holdMs)
+        // Never fall through to a forward-moving piece, even when Android has cleared our cache.
+        if (span.reversed) return MediaItem.Builder().setMediaId(index.toString())
+            .setUri(Uri.fromFile(reverse.getValue(span.reverseRange()).file))
+            .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(span.sourceLengthMs).build())
         return item(index, proxies).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(span.fromMs).setEndPositionMs(span.untilMs).build())
     }
@@ -61,7 +67,7 @@ class MediaPlan(private val timeline: Timeline) {
                 if (timeline.framed) add(framing(index, size))
                 else if (quality.side > 0) {
                     // Unframed PlayerView already fits each source into the canvas. Preserve its aspect here.
-                    val proxy = proxies[span.media.source]?.size
+                    val proxy = proxies[span.media.source]?.size.takeUnless { span.reversed }
                     val side = minOf(proxy?.width ?: span.media.width, proxy?.height ?: span.media.height)
                     if (quality.side < side) add(Presentation.createForShortSide(quality.side))
                 }
@@ -83,7 +89,7 @@ class MediaPlan(private val timeline: Timeline) {
             if (span.frozen) {
                 builder.setFrameRate(minOf(settings.rate ?: OutputCatalog.STILL_FPS, OutputCatalog.STILL_FPS))
             } else {
-                builder.setDurationUs(span.media.durationMs * 1000)
+                builder.setDurationUs((if (span.reversed) span.sourceLengthMs else span.media.durationMs) * 1000)
                 settings.rate?.let { builder.setFrameRate(it) }
                 if (span.speed != Speed.NORMAL) builder.setSpeed(object : SpeedProvider {
                     override fun getSpeed(timeUs: Long) = span.speed.factor

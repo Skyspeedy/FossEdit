@@ -246,9 +246,9 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         private const val INDEX = 0x46454958 // FEIX
         private const val CLIP = 0x4645434c // FECL
         private const val DELTA = 0x4645444c // FEDL
-        private const val INDEX_VERSION = 6
-        private const val CLIP_VERSION = 3
-        private const val DELTA_VERSION = 3
+        private const val INDEX_VERSION = 7
+        private const val CLIP_VERSION = 4
+        private const val DELTA_VERSION = 4
         private const val MAX_RECORD = 8 * 1024 * 1024
     }
 }

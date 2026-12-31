@@ -91,13 +91,14 @@ internal fun FramingDialog(state: EditorState, dispatch: (EditorAction) -> Unit)
     val layout = FrameLayout(span.media.dimensions(), crop, dimensions, style.background)
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val proxy = state.proxies[span.media.source]?.file?.takeUnless { span.frozen }
+    val proxy = state.proxies[span.media.source]?.file?.takeUnless { span.frozen || span.reversed }
     val time = span.frameMs(point.localMs)
     var complete by remember(span, time, proxy) { mutableStateOf(false) }
     val still by produceState<Bitmap?>(null, span, time, proxy, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
-                value = PreviewTiles(context).still(span.media, proxy, time)
+                val tiles = PreviewTiles(context)
+                value = if (span.reversed) tiles.freezeDraft(span, time)?.picture else tiles.still(span.media, proxy, time)
                 complete = true
                 awaitCancellation()
             } finally { value = null; complete = false }
