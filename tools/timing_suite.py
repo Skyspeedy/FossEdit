@@ -117,7 +117,7 @@ def measure(stage):
     print('Measurements:', stage, 'PSS and cache in KiB:', int(pss[1]), int(disk[1]))
 
 
-def preview(hold, layout=None):
+def player_pixels(ready, layout=None):
     # No device recording. Only sample the focused synthetic player on the disposable emulator.
     if (os.getenv('GITHUB_ACTIONS'), os.getenv('GITHUB_REPOSITORY'), os.getenv('GITHUB_EVENT_NAME')) != (
             'true', REPO, 'workflow_dispatch') or not any(shell('getprop', name) == '1' for name in
@@ -125,8 +125,7 @@ def preview(hold, layout=None):
         raise RuntimeError('Expected disposable emulator')
     # The video region is fixed between Play and Pause. During playback use the pre-play layout;
     # another UI Automator idle wait could outlast the entire two-second hold.
-    rows = layout if layout is not None else locate(
-        'No audio track' if hold else 'Audio peaks near the playhead', snapshot=True)
+    rows = layout if layout is not None else locate(ready, snapshot=True)
     if not rows or rows[0].get('package') != PACKAGE or not editor_focused():
         raise RuntimeError('Wrong foreground window')
     boxes = {n.get('content-desc') or n.get('text'): [int(v) for v in re.findall(r'-?\d+', n.get('bounds', ''))]
@@ -143,7 +142,11 @@ def preview(hold, layout=None):
         raise RuntimeError('Unexpected timing preview layout')
     image = sp.run(['adb', '-s', SERIAL, 'exec-out', 'screencap', '-p'], capture_output=True,
                    timeout=15, check=True).stdout
-    pixels = rgb_frame(['-i', 'pipe:0'], f'crop=634:357:223:{top},', image)
+    return rgb_frame(['-i', 'pipe:0'], f'crop=634:357:223:{top},', image)
+
+
+def preview(hold, layout=None):
+    pixels = player_pixels('No audio track' if hold else 'Audio peaks near the playhead', layout)
     r, g, b = pixels[15030:15033]
     if min(r, g) < 165 or b > 95:
         raise RuntimeError('Incorrect second half of preview')
@@ -156,11 +159,13 @@ def preview(hold, layout=None):
           'while playing' if layout is not None else 'while paused')
 
 
-def play_to_end(seconds, *, sample_hold=False):
+def play_to_end(seconds, *, sample_hold=False, sample_motion=None):
     # Real time includes buffering, startup and Android UI sampling latency. This is a gross clock
     # check only. Decode the MP4 independently for sample alignment and sound pitch.
     layout = tap('Play', snapshot=True)
     start = time.monotonic()
+    if sample_motion is not None:
+        sample_motion(layout, start)
     if sample_hold:
         # Capture once near the middle of the 2–4 s hold; allow startup time on the software emulator.
         time.sleep(3.1)

@@ -33,6 +33,7 @@ BUILDS = [
     (16, '6A', 52877795939, 'e9f94476cb39100b201d473ecdad8bfd8891322c9e41d06c3683469eee5c5b99'),
     (17, '6B', 52880686083, '5c800225ae735d385296ec49929a9aa5d0ce644c54d2ba295861ca4e4ffe1948'),
     (18, '6B', 52887772880, '85c0541af55b614c845da7ecb36daa5512cdd4b1782c9621f9f61b7a9d4f9ff4'),
+    (19, '6C', 52897099729, '76fcbb610d41e4e34981b32bf7bbe43f92cb8a794bd607cee39cc0779c7bf741'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -147,7 +148,8 @@ def failure_category():
                  'EditorSession', 'Mp4Exporter', 'VideoInspector', 'OutputProbe', 'PlayerView', 'ExoPlayerImpl',
                  'RecoveryPanel', 'Recovery', 'RecoveryTransfers', 'ProjectStore', 'ProjectLibrary', 'ProjectMedia',
                  'FramingDialog', 'FramingEffect', 'FramedRenderers', 'Framing', 'PieceRenderer',
-                 'Timing', 'TimingDialog', 'StillFrames', 'ImageRenderer', 'MediaCodecAudioRenderer', 'DefaultAudioSink']:
+                 'Timing', 'TimingDialog', 'StillFrames', 'ImageRenderer', 'MediaCodecAudioRenderer', 'DefaultAudioSink',
+                 'ReverseBuilder', 'ReverseCodec', 'ReverseOrder', 'ReverseAudio', 'PlaneCopy', 'ReverseCache']:
         lines = re.findall(r'\(' + name + r'\.(?:kt|java):(\d{1,5})\)', crash)
         if lines:
             print('Source location:', name, [int(i) for i in lines[:4]])
@@ -181,6 +183,10 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                                 r'\(Media3 code ([0-9]{1,6}|fallback)\)\.', node.get('text', ''))
                 if code:
                     print('Error category: encoder code', code.group(1))
+                step = re.fullmatch(r'Reverse step: (index|pcm|aac|picture|encoder|decoder|window|yuv-out|yuv-in|avc|mux|finish|stall)',
+                                    node.get('text', ''))
+                if step:
+                    print('Error category: reverse step', step.group(1))
             for reason in ['Could not make this backup', 'Could not restore this backup', 'The selected video',
                            'This file does not match', 'Could not copy', 'The cache size changed', 'Not enough local storage',
                            'Preview stopped', 'This phone could not export', 'The temporary MP4', 'Could not save the change',
@@ -189,7 +195,9 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                            'Could not start background work', 'The last task was interrupted', 'Background time ran out',
                            'Could not verify a complete recovery copy', 'A matching original is required',
                            'The available videos changed', 'Review the current recovery files', 'Recovery was turned off',
-                           'That edit is outside', 'The action failed safely', 'The new MP4 could not be saved']:
+                           'That edit is outside', 'The action failed safely', 'The new MP4 could not be saved',
+                           'This phone could not reverse', 'A source or reverse file changed', 'Reversed pieces exceed',
+                           'The reversed picture or sound could not be verified']:
                 if any(n.get('text', '').startswith(reason) for n in rows):
                     print('Error category:', reason)
             raise RuntimeError('FossEdit displayed an error during ' + pattern)
@@ -211,7 +219,9 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                    'Verifying video contents', 'Preparing a full-length recovery proxy', 'Crop and rotate', 'Crop edges',
                    'Rotate left', 'Rotate right', 'Fit inside', 'Fill canvas', 'Project aspect ratio', '1:1',
                    'White', 'Reset this piece', 'Reset project canvas', 'Split', 'Join next', 'Speed and freeze',
-                   'Speed', 'Freeze frame', '0.5×', '1×', '2×', 'Suggested: 30 fps', 'Reading the frame…'}
+                   'Speed', 'Freeze frame', '0.5×', '1×', '2×', 'Suggested: 30 fps', 'Reading the frame…',
+                   'Reverse', 'Reversed', 'Reverse piece', 'Play forward', 'Prepare reverse', 'Reversing video',
+                   'Reversing sound', 'Checking reverse files and sources'}
         print('Number of UI nodes:', len(rows))
         print('Visible test controls:', sorted({node.get('text') for node in rows} & markers))
         if rows:
@@ -532,7 +542,7 @@ def export_summary(pattern):
         shell('input', 'swipe', 1035, 1000, 1035, 2250, 320)
 
 
-def read_export(root, known, copied, codec='h264', *, started=False):
+def read_export(root, known, copied, codec='h264', *, started=False, audio=True):
     if not started:
         tap('Export a new MP4')
     locate(r'Saved .* in Movies/FossEdit\.', timeout=150)
@@ -548,10 +558,11 @@ def read_export(root, known, copied, codec='h264', *, started=False):
     adb('pull', '/sdcard/Movies/FossEdit/' + name, path)
     tracks = json.loads(invoke('ffprobe', '-v', 'error', '-show_entries',
                                'stream=codec_name,codec_type,width,height,duration', '-of', 'json', path))['streams']
-    if sorted(t['codec_name'] for t in tracks) != ['aac', codec]:
+    if sorted(t['codec_name'] for t in tracks) != (['aac', codec] if audio else [codec]):
         raise RuntimeError('Unexpected codecs or missing track')
     video = next(t for t in tracks if t['codec_type'] == 'video')
-    invoke('ffmpeg', '-v', 'error', '-xerror', '-i', path, '-map', '0:a:0', '-f', 'null', '-')
+    if audio:
+        invoke('ffmpeg', '-v', 'error', '-xerror', '-i', path, '-map', '0:a:0', '-f', 'null', '-')
     tap('Dismiss')
     return video_frames(path), (video['width'], video['height']), float(video['duration'])
 
@@ -681,7 +692,7 @@ def main():
     builds = {'timeline': BUILDS[:4], 'storage': BUILDS[3:5], 'proxies': BUILDS[4:6],
               'quality': BUILDS[5:6] + BUILDS[7:8], 'background': BUILDS[7:8] + BUILDS[9:10],
               'recovery': BUILDS[9:11], 'framing': BUILDS[10:11] + BUILDS[15:16],
-               'timing': BUILDS[15:16] + BUILDS[17:18]}[suite]
+              'timing': BUILDS[15:16] + BUILDS[17:18], 'reverse': BUILDS[17:19]}[suite]
     if len(builds) != (4 if suite == 'timeline' else 2):
         sys.exit('Test build pair not yet pinned')
     if sys.argv[1:] == ['download']:
@@ -728,6 +739,9 @@ def main():
             elif suite == 'timing':
                 from timing_suite import check_timing
                 check_timing(root, builds[0][0], builds[-1][0])
+            elif suite == 'reverse':
+                from reverse_suite import check_reverse
+                check_reverse(root, builds[0][0], builds[-1][0])
             else:
                 check_quality(root, builds[-1][0])
         except RuntimeError:
