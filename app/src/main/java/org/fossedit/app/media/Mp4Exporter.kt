@@ -9,6 +9,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Codec
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EncoderSelector
 import androidx.media3.transformer.EncoderUtil
@@ -76,16 +77,20 @@ class Mp4Exporter(private val context: Context) {
             }
             temp = outputFile
             val composition = withContext(Dispatchers.Default) { MediaPlan(timeline).composition(settings, copyVideo) }
-            val result = encode(composition, outputFile, control, progress, settings, catalog.candidates(settings), copyVideo)
+            val stills = if (timeline.hasStills) StillFrames(context, timeline) else null
+            val result = encode(composition, outputFile, control, progress, settings, catalog.candidates(settings),
+                copyVideo, stills, catalog.editedRate(settings))
             progress(TaskProgress(TaskStep.CHECKING))
             if (!settings.validFrameCount(result.videoFrameCount, timeline.durationMs, timeline.spans.size)) {
                 throw MediaFailure(Problem.OUTPUT_CHECK)
             }
             withContext(Dispatchers.IO) { inspector.checkOutput(outputFile, timeline, settings) }
             val name = outputs.save(outputFile, control, progress)
-            return UserMessage(savedName = name, copiedVideo = when (result.videoConversionProcess) {
-                ExportResult.CONVERSION_PROCESS_TRANSMUXED -> true
-                ExportResult.CONVERSION_PROCESS_TRANSCODED -> false
+            // Media3 infers copy from a missing decoder name. Bitmap inputs have no codec decoder,
+            // even though the output video containing the held picture went through an encoder.
+            return UserMessage(savedName = name, copiedVideo = when {
+                result.videoEncoderName != null || result.videoConversionProcess == ExportResult.CONVERSION_PROCESS_TRANSCODED -> false
+                copyVideo && result.videoConversionProcess == ExportResult.CONVERSION_PROCESS_TRANSMUXED -> true
                 else -> null
             })
         } finally {
@@ -98,7 +103,8 @@ class Mp4Exporter(private val context: Context) {
     /** Encode to an app-owned temporary file only. Publishing to Movies is exclusive to export(). */
     internal suspend fun encode(composition: Composition, outputFile: File, control: TaskControl,
                                 progress: (TaskProgress) -> Unit, settings: OutputSettings, allowed: List<String>,
-                                copyVideo: Boolean = false, spaceCheck: () -> Unit = {}): ExportResult {
+                                copyVideo: Boolean = false, stills: StillFrames? = null, playedRate: Float? = null,
+                                spaceCheck: () -> Unit = {}): ExportResult {
         val mime = settings.codec.mime
         val encoders = withContext(Dispatchers.IO) {
             EncoderUtil.getSupportedEncoders(mime).filter { it.name in allowed }
@@ -108,7 +114,7 @@ class Mp4Exporter(private val context: Context) {
         suspend fun attempt(software: Boolean): ExportResult {
             val selected = ImmutableList.copyOf(if (software) encoders.filterNot { EncoderUtil.isHardwareAccelerated(it, mime) } else encoders)
             val selector = EncoderSelector { type -> if (type == mime) selected else ImmutableList.of() }
-            return transform(composition, outputFile, progress, spaceCheck, selector, settings, copyVideo, software)
+            return transform(composition, outputFile, progress, spaceCheck, selector, settings, copyVideo, software, stills, playedRate)
         }
         return try {
             attempt(false)
@@ -142,7 +148,7 @@ class Mp4Exporter(private val context: Context) {
     /** Transformer API calls stay on Main; Media3 performs encoding on its own worker threads. */
     private suspend fun transform(plan: Composition, file: File, progress: (TaskProgress) -> Unit,
                                   spaceCheck: () -> Unit, encoder: EncoderSelector, settings: OutputSettings,
-                                  copyVideo: Boolean, retry: Boolean): ExportResult =
+                                  copyVideo: Boolean, retry: Boolean, stills: StillFrames?, playedRate: Float?): ExportResult =
         withContext(Dispatchers.Main.immediate) {
             coroutineScope {
                 var transformer: Transformer? = null
@@ -177,13 +183,13 @@ class Mp4Exporter(private val context: Context) {
                             override fun createForVideoEncoding(format: Format, logSessionId: LogSessionId?): Codec {
                                 // The decoder drops frames, but the encoder request can still carry the input rate.
                                 val cap = settings.rate?.toFloat()
-                                val request = if (cap != null && (format.frameRate <= 0 || format.frameRate > cap)) {
-                                    format.buildUpon().setFrameRate(cap).build()
-                                } else format
+                                val rate = playedRate ?: cap?.takeIf { format.frameRate <= 0 || format.frameRate > it }
+                                val request = if (rate == null) format else format.buildUpon().setFrameRate(rate).build()
                                 return factory.createForVideoEncoding(request, logSessionId)
                             }
                         }
                         val active = Transformer.Builder(context)
+                            .apply { if (stills != null) setAssetLoaderFactory(DefaultAssetLoaderFactory(context, stills)) }
                             .setVideoMimeType(settings.codec.mime)
                             .setAudioMimeType(MimeTypes.AUDIO_AAC)
                             .setUsePlatformDiagnostics(false)

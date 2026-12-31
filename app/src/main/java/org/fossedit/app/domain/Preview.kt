@@ -33,7 +33,9 @@ data class PreviewQuality(val side: Int = 0, val rate: Int = 0) {
             val size = proxies[span.media.source]?.size
             minOf(size?.width ?: span.media.width, size?.height ?: span.media.height) > side
         }
-        val drop = rate > 0 && timeline.sources.any { (proxies[it]?.settings?.rate ?: Int.MAX_VALUE) > rate }
+        val drop = rate > 0 && timeline.spans.any { span ->
+            !span.frozen && (proxies[span.media.source]?.settings?.rate ?: Int.MAX_VALUE) * span.speed.factor > rate
+        }
         return PreviewQuality(if (scale) side else 0, if (drop) rate else 0)
     }
 }
@@ -69,6 +71,7 @@ data class PreviewStatus(val options: PreviewOptions = PreviewOptions(), val pro
 data class PreviewSlice(val span: Span, val fromMs: Long, val untilMs: Long, val timelineMs: Long) {
     init { require(fromMs >= span.fromMs && untilMs <= span.untilMs && untilMs - fromMs in 1..SLICE_MS) }
     val lengthMs get() = untilMs - fromMs
+    val playedMs get() = if (span.frozen) span.holdMs else span.speed.duration(lengthMs)
 
     companion object {
         const val SLICE_MS = 4000L
@@ -77,9 +80,9 @@ data class PreviewSlice(val span: Span, val fromMs: Long, val untilMs: Long, val
         fun near(timeline: Timeline, timeMs: Long): PreviewSlice? {
             val point = timeline.position(timeMs)
             val span = timeline.spans.getOrNull(point.index) ?: return null
-            val start = point.localMs.coerceAtMost(span.lengthMs - 1) / SLICE_MS * SLICE_MS
+            val start = (span.frameMs(point.localMs) - span.fromMs) / SLICE_MS * SLICE_MS
             val from = span.fromMs + start
-            return PreviewSlice(span, from, minOf(span.untilMs, from + SLICE_MS), timeline.globalMs(point.index, start))
+            return PreviewSlice(span, from, minOf(span.untilMs, from + SLICE_MS), timeline.globalMs(point.index, span.timelineMs(start)))
         }
     }
 }

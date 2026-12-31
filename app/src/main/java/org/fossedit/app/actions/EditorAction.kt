@@ -9,6 +9,8 @@ import org.fossedit.app.domain.Framing
 import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.PreviewOptions
 import org.fossedit.app.domain.RecoveryQuality
+import org.fossedit.app.domain.Span
+import org.fossedit.app.domain.Speed
 
 /** A local provider grant, not a path to overwrite or a network URL. */
 @JvmInline
@@ -94,6 +96,14 @@ sealed interface EditorAction {
     }
 
     sealed interface Edit : EditorAction
+    data class SetSpeed(val id: String, val piece: Int, val speed: Speed) : Edit {
+        init { require(piece >= 0) }
+        override val name = "timeline.speed"
+    }
+    data class FreezeFrame(val id: String, val piece: Int, val localMs: Long, val durationMs: Long, val frameMs: Long) : Edit {
+        init { require(piece >= 0 && localMs >= 0 && frameMs >= 0 && durationMs in Span.MIN_HOLD..Span.MAX_HOLD) }
+        override val name = "timeline.freeze"
+    }
     data class SetFraming(val id: String, val piece: Int, val framing: Framing, val canvas: CanvasStyle) : Edit {
         init { require(piece >= 0) }
         override val name = "timeline.framing"

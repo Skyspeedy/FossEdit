@@ -2,7 +2,6 @@
 package org.fossedit.app.ui
 
 import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +60,7 @@ import org.fossedit.app.domain.Framing
 import org.fossedit.app.domain.Section
 import org.fossedit.app.domain.dimensions
 import org.fossedit.app.media.PreviewTiles
+import org.fossedit.app.media.drawPictureFrame
 import org.fossedit.app.model.EditorState
 
 /** Draw the same three defining corners as the video shader. Never bake edits into the source tile. */
@@ -68,27 +68,7 @@ import org.fossedit.app.model.EditorState
 internal fun FramePicture(image: Bitmap, canvas: Dimensions, layout: FrameLayout, modifier: Modifier) {
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
     Canvas(modifier) {
-        val scale = minOf(size.width / canvas.width, size.height / canvas.height)
-        val w = canvas.width * scale / 2
-        val h = canvas.height * scale / 2
-        val x = w * layout.x
-        val y = h * layout.y
-        val src = FloatArray(6)
-        for (i in 0..2) {
-            val (u, v) = layout.edit.corner(i % 2, i / 2)
-            src[i * 2] = u * image.width
-            src[i * 2 + 1] = v * image.height
-        }
-        val matrix = Matrix()
-        if (!matrix.setPolyToPoly(src, 0, floatArrayOf(-x, -y, x, -y, -x, y), 0, 3)) return@Canvas
-        val target = drawContext.canvas.nativeCanvas
-        val mark = target.save()
-        target.translate(center.x, center.y)
-        target.clipRect(-w, -h, w, h)
-        target.drawColor(layout.background.rgb or android.graphics.Color.BLACK)
-        target.clipRect(-x, -y, x, y)
-        target.drawBitmap(image, matrix, paint)
-        target.restoreToCount(mark)
+        drawContext.canvas.nativeCanvas.drawPictureFrame(image, canvas, layout, size.width, size.height, paint)
     }
 }
 
@@ -111,8 +91,8 @@ internal fun FramingDialog(state: EditorState, dispatch: (EditorAction) -> Unit)
     val layout = FrameLayout(span.media.dimensions(), crop, dimensions, style.background)
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val proxy = state.proxies[span.media.source]?.file
-    val time = span.fromMs + point.localMs.coerceAtMost(span.lengthMs - 1)
+    val proxy = state.proxies[span.media.source]?.file?.takeUnless { span.frozen }
+    val time = span.frameMs(point.localMs)
     var complete by remember(span, time, proxy) { mutableStateOf(false) }
     val still by produceState<Bitmap?>(null, span, time, proxy, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

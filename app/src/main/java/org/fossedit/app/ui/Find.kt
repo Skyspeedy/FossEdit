@@ -55,7 +55,7 @@ import org.fossedit.app.domain.recoverySelection
 import org.fossedit.app.domain.search
 import org.fossedit.app.model.EditorState
 
-internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY, FRAMING }
+internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY, FRAMING, SPEED, FREEZE }
 
 /** Shared destinations: finding an edit reveals the control; it never performs the edit. */
 internal class Navigation {
@@ -84,6 +84,8 @@ internal class Navigation {
             "project.open" -> find = Section.PROJECTS
             "timeline.select" -> find = Section.CLIPS
             "timeline.framing" -> panel = Panel.FRAMING
+            "timeline.speed" -> panel = Panel.SPEED
+            "timeline.freeze" -> panel = Panel.FREEZE
             "history.show", "history.clear", "history.limit" -> panel = Panel.HISTORY
             "preview.options" -> panel = Panel.PREVIEW
             "preview.proxy_settings" -> panel = Panel.PROXY
@@ -103,6 +105,7 @@ internal class Navigation {
                 Section.RECOVERY -> { sourceIndex = item.sourceIndex; panel = Panel.RECOVERY }
                 Section.PREVIEW -> panel = Panel.PREVIEW
                 Section.FRAMING -> panel = Panel.FRAMING
+                Section.TIMING -> panel = Panel.SPEED
                 Section.OUTPUT -> { sourceIndex = item.sourceIndex; panel = Panel.OUTPUT }
                 Section.LEGAL -> panel = Panel.LEGAL
                 Section.EDITOR -> Unit
@@ -135,6 +138,8 @@ internal fun historyTitle(key: String) = when (key) {
     "timeline.duplicate" -> R.string.duplicate
     "timeline.roll" -> R.string.history_roll
     "timeline.framing" -> R.string.framing
+    "timeline.speed" -> R.string.speed
+    "timeline.freeze" -> R.string.freeze_frame
     "timeline.delete" -> R.string.delete_clip
     else -> R.string.history_change
 }
@@ -151,6 +156,7 @@ private fun Section.label() = when (this) {
     Section.RECOVERY -> R.string.recovery_title
     Section.OUTPUT -> R.string.export_settings
     Section.FRAMING -> R.string.framing
+    Section.TIMING -> R.string.time_edits
 }
 
 internal val notices = mapOf("legal.notice" to "NOTICE.md", "legal.gpl" to "LICENSE", "legal.apache" to "APACHE-2.0.txt")
@@ -232,6 +238,8 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
     tool("project.check_sources", R.string.check_links, R.string.find_check)
     if (linked) {
         tool("timeline.framing", R.string.framing, R.string.find_framing)
+        tool("timeline.speed", R.string.speed, R.string.find_speed, Section.TIMING)
+        tool("timeline.freeze", R.string.freeze_frame, R.string.find_freeze, Section.TIMING)
         tool("frame.crop", R.string.crop_edges, R.string.find_crop, Section.FRAMING)
         tool("frame.rotate", R.string.rotate_right, R.string.find_rotate, Section.FRAMING)
         tool("frame.fit", R.string.frame_fit, R.string.find_fit, Section.FRAMING)
@@ -291,7 +299,7 @@ internal fun FindDialog(section: Section, state: EditorState, dispatch: (EditorA
         val index = entries ?: return@produceState
         val scope = when {
             global -> Section.entries.toSet()
-            section == Section.EDITOR -> setOf(Section.EDITOR, Section.CLIPS, Section.MISSING, Section.PROJECTS)
+            section == Section.EDITOR -> setOf(Section.EDITOR, Section.CLIPS, Section.MISSING, Section.PROJECTS, Section.TIMING)
             section == Section.CLIPS -> setOf(Section.CLIPS, Section.MISSING)
             else -> setOf(section)
         }

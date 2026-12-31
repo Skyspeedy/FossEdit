@@ -18,9 +18,9 @@ data class BackupOptions(val media: Boolean, val history: Boolean = false)
 object ProjectBackup {
     const val MISSING = "content://unlinked.fossedit/"
     private const val MAGIC = 0x46454241 // FEBA
-    private const val VERSION = 2
+    private const val VERSION = 3
     private const val CHUNK = 128 * 1024
-    private const val MAX_RECORDS = Timeline.MAX_SPANS + 2 * Project.MAX_HISTORY
+    private const val MAX_RECORDS = Timeline.MAX_SPANS + 3 * Project.MAX_HISTORY
     private const val MAX_PIECES = 65536
     private val action = Regex("[a-z]+\\.[a-z_]{1,64}")
 
@@ -56,8 +56,7 @@ object ProjectBackup {
             for (span in clip.spans) {
                 val index = sources.getValue(span.media.source)
                 require(originals[index].sameMedia(span.media))
-                data.writeInt(index); data.writeLong(span.fromMs); data.writeLong(span.untilMs)
-                data.writeFraming(span.framing)
+                data.writeInt(index); data.writePiece(span)
             }
         }
         refs(snapshot.clips)
@@ -131,14 +130,13 @@ object ProjectBackup {
             cancel()
             val size = count(minOf(Timeline.MAX_SPANS, remaining))
             remaining -= size
-            Clip(List(size) { Span(originals[count(originals.lastIndex)], data.readLong(), data.readLong(),
-                if (version >= 2) data.readFraming() else Framing()) })
+            Clip(List(size) { data.readPiece(originals[count(originals.lastIndex)], version) })
         }
         fun refs(max: Int) = List(count(max)) { clips[count(clips.lastIndex)] }
         val live = refs(Timeline.MAX_SPANS)
         val history = List(count(limit)) {
             val key = data.readUTF().also { require(action.matches(it)) }
-            Change(key, count(Timeline.MAX_SPANS), count(Timeline.MAX_SPANS), refs(2), refs(2),
+            Change(key, count(Timeline.MAX_SPANS), count(Timeline.MAX_SPANS), refs(2), refs(if (version >= 3) 3 else 2),
                 canvas = if (version >= 2) data.readStyleChange() else null)
         }
         val project = Project(title, clips = live, history = history, cursor = cursor,

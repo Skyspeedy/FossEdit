@@ -29,7 +29,7 @@ class VideoInspector(private val context: Context) {
         val videos: Int, val audios: Int, val durationMs: Long, val width: Int, val height: Int,
         val hdrOrProtected: Boolean, val videoMime: String?, val audioMime: String?,
         val rotation: Int, val videoIndex: Int, val hdr: Boolean, val fps: Double?, val videoBps: Int?,
-        val audioBps: Int?, val profile: Int?, val transfer: Int?,
+        val audioBps: Int?, val profile: Int?, val transfer: Int?, val audioDurationMs: Long?,
     )
 
     suspend fun inspect(source: LocalContentUri): VideoInfo = readFormat(source, detailsRequested = false).video
@@ -94,14 +94,16 @@ class VideoInspector(private val context: Context) {
     suspend fun checkOutput(file: File, timeline: Timeline, settings: OutputSettings) {
         val size = settings.size(timeline.canvas)
         checkMp4(file, size.width, size.height, timeline.durationMs, timeline.hasAudio,
-            max(120L, timeline.spans.size * 40L).coerceAtMost(1000L), settings.codec.mime)
+            max(120L, timeline.spans.size * 40L).coerceAtMost(if (timeline.retimed) 200L else 1000L),
+            settings.codec.mime, checkSoundLength = timeline.retimed && timeline.hasAudio)
     }
 
     suspend fun checkProxy(file: File, info: VideoInfo, size: ProxySize) {
         checkMp4(file, size.width, size.height, info.durationMs, info.hasAudio, 100L, "video/avc")
     }
 
-    private suspend fun checkMp4(file: File, width: Int, height: Int, duration: Long, audio: Boolean, tolerance: Long, mime: String) {
+    private suspend fun checkMp4(file: File, width: Int, height: Int, duration: Long, audio: Boolean, tolerance: Long,
+                                 mime: String, checkSoundLength: Boolean = false) {
         currentCoroutineContext().ensureActive()
         if (!file.isFile || file.length() == 0L) throw MediaFailure(Problem.OUTPUT_CHECK)
         val extractor = MediaExtractor()
@@ -113,7 +115,9 @@ class VideoInspector(private val context: Context) {
                 (if (rotated) result.width else result.height) == height
             if (result.videos != 1 || result.videoMime != mime || !dimensionsMatch ||
                 result.hdrOrProtected || result.durationMs <= 0 || abs(result.durationMs - duration) > tolerance ||
-                result.audios != (if (audio) 1 else 0) || (audio && result.audioMime != "audio/mp4a-latm")
+                result.audios != (if (audio) 1 else 0) || (audio && result.audioMime != "audio/mp4a-latm") ||
+                (checkSoundLength && (result.audioDurationMs == null || abs(result.audioDurationMs - duration) > tolerance ||
+                    abs(result.audioDurationMs - result.durationMs) > tolerance))
             ) throw MediaFailure(Problem.OUTPUT_CHECK)
             currentCoroutineContext().ensureActive()
         } catch (error: MediaFailure) {
@@ -140,6 +144,7 @@ class VideoInspector(private val context: Context) {
         var fps: Double? = null
         var videoBps: Int? = null
         var audioBps: Int? = null
+        var audioDurationMs: Long? = null
         var profile: Int? = null
         var transfer: Int? = null
         var videoMime: String? = null
@@ -171,12 +176,13 @@ class VideoInspector(private val context: Context) {
                     audios++
                     audioMime = mime
                     audioBps = format.positive(MediaFormat.KEY_BIT_RATE)
+                    if (format.containsKey(MediaFormat.KEY_DURATION)) audioDurationMs = format.getLong(MediaFormat.KEY_DURATION) / 1000L
                 }
             }
             encrypted = encrypted || format.intOrZero("is-encrypted") != 0
         }
         return Tracks(videos, audios, duration, width, height, hdr || encrypted, videoMime, audioMime, rotation,
-            videoIndex, hdr, fps, videoBps, audioBps, profile, transfer)
+            videoIndex, hdr, fps, videoBps, audioBps, profile, transfer, audioDurationMs)
     }
 
     private fun MediaFormat.positive(key: String) = runCatching { intOrZero(key).takeIf { it > 0 } }.getOrNull()

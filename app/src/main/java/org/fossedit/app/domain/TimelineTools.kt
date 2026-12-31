@@ -5,20 +5,42 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 import org.fossedit.app.actions.Edge
 
-/** A junction can only borrow real footage from either side, leaving both spans nonempty. */
+/** Shifts are in played time. Each side consumes its own amount of source footage. */
 data class Junction(val left: Clip, val right: Clip, val timeMs: Long) {
-    val range = maxOf(1 - left.last.lengthMs, -right.first.fromMs)..
-        minOf(left.last.media.durationMs - left.last.untilMs, right.first.lengthMs - 1)
+    private val step = maxOf(left.last.speed.played, right.first.speed.played)
+    private fun onGrid(value: Long) = value / step * step
+    private fun Span.shorter() = if (frozen) holdMs - Span.MIN_HOLD else speed.timelineDelta(sourceLengthMs - 1)
+    private fun Span.longer(available: Long) = if (frozen) Span.MAX_HOLD - holdMs else speed.timelineDelta(available)
+
+    val range = -onGrid(minOf(left.last.shorter(), right.first.longer(right.first.fromMs)))..
+        onGrid(minOf(left.last.longer(left.last.media.durationMs - left.last.untilMs), right.first.shorter()))
     val movable get() = range.first != range.last
 
-    fun shift(delta: Long): List<Clip> {
-        require(delta in range)
-        return listOf(left.trim(Edge.END, left.last.untilMs + delta),
-            right.trim(Edge.START, right.first.fromMs + delta))
+    fun valid(delta: Long) = delta in range && delta == onGrid(delta)
+
+    fun previewMs(delta: Long): Long {
+        require(valid(delta))
+        val span = if (delta < 0) right.first else left.last
+        return if (span.frozen) span.fromMs else span.speed.sourceDelta(delta) +
+            (if (delta < 0) span.fromMs else span.untilMs - 1)
     }
 
-    fun snapShift(delta: Long, playhead: Long, tolerance: Long): Long = snap(delta.coerceIn(range), tolerance,
-        listOf(playhead - timeMs, 0L, range.first, range.last).filter { it in range })
+    fun shift(delta: Long): List<Clip> {
+        require(valid(delta))
+        val a = left.last
+        val b = right.first
+        val earlier = if (a.frozen) left.replacePiece(left.spans.lastIndex, a.copy(holdMs = a.holdMs + delta))
+            else left.trim(Edge.END, a.untilMs + a.speed.sourceDelta(delta))
+        val later = if (b.frozen) right.replacePiece(0, b.copy(holdMs = b.holdMs - delta))
+            else right.trim(Edge.START, b.fromMs + b.speed.sourceDelta(delta))
+        return listOf(earlier, later)
+    }
+
+    fun snapShift(delta: Long, playhead: Long, tolerance: Long, window: LongRange = range): Long {
+        require(0L in window && window.first >= range.first && window.last <= range.last)
+        return onGrid(snap(delta.coerceIn(window), tolerance,
+            listOf(playhead - timeMs, 0L, range.first, range.last).filter { it in window }))
+    }
 }
 
 /** Targets are edit timestamps (bounded by Timeline). Ties prefer the first marker. */

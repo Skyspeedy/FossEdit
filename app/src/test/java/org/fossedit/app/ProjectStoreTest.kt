@@ -238,6 +238,18 @@ class ProjectStoreTest {
         assertEquals(old.clips, open.edit(EditorAction.Undo).clips)
     }
 
+    @Test fun frozenV6MixedRecordsCanRedoAThreeClipInsertionAndUndoAfterSaving() {
+        fixture(6)
+        val old = store.open(projectId)
+        val redo = old.edit(EditorAction.Redo)
+        assertEquals(listOf(1500L, 1200L, 2500L), redo.clips.map { it.lengthMs })
+        assertFalse(redo.clips[1].first.hasAudio)
+        assertEquals(1600L, redo.clips[1].first.frameMs(1150))
+        store.commit(old, redo)
+        val open = store.open(projectId)
+        assertEquals(old.clips, open.edit(EditorAction.Undo).clips)
+    }
+
     @Test fun deleteRequiresAnExactKnownVersionAndDoesNotTouchOtherProjects() {
         val one = Project("One").append(a)
         val two = Project("Two").append(a)
@@ -273,11 +285,11 @@ class ProjectStoreTest {
         }
         record("project.index") {
             writeBytes("FEIX"); writeInt(version); writeUTF("Frozen 2A"); writeLong(2); writeInt(0)
-            if (version == 5) { writeInt(1); writeUTF(clipId) } else writeInt(0)
+            if (version in 5..6) { writeInt(1); writeUTF(clipId) } else writeInt(0)
             writeInt(1); writeUTF(deltaId)
             if (version != 1) writeInt(20)
             if (version == 3 || version == 4) writeBoolean(true)
-            if (version == 5) { writeBoolean(false); writeInt(0); writeUTF("AUTO"); writeUTF("BLACK") }
+            if (version in 5..6) { writeBoolean(false); writeInt(0); writeUTF("AUTO"); writeUTF("BLACK") }
             if (version == 4) {
                 writeInt(1)
                 writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
@@ -293,7 +305,20 @@ class ProjectStoreTest {
             writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90)
             writeLong(1234567); writeLong(100); writeLong(4100)
         }
-        if (version == 5) {
+        if (version == 6) {
+            val ids = (4..6).map { "00000000-0000-4000-8000-00000000000$it" }
+            ids.forEachIndexed { i, key -> record("clip-$key") {
+                writeBytes("FECL"); writeInt(3); writeInt(1)
+                writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
+                writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90); writeLong(1234567)
+                writeLong(if (i == 0) 100 else 1600); writeLong(listOf(1600L, 1601L, 4100L)[i])
+                write(ByteArray(6)); writeUTF("NORMAL"); writeLong(if (i == 1) 1200 else 0)
+            } }
+            record("delta-$deltaId") {
+                writeBytes("FEDL"); writeInt(3); writeUTF("timeline.freeze"); writeInt(0); writeInt(0)
+                writeInt(1); writeUTF(clipId); writeInt(3); ids.forEach { writeUTF(it) }; writeBoolean(false)
+            }
+        } else if (version == 5) {
             record("clip-$framedId") {
                 writeBytes("FECL"); writeInt(2); writeInt(1)
                 writeUTF("content://example.documents/document/1"); writeUTF("Example 1")

@@ -3,7 +3,10 @@ package org.fossedit.app.media
 
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
@@ -11,11 +14,13 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import org.fossedit.app.domain.Dimensions
+import org.fossedit.app.domain.OutputCatalog
 import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.PreviewQuality
 import org.fossedit.app.domain.Timeline
 import org.fossedit.app.domain.ProxyMap
 import org.fossedit.app.domain.ProxySize
+import org.fossedit.app.domain.Speed
 import org.fossedit.app.domain.previewCanvas
 import org.fossedit.app.model.VideoInfo
 
@@ -31,8 +36,11 @@ class MediaPlan(private val timeline: Timeline) {
         return MediaItem.Builder().setMediaId(index.toString()).setUri(uri)
     }
 
-    private fun cut(index: Int, proxies: ProxyMap): MediaItem.Builder {
+    private fun cut(index: Int, proxies: ProxyMap, preview: Boolean): MediaItem.Builder {
         val span = timeline.spans[index]
+        if (span.frozen) return MediaItem.Builder().setMediaId(index.toString()).setUri(StillFrames.address(index))
+            .setMimeType(if (preview) MimeTypes.APPLICATION_EXTERNALLY_LOADED_IMAGE else MimeTypes.IMAGE_RAW)
+            .setImageDurationMs(span.holdMs)
         return item(index, proxies).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(span.fromMs).setEndPositionMs(span.untilMs).build())
     }
@@ -44,31 +52,44 @@ class MediaPlan(private val timeline: Timeline) {
         val size = if (timeline.framed) timeline.previewCanvas(quality, proxies) else canvas
         val indices = if (scrub == null) timeline.spans.indices else scrub..scrub
         return indices.map { index ->
-            val builder = if (scrub == null) cut(index, proxies) else item(index, proxies)
-            if (timeline.framed || quality.effects) builder.setTag(PieceEffects(buildList {
+            val span = timeline.spans[index]
+            val builder = if (scrub == null || span.frozen) cut(index, proxies, preview = true) else item(index, proxies)
+            val factor = if (scrub == null) span.speed.factor else 1f
+            // Cadence sees decoder time, so e.g. a 15 fps preview at 2× admits 7.5 source frames per second.
+            val rate = if (scrub == null) quality.rate / factor else 0f
+            if (timeline.framed || timeline.retimed || quality.effects) builder.setTag(PieceEffects(buildList {
                 if (timeline.framed) add(framing(index, size))
                 else if (quality.side > 0) {
-                    val media = timeline.spans[index].media
-                    val proxy = proxies[media.source]?.size
-                    val side = minOf(proxy?.width ?: media.width, proxy?.height ?: media.height)
+                    // Unframed PlayerView already fits each source into the canvas. Preserve its aspect here.
+                    val proxy = proxies[span.media.source]?.size
+                    val side = minOf(proxy?.width ?: span.media.width, proxy?.height ?: span.media.height)
                     if (quality.side < side) add(Presentation.createForShortSide(quality.side))
                 }
-            }, if (scrub == null) quality.rate.toFloat() else 0f))
+            }, rate, factor))
             builder.build()
         }
     }
 
     fun composition(settings: OutputSettings, copyVideo: Boolean): Composition {
-        require(!copyVideo || !timeline.framed)
-        val items = timeline.spans.indices.map { cut(it, emptyMap()).build() }
+        require(!copyVideo || (!timeline.framed && !timeline.retimed))
+        val items = timeline.spans.indices.map { cut(it, emptyMap(), preview = false).build() }
         val size = settings.size(canvas)
         val edited = items.mapIndexed { index, item ->
             val span = timeline.spans[index]
             // Only an exact, independently verified sync sample can skip start-of-cut decoding.
             val input = if (copyVideo && items.size == 1) item.buildUpon().setClippingConfiguration(
                 item.clippingConfiguration.buildUpon().setStartsAtKeyFrame(true).build()).build() else item
-            val builder = EditedMediaItem.Builder(input).setDurationUs(span.media.durationMs * 1000)
-            settings.rate?.let { builder.setFrameRate(it) }
+            val builder = EditedMediaItem.Builder(input)
+            if (span.frozen) {
+                builder.setFrameRate(minOf(settings.rate ?: OutputCatalog.STILL_FPS, OutputCatalog.STILL_FPS))
+            } else {
+                builder.setDurationUs(span.media.durationMs * 1000)
+                settings.rate?.let { builder.setFrameRate(it) }
+                if (span.speed != Speed.NORMAL) builder.setSpeed(object : SpeedProvider {
+                    override fun getSpeed(timeUs: Long) = span.speed.factor
+                    override fun getNextSpeedChangeTimeUs(timeUs: Long) = C.TIME_UNSET
+                })
+            }
             if (timeline.framed) {
                 builder.setEffects(Effects(emptyList(), listOf(framing(index, size))))
             } else if (items.size > 1 || settings.side != null) {

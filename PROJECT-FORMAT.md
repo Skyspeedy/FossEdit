@@ -53,6 +53,14 @@ The editor and one active foreground task share the same in-memory project and c
 - **`FEDL` v2** appends a flag (0 or 1), then only when set the before and after styles in index encoding. `timeline.framing` can change a single piece and project style atomically. A style-only edit references the same clip. Replay checks the expected style on both branches. v1 has no style change. The next successful save writes v5, reusing existing immutable v1 records alongside new v2 records.
 - **`FEBA` v2** inserts the active style after the two backup flags, each span’s framing after its cut times, and each delta’s style change after its two reference lists. v1 remains readable with the defaults above. Duplicates and edits-only backups keep framing without including recovery records. See the independent v1/v2 backup fixtures in [FramingTest.kt](app/src/test/java/org/fossedit/app/FramingTest.kt).
 
+## Stage 6B timing
+
+- **`FEIX` v6** keeps the v5 index layout but marks the new piece and history semantics. The first successful save upgrades the index atomically. New projects and older projects can reference a mixture of immutable record versions. Unknown versions or invalid fields fail closed.
+- **`FECL` v3** appends a UTF speed name (`HALF`, `NORMAL`, `DOUBLE`) and signed 64-bit hold duration in milliseconds after the framing bytes of each piece. Older records default to normal speed and zero hold. Source times remain half-open. Played lengths round up to milliseconds, so joining independently rounded 2× pieces keeps separate spans if merging would change the total. Split and roll operate on whole source milliseconds; half-speed rolls use a two-millisecond grid.
+- A hold uses `NORMAL`, a source interval of one millisecond and a duration of 100–30,000 ms. It has the source framing and no sound. The limit of 2,073,600 source pixels applies before recovery substitution. The project stores the time reference, never a full-size still. A zero hold means moving footage.
+- **`FEDL` v3** permits up to three replacement clips for a single `timeline.freeze` change: optional prefix, hold, optional suffix. Resizing a hold and `timeline.speed` replace one clip. v1/v2 readers still enforce two replacement references. Undo and Redo reference the same immutable records.
+- **`FEBA` v3** uses the same new piece fields and replacement count bound. Older archives retain their original field ordering and defaults. See [timing tests](app/src/test/java/org/fossedit/app/TimingTest.kt) and the independent migration fixtures below.
+
 ## Future update gate
 
 1. Keep the frozen fixtures in [ProjectStoreTest.kt](app/src/test/java/org/fossedit/app/ProjectStoreTest.kt). Add a fixture for every distributed schema and test old projects with edits and redo, missing files, interruption and a second reopen after saving. Do not regenerate old fixtures with the new writer.

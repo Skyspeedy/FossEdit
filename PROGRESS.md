@@ -3,7 +3,7 @@
 ## Current checkpoint
 
 - **Approval:** the owner gave standing approval to continue the **whole roadmap** in order until stopped, without waiting for further questions or approvals. See [APPROVED-CHANGES.md](APPROVED-CHANGES.md). Do not infer phone-test results.
-- **Phase:** Stage 6A framing. Skip #12–#15. Android 15 emulator checks passed through 5C #11. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
+- **Phase:** Stage 6B speed and freeze. Android 15 emulator checks passed through 6A [build #16](https://github.com/Skyspeedy/FossEdit/actions/runs/52877795939/artifacts/18294445268). Skip #12–#15. The only confirmed physical phone result is stage 1 #3 on RMX3834 / Android 15.
 - **Setup:** no computer; RMX3834, Android 15. Phone RAM, free storage, codecs and thermal behavior are not measured.
 - **Specification:** [SPEC.md](SPEC.md) is the current entry point. The complete original is preserved byte-for-byte at [stages/SPEC-ORIGINAL.md](stages/SPEC-ORIGINAL.md), 224 lines, SHA-256 `de105673ef7b81509bfcaadff2631a2715e9b046f05e6a47e856ec66daba1821`.
 - **Upload gate:** keep the [audit](UPLOAD-AUDIT.md) before each push. Only the two approved main-only environment secrets may hold test signing material remotely. Never upload private project data, personal media, keys or passwords to Git, logs or artifacts.
@@ -35,8 +35,8 @@
 | 5A | Source details, supported proxy/export controls, sample copy, HDR limits | Signed #8 verified; Android 15 emulator passed except unavailable H.265; phone checks pending |
 | 5B | Background export, notifications and interruption handling | Skip #9; signed #10 verified and Android 15 emulator passed; phone checks pending |
 | 5C | Protected recovery choices after proxies | Signed #11 verified, Android 15 emulator passed; phone checks pending |
-| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#15; signed #16 verified; post-export replay retest and phone checks pending |
-| 6B | Basic speed and freeze frame | Follows 6A |
+| 6A | Crop, rotation, aspect ratio and backgrounds | Skip #12–#15; signed #16 verified; Android 15 emulator passed including post-export replay; phone checks pending |
+| 6B | Basic speed and freeze frame | Implemented locally; signed build and device checks pending |
 | 6C | Bounded reverse | Follows 6B |
 | 6D | Transitions and cut changes | Follows 6C |
 | 7 | Audio/sound effects/manual bleep | Not started |
@@ -364,3 +364,13 @@ APK size: **14,895,797 bytes**; ZIP download size reported by GitHub: **14,206,5
 
 - Local API 36 resources and Kotlin/Compose compile passed. [Manual build](https://github.com/Skyspeedy/FossEdit/actions/runs/52877795939) passed at `64cfdd9c2d169e88c0e54b6f7ad5baeedcb54824`. [Download #16](https://github.com/Skyspeedy/FossEdit/actions/runs/52877795939/artifacts/18294445268) (expires 2027-01-14 01:24 UTC). [Reports](https://github.com/Skyspeedy/FossEdit/actions/runs/52877795939/artifacts/18293951463): 100 tests passed, 0 failures or ignored. Lint: 0 errors, 44 warnings and 2 hints.
 - Independently checked six distribution files, licenses, source pointer, ZIP, checksum, single pinned v2/v3 signer, package and **20016**, permissions, private service and provider, service types and backup/transfer exclusions. APK **15,641,008 bytes**, SHA-256 `e9f94476cb39100b201d473ecdad8bfd8891322c9e41d06c3683469eee5c5b99`. The #11 → #16 emulator check requires the rebuilt preview at the saved end before testing Play, Pause, first-piece pixels and the original digest. [RMX3834 checklist](PHONE-ONLY.md#test-stage-6a--framing) pending.
+
+- [Android 15 #11 → #16](https://github.com/Skyspeedy/FossEdit/actions/runs/52879026249) passed on the standard runner, harness `f9e21f764e2d3e0450b75fe37a7a59be25528b22`. Verified both pins, update, Redo, Find, cancel, rotation, square crop and white background, Fit, Fill and history after restart. The proxy changed framing at the joined cut and returned to Play with the correct last picture. Both MP4s passed dimension, duration, first and last colour samples per piece, 192/384-frame decoding and AAC decoding. After the second export, the rebuilt preview showed the saved end; Play then Pause returned to the first piece with the correct picture. Two distinct outputs, original SHA-256 unchanged.
+
+### Stage 6B — speed and freeze
+
+- `timeline.speed` sets 0.5×, 1× or 2× on the piece at the playhead. Sound pitch follows speed. `timeline.freeze` inserts a separate silent hold or resizes one. Choose the nearest available frame **inside the cut** using a bounded scan, separately from where the moving footage resumes. The editor shows a draft and the resulting length. Source-time trim handles, played-time rolls, waveform ranges, recovery, framing, Undo and Redo share the time map. [Phone checklist](PHONE-ONLY.md#test-stage-6b--speed-and-freeze).
+- [Formats](PROJECT-FORMAT.md#stage-6b-timing): FEIX v6 and FECL/FEDL/FEBA v3. Independent fixtures include mixed v1/v3 records with a three-clip insertion on Redo and a v3 backup. Read old layouts without changing old records. Check both picture and sound lengths before publishing a retimed MP4 with audio.
+- Isolated probe of the pinned Media3 Sonic PCM implementation: synthetic stereo pulses at 44.1 and 48 kHz, 8 and 120 seconds, 0.5× and 2× with pitch following speed. All pulses detected; maximum offset and length discrepancy one sample. Retained short arrays were 59,664–69,376 bytes, without growth between the two test lengths. This excludes player, application, decoder, encoder and GPU costs. [Bitmap limits](BUILD-NOTES.md#stage-6b-speed-and-freezes) are allocation bounds, not measurements of total memory.
+- Local FFmpeg controls accepted normal, 0.5×, 2× and 2× → silent red-centre hold → 0.5× fixtures (maximum marker error 21 ms); rejected a deliberate 170 ms sound offset, incorrect pitch and a missing held marker. A separate 2× control accepted 192 uncapped and 120 capped frames in four seconds and rejected swapped cap labels. Simulated preview checks distinguished held and resumed pictures. These are harness checks, not Android results.
+- Local API 36 resources, Kotlin/Compose and 114 JVM tests passed, including timing boundaries, variable sample order, roll and split arithmetic, preview and export limits, recovery projection and old/new project history.

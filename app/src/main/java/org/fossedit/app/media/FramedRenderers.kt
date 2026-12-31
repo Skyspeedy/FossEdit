@@ -6,10 +6,19 @@ import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.Effect
 import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioOffloadSupport
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.image.ExternallyLoadedImageDecoder
+import androidx.media3.exoplayer.image.ImageDecoder
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.MediaSource
@@ -20,11 +29,69 @@ import java.nio.ByteBuffer
 import org.fossedit.app.domain.PreviewCadence
 
 @OptIn(UnstableApi::class)
-internal class PieceEffects(val effects: List<Effect>, val rate: Float)
+internal class PieceEffects(val effects: List<Effect>, val rate: Float, val speed: Float)
+
+@OptIn(UnstableApi::class)
+private fun Timeline.piece(id: MediaSource.MediaPeriodId): PieceEffects {
+    val period = getPeriodByUid(id.periodUid, Timeline.Period())
+    val item = getWindow(period.windowIndex, Timeline.Window()).mediaItem
+    return item.localConfiguration?.tag as PieceEffects
+}
 
 /** Switch at the decoded stream boundary, not in a delayed UI playlist callback. */
 @OptIn(UnstableApi::class)
-internal class FramedRenderers(context: Context) : DefaultRenderersFactory(context) {
+internal class FramedRenderers(context: Context, private val timed: Boolean, private val stills: StillFrames?) :
+    DefaultRenderersFactory(context) {
+    override fun getImageDecoderFactory(context: Context): ImageDecoder.Factory {
+        val loader = stills ?: return super.getImageDecoderFactory(context)
+        return ExternallyLoadedImageDecoder.Factory { loader.loadBitmap(it.uri) }
+    }
+
+    override fun buildAudioRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
+                                     enableDecoderFallback: Boolean, audioSink: AudioSink, eventHandler: Handler,
+                                     eventListener: AudioRendererEventListener, out: ArrayList<Renderer>) {
+        if (!timed) return super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector,
+            enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+        // Passthrough and offload can bypass speed processing. Demand decoded PCM on time-edited timelines.
+        val pcm = object : ForwardingAudioSink(audioSink) {
+            override fun supportsFormat(format: Format) = format.sampleMimeType == MimeTypes.AUDIO_RAW && super.supportsFormat(format)
+            override fun getFormatOffloadSupport(format: Format) = AudioOffloadSupport.DEFAULT_UNSUPPORTED
+        }
+        out.add(object : MediaCodecAudioRenderer(context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback,
+            eventHandler, eventListener, pcm) {
+            private val speeds = mutableMapOf<Long, PlaybackParameters>()
+
+            override fun onStreamChanged(formats: Array<Format>, startPositionUs: Long, offsetUs: Long,
+                                         mediaPeriodId: MediaSource.MediaPeriodId) {
+                val speed = timeline.piece(mediaPeriodId).speed
+                speeds[startPositionUs] = PlaybackParameters(speed, speed)
+                super.onStreamChanged(formats, startPositionUs, offsetUs, mediaPeriodId)
+            }
+
+            override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
+                val rate = speeds[outputStreamStartPositionUs] ?: playbackParameters
+                if (rate != super.getPlaybackParameters()) super.setPlaybackParameters(rate)
+            }
+
+            override fun onOutputStreamOffsetUsChanged(outputStreamOffsetUs: Long) {
+                super.onOutputStreamOffsetUsChanged(outputStreamOffsetUs)
+                // The sink drains the previous PCM before switching at the next buffer's timestamp.
+                setPlaybackParameters(speeds.getValue(outputStreamStartPositionUs))
+                speeds.keys.removeAll { it < outputStreamStartPositionUs }
+            }
+
+            override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
+                super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)
+                speeds[outputStreamStartPositionUs]?.let { setPlaybackParameters(it) }
+            }
+
+            override fun onDisabled() {
+                speeds.clear()
+                super.onDisabled()
+            }
+        })
+    }
+
     override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
                                      enableDecoderFallback: Boolean, eventHandler: Handler,
                                      eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long,
@@ -47,9 +114,7 @@ private class PieceRenderer(builder: Builder) : MediaCodecVideoRenderer(builder)
 
     override fun onStreamChanged(formats: Array<Format>, startPositionUs: Long, offsetUs: Long,
                                  mediaPeriodId: MediaSource.MediaPeriodId) {
-        val period = timeline.getPeriodByUid(mediaPeriodId.periodUid, Timeline.Period())
-        val item = timeline.getWindow(period.windowIndex, Timeline.Window()).mediaItem
-        pieces[startPositionUs] = item.localConfiguration?.tag as PieceEffects
+        pieces[startPositionUs] = timeline.piece(mediaPeriodId)
         super.onStreamChanged(formats, startPositionUs, offsetUs, mediaPeriodId)
     }
 

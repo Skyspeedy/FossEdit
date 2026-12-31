@@ -10,13 +10,6 @@ import org.fossedit.app.model.VideoInfo
 internal fun newId(): String = UUID.randomUUID().toString()
 internal fun validId(value: String) = value.length == 36 && runCatching { UUID.fromString(value).toString() == value }.getOrDefault(false)
 
-/** All source and timeline ranges are half-open millisecond intervals. */
-data class Span(val media: VideoInfo, val fromMs: Long = 0, val untilMs: Long = media.durationMs,
-                val framing: Framing = Framing()) {
-    init { require(fromMs >= 0 && fromMs < untilMs && untilMs <= media.durationMs) }
-    val lengthMs get() = untilMs - fromMs
-}
-
 /** A join groups spans without filling gaps, modifying source files or baking in an export. */
 data class Clip(val spans: List<Span>, val id: String = newId()) {
     init { require(validId(id) && spans.isNotEmpty()) }
@@ -25,8 +18,8 @@ data class Clip(val spans: List<Span>, val id: String = newId()) {
     val last get() = spans.last()
 
     fun range(edge: Edge): LongRange = when (edge) {
-        Edge.START -> 0L until first.untilMs
-        Edge.END -> (last.fromMs + 1)..last.media.durationMs
+        Edge.START -> if (first.frozen) first.fromMs..first.fromMs else 0L until first.untilMs
+        Edge.END -> if (last.frozen) last.untilMs..last.untilMs else (last.fromMs + 1)..last.media.durationMs
     }
 
     fun trim(edge: Edge, sourceMs: Long): Clip {
@@ -39,15 +32,26 @@ data class Clip(val spans: List<Span>, val id: String = newId()) {
         return if (pieces == spans) this else Clip(pieces)
     }
 
+    fun canSplit(offsetMs: Long): Boolean {
+        if (offsetMs !in 1 until lengthMs) return false
+        var at = offsetMs
+        for (span in spans) {
+            if (at == span.lengthMs) return true
+            if (at < span.lengthMs) return if (span.frozen) at in Span.MIN_HOLD..(span.lengthMs - Span.MIN_HOLD)
+                else span.playerMs(at) in 1 until span.sourceLengthMs
+            at -= span.lengthMs
+        }
+        return false
+    }
+
     fun split(offsetMs: Long): List<Clip> {
         require(offsetMs in 1 until lengthMs)
         var remaining = offsetMs
         for ((i, span) in spans.withIndex()) {
             if (remaining == span.lengthMs) return listOf(Clip(spans.take(i + 1)), Clip(spans.drop(i + 1)))
             if (remaining < span.lengthMs) {
-                val point = span.fromMs + remaining
-                return listOf(Clip(spans.take(i) + span.copy(untilMs = point)),
-                    Clip(listOf(span.copy(fromMs = point)) + spans.drop(i + 1)))
+                val (left, right) = span.splitAt(remaining)
+                return listOf(Clip(spans.take(i) + left), Clip(listOf(right) + spans.drop(i + 1)))
             }
             remaining -= span.lengthMs
         }
@@ -56,8 +60,9 @@ data class Clip(val spans: List<Span>, val id: String = newId()) {
 
     fun join(next: Clip): Clip {
         // Rejoin an exact split as one trimmable piece. Never restore a deleted gap.
-        val pieces = if (last.media == next.first.media && last.untilMs == next.first.fromMs && last.framing == next.first.framing) {
-            spans.dropLast(1) + last.copy(untilMs = next.first.untilMs) + next.spans.drop(1)
+        val merged = last.merge(next.first)
+        val pieces = if (merged != null) {
+            spans.dropLast(1) + merged + next.spans.drop(1)
         } else spans + next.spans
         return Clip(pieces)
     }
@@ -77,7 +82,9 @@ class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
     val canvas: Dimensions get() = style.aspect.size(spans.first())
     fun layout(span: Span) = FrameLayout(span.media.dimensions(), span.framing, canvas, style.background)
     val durationMs = spans.fold(0L) { sum, span -> Math.addExact(sum, span.lengthMs) }
-    val hasAudio = spans.any { it.media.hasAudio }
+    val hasAudio = spans.any { it.hasAudio }
+    val hasStills = spans.any { it.frozen }
+    val retimed = hasStills || spans.any { it.speed != Speed.NORMAL }
     private val originals = spans.groupBy { it.media.source }
     val sources get() = originals.keys
     private val spanStarts = spans.runningFold(0L) { t, s -> t + s.lengthMs }
@@ -102,7 +109,7 @@ class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
         val playhead = position(atMs)
         val here = spans.getOrNull(playhead.index)
         return buildList {
-            if (here?.media?.source == span.media.source) add(here.fromMs + playhead.localMs)
+            if (here?.media?.source == span.media.source) add(if (here.frozen) here.fromMs else here.fromMs + here.playerMs(playhead.localMs))
             add(0L); add(span.media.durationMs)
             originals[span.media.source].orEmpty().forEach { add(it.fromMs); add(it.untilMs) }
         }
@@ -128,7 +135,7 @@ class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
     /** A handle inside the loaded span can seek its clipped item directly. End times are exclusive. */
     fun seekWithin(index: Int, source: LocalContentUri, sourceMs: Long): Long? {
         val span = spans.getOrNull(index) ?: return null
-        if (span.media.source != source || sourceMs !in span.fromMs until span.untilMs) return null
+        if (span.frozen || span.media.source != source || sourceMs !in span.fromMs until span.untilMs) return null
         return sourceMs - span.fromMs
     }
 
@@ -152,7 +159,7 @@ data class Change(
     val action: String, val from: Int, val to: Int, val before: List<Clip>, val after: List<Clip>,
     val id: String = newId(), val canvas: CanvasChange? = null,
 ) {
-    init { require(validId(id) && from >= 0 && to >= 0 && before.size <= 2 && after.size <= 2) }
+    init { require(validId(id) && from >= 0 && to >= 0 && before.size <= 2 && after.size <= 3) }
 
     fun applyTo(clips: List<Clip>, forward: Boolean): List<Clip> {
         val start = if (forward) from else to
@@ -260,14 +267,19 @@ data class Project(
             copy(revision = revision + 1, history = history.drop(start).take(action.count),
                 cursor = cursor - start, limit = action.count)
         }
+        is EditorAction.SetSpeed -> splice(action.id, action.name) { clip ->
+            require(action.piece in clip.spans.indices)
+            val piece = clip.spans[action.piece]
+            require(!piece.frozen)
+            listOf(clip.replacePiece(action.piece, piece.copy(speed = action.speed)))
+        }
+        is EditorAction.FreezeFrame -> splice(action.id, action.name) { it.freeze(action) }
         is EditorAction.SetFraming -> {
             val i = index(action.id)
             val before = clips[i]
             require(action.piece in before.spans.indices)
             val piece = before.spans[action.piece]
-            val after = if (piece.framing == action.framing) before else Clip(before.spans.toMutableList().apply {
-                this[action.piece] = piece.copy(framing = action.framing)
-            })
+            val after = before.replacePiece(action.piece, piece.copy(framing = action.framing))
             val canvas = if (style == action.canvas) null else CanvasChange(style, action.canvas)
             if (before === after && canvas == null) this else
                 record(Change(action.name, i, i, listOf(before), listOf(after), canvas = canvas))

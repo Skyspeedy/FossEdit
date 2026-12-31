@@ -45,14 +45,14 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         fun clip(key: String) = records.getOrPut(key) {
             read(File(folder, "clip-$key"), CLIP, CLIP_VERSION) { version ->
                 val spans = List(count(Timeline.MAX_SPANS)) {
-                    Span(readVideo(), readLong(), readLong(), if (version >= 2) readFraming() else Framing())
+                    readPiece(readVideo(), version)
                 }
                 Clip(spans, key)
             }
         }
         val history = index.changes.map { key ->
             read(File(folder, "delta-$key"), DELTA, DELTA_VERSION) { version ->
-                Change(readUTF(), readInt(), readInt(), ids(2).map(::clip), ids(2).map(::clip), key,
+                Change(readUTF(), readInt(), readInt(), ids(2).map(::clip), ids(if (version >= 3) 3 else 2).map(::clip), key,
                     if (version >= 2) readStyleChange() else null)
             }
         }
@@ -92,8 +92,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
                 writeInt(clip.spans.size)
                 for (piece in clip.spans) {
                     writeVideo(piece.media)
-                    writeLong(piece.fromMs); writeLong(piece.untilMs)
-                    writeFraming(piece.framing)
+                    writePiece(piece)
                 }
             }
         }
@@ -247,9 +246,9 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         private const val INDEX = 0x46454958 // FEIX
         private const val CLIP = 0x4645434c // FECL
         private const val DELTA = 0x4645444c // FEDL
-        private const val INDEX_VERSION = 5
-        private const val CLIP_VERSION = 2
-        private const val DELTA_VERSION = 2
+        private const val INDEX_VERSION = 6
+        private const val CLIP_VERSION = 3
+        private const val DELTA_VERSION = 3
         private const val MAX_RECORD = 8 * 1024 * 1024
     }
 }

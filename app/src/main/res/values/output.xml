@@ -26,7 +26,7 @@
     <string name="setting_value">%1$s: %2$s</string>
     <string name="suggested_setting">Suggested: %1$s</string>
     <string name="no_other_values">No other supported values at these settings.</string>
-    <string name="export_slider_hint">Original keeps the edited canvas and source timing. Bitrate is automatic when re-encoding. A smaller resolution scales the whole canvas. Higher values cannot add detail to the original.</string>
+    <string name="export_slider_hint">Original keeps the edited canvas and timing, with no frame cap. At 2× the video can have twice as many frames per second. Bitrate is automatic when re-encoding. A smaller resolution scales the whole canvas. Higher values cannot add detail to the original.</string>
     <string name="export_dimensions">MP4 picture: %1$d × %2$d</string>
     <string name="proxy_slider_hint">Original plays the source files. Set a smaller short edge to adjust frame rate and bitrate. These settings only affect preview. Increasing them cannot add detail.</string>
     <string name="proxy_quality_hint">Proxies fit a 16:9 or portrait box up to the chosen size. They include full videos, even sections you cut. Smaller videos stay original. The cache holds up to 256 MiB. These copies are not backups.</string>
@@ -34,7 +34,7 @@
     <string name="copy_possible">This cut starts at a keyframe. FossEdit will try to copy the compressed video without losing quality. Sound may be re-encoded.</string>
     <string name="encode_required">This combination needs video encoding. Original does not guarantee a bit-for-bit copy.</string>
     <string name="format_hint">Sound uses AAC when present. This build accepts SDR video. Other containers and HDR conversion need separate tools. Encoder availability depends on the phone.</string>
-    <string name="output_unsupported">These settings are unavailable for the current clips, MP4 format or phone encoders. Try a smaller resolution, a different codec or Reset to Original.</string>
+    <string name="output_unsupported">These settings are unavailable for the current clips, MP4 format or phone encoders. Try a lower frame limit, a smaller resolution, a different codec or Reset to Original.</string>
     <string name="error_hdr">HDR video detected. This build cannot verify HDR colour through preview and export. Choose an SDR video. No tone mapping was applied.</string>
     <string name="output_estimate">Estimated MP4 size: %1$s</string>
     <string name="proxy_estimate">Estimated proxy storage: %1$s</string>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="time_edits">Speed and freeze</string>
+    <string name="speed">Speed</string>
+    <string name="speed_half">0.5×</string>
+    <string name="speed_normal">1×</string>
+    <string name="speed_double">2×</string>
+    <string name="speed_note">Changes the piece at the playhead. Sound speeds up or slows down with the picture, including pitch. Trim handles show original times.</string>
+    <string name="time_result">Project length: %1$s → %2$s</string>
+    <string name="freeze_frame">Freeze frame</string>
+    <string name="freeze_duration">Freeze duration</string>
+    <string name="freeze_time">Hold for %1$s</string>
+    <string name="freeze_note">Insert the nearest frame to source time %1$s as a silent clip. The video resumes from the cut. The still uses the source even in proxy preview.</string>
+    <string name="freeze_change">Change the silent hold on the frame at source time %1$s. Select a moving piece for speed changes.</string>
+    <string name="freeze_handle">Tap the still and open Speed and freeze to change its length. A split must leave at least 0.1 seconds on each side of a still.</string>
+    <string name="freeze_limit">This video is too large to freeze safely. Use a source with at most 2,073,600 pixels, such as 1920 × 1080.</string>
+    <string name="freeze_loading">Reading the frame…</string>
+    <string name="freeze_unavailable">Could not read this frame. Cancel, check the video and try a different position.</string>
+    <string name="timing_failed">Preview stopped while playing a speed change or still. Tap Check videos, try a lower preview setting or Undo the change.</string>
+    <string name="find_speed">playback speed fast slow motion double half tempo pitch time velocidad</string>
+    <string name="find_freeze">freeze frame hold pause still duration time congelar fotograma</string>
+</resources>

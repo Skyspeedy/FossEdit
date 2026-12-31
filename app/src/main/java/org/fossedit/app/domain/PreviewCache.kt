@@ -27,7 +27,7 @@ class PreviewCache(private val dir: File, private val space: () -> Long = { dir.
         val span = slice.span
         val m = span.media
         val id = listOf("v1", m.source.value, sourceVersion, m.sizeBytes, m.durationMs, m.width, m.height,
-            m.rotation, m.hasAudio, span.fromMs, span.untilMs, slice.fromMs, slice.untilMs).joinToString("\u0000")
+            m.rotation, span.hasAudio, span.fromMs, span.untilMs, slice.fromMs, slice.untilMs).joinToString("\u0000")
         return MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 

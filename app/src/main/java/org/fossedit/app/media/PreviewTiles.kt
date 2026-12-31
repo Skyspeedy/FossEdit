@@ -26,10 +26,13 @@ import kotlinx.coroutines.withContext
 import org.fossedit.app.domain.Peaks
 import org.fossedit.app.domain.PreviewCache
 import org.fossedit.app.domain.PreviewSlice
+import org.fossedit.app.domain.Span
 import org.fossedit.app.domain.Tile
+import org.fossedit.app.domain.freezeSampleMs
 import org.fossedit.app.model.VideoInfo
 
 data class TileImage(val bitmap: Bitmap?, val peaks: ByteArray)
+internal data class FreezeDraft(val frameMs: Long, val picture: Bitmap)
 
 /** Decode at most one small tile at a time, only while the timeline is idle. */
 class PreviewTiles(private val context: Context) {
@@ -46,9 +49,9 @@ class PreviewTiles(private val context: Context) {
             val key = cache.key(slice, modified ?: unknownVersion)
             currentCoroutineContext().ensureActive()
             val tile = attempt { cache.get(key) } ?: run {
-                val frame = attempt { frame(uri, slice) } ?: byteArrayOf()
+                val frame = withContext(pictureDispatcher) { attempt { frame(uri, slice) } } ?: byteArrayOf()
                 currentCoroutineContext().ensureActive()
-                val hasAudio = slice.span.media.hasAudio
+                val hasAudio = slice.span.hasAudio
                 val peaks = if (hasAudio) attempt { audio(uri, slice) } ?: byteArrayOf() else byteArrayOf()
                 currentCoroutineContext().ensureActive()
                 if (frame.size > 128 * 1024 || frame.isEmpty() && peaks.isEmpty()) return@withLock null
@@ -71,24 +74,55 @@ class PreviewTiles(private val context: Context) {
     catch (e: CancellationException) { throw e }
     catch (_: Exception) { null }
 
+    /** Resolve a frame inside this piece before enabling Apply. Closest to the last ms can be the next cut. */
+    internal suspend fun freezeDraft(span: Span, requestMs: Long): FreezeDraft? = withContext(Dispatchers.IO) {
+        val uri = Uri.parse(span.media.source.value)
+        val frameMs = if (span.frozen) span.fromMs else decoder.withLock {
+            val job = currentCoroutineContext()
+            attempt {
+                val extractor = MediaExtractor()
+                try {
+                    extractor.setDataSource(context, uri, null)
+                    val track = (0 until extractor.trackCount).single {
+                        extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+                    }
+                    extractor.selectTrack(track)
+                    val target = requestMs * 1000
+                    extractor.seekTo(target, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    span.freezeSampleMs(requestMs, sequence {
+                        // Read timestamps only, through the next sync sample. Bound work on unusually long GOPs.
+                        repeat(4096) {
+                            job.ensureActive()
+                            val time = extractor.sampleTime
+                            if (time < 0) return@sequence
+                            yield(time)
+                            if (time > target && extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) return@sequence
+                            if (!extractor.advance()) return@sequence
+                        }
+                        throw IllegalArgumentException("No bounded frame selection")
+                    })
+                } finally { extractor.release() }
+            }
+        } ?: return@withContext null
+        still(span.media, null, frameMs)?.let { FreezeDraft(frameMs, it) }
+    }
+
     /** One transient, scaled draft picture for the framing controls. Never write it to cache. */
-    suspend fun still(media: VideoInfo, proxy: File?, timeMs: Long): Bitmap? = withContext(Dispatchers.IO) {
+    suspend fun still(media: VideoInfo, proxy: File?, timeMs: Long): Bitmap? = withContext(pictureDispatcher) {
         decoder.withLock {
             val uri = if (proxy != null) Uri.fromFile(proxy) else Uri.parse(media.source.value)
-            attempt { picture(uri, media, timeMs * 1000, 512, 512) }
+            attempt { picture(uri, media.takeIf { proxy == null }, timeMs * 1000, 512, 512) }
         }
     }
 
-    private fun picture(uri: Uri, media: VideoInfo, timeUs: Long, width: Int, height: Int): Bitmap? {
+    private fun picture(uri: Uri, expected: VideoInfo?, timeUs: Long, width: Int, height: Int): Bitmap? {
         val retriever = MediaMetadataRetriever()
         val raw = try {
             retriever.setDataSource(context, uri)
             if (Build.VERSION.SDK_INT >= 27) {
                 retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, width, height)
             } else {
-                // API 26 can only retrieve a full frame. Skip large sources on these devices.
-                if (media.width.toLong() * media.height > 1920L * 1080) return null
-                retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                retriever.fullPicture(timeUs, expected)
             }
         } finally { retriever.release() } ?: return null
         val scale = minOf(width.toDouble() / raw.width, height.toDouble() / raw.height, 1.0)

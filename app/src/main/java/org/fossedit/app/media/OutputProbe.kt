@@ -38,7 +38,7 @@ internal suspend fun VideoInspector.outputCatalog(timeline: Timeline, proxy: Boo
     val videoTypes = muxer.getSupportedSampleMimeTypes(C.TRACK_TYPE_VIDEO)
     val formatsInMp4 = VideoCodec.entries.filter { it.mime in videoTypes }.toSet()
     val audio = MimeTypes.AUDIO_AAC in muxer.getSupportedSampleMimeTypes(C.TRACK_TYPE_AUDIO) &&
-        (timeline.spans.singleOrNull()?.let { formats.getValue(it.media.source).audioMime == MimeTypes.AUDIO_AAC } == true ||
+        (!timeline.retimed && timeline.spans.singleOrNull()?.let { formats.getValue(it.media.source).audioMime == MimeTypes.AUDIO_AAC } == true ||
             EncoderUtil.getSupportedEncoders(MimeTypes.AUDIO_AAC).isNotEmpty())
     val sizes = buildSet {
         if (proxy) {

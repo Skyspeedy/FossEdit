@@ -178,8 +178,9 @@ private fun QualityOptions(c: OutputCatalog, draft: OutputSettings, proxy: Boole
         change(if (proxy && it == null) OutputSettings() else draft.copy(side = it))
     }
     if (proxy && draft.side == null) return
-    SettingSlider("export.rate", R.string.output_fps, draft.rate, c.rates, R.string.fps_value,
-        if (proxy || 30 !in c.rates) 15 else 30, allowed = { c.supported(draft.copy(rate = it), proxy) }) {
+    val rates = if (proxy) c.proxyRates else c.rates
+    SettingSlider("export.rate", R.string.output_fps, draft.rate, rates, R.string.fps_value,
+        if (proxy || 30 !in rates) 15 else 30, allowed = { c.supported(draft.copy(rate = it), proxy) }) {
         change(draft.copy(rate = it))
     }
     SettingSlider("export.bitrate", R.string.output_bps, draft.bitrate, c.bitrates, R.string.bps_value,

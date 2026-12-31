@@ -67,6 +67,7 @@ import org.fossedit.app.domain.Clip
 import org.fossedit.app.domain.ExportPolicy
 import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.Section
+import org.fossedit.app.domain.Speed
 import org.fossedit.app.domain.Junction
 import org.fossedit.app.domain.editWindow
 import org.fossedit.app.domain.snap
@@ -129,8 +130,9 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
         color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     if (linked) {
         Column(Modifier.spotlight("timeline.trim")) {
-            TrimHandle(current, Edge.START, state, project, onAction)
-            TrimHandle(current, Edge.END, state, project, onAction)
+            if (!current.first.frozen) TrimHandle(current, Edge.START, state, project, onAction)
+            if (!current.last.frozen) TrimHandle(current, Edge.END, state, project, onAction)
+            if (current.first.frozen || current.last.frozen) Text(stringResource(R.string.freeze_handle), style = MaterialTheme.typography.bodySmall)
         }
         if (current.spans.size > 1) Text(stringResource(R.string.trim_joined_note), style = MaterialTheme.typography.bodySmall)
     }
@@ -141,9 +143,15 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
             onAction(EditorAction.Visit("timeline.framing"))
             nav.panel = Panel.FRAMING
         }, enabled = enabled && linked, modifier = Modifier.spotlight("timeline.framing")) { Text(stringResource(R.string.framing)) }
+        OutlinedButton(onClick = {
+            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+            val frozen = project.timeline.spans[project.timeline.position(state.positionMs).index].frozen
+            onAction(EditorAction.Visit(if (frozen) "timeline.freeze" else "timeline.speed"))
+            nav.panel = if (frozen) Panel.FREEZE else Panel.SPEED
+        }, enabled = enabled && linked) { Text(stringResource(R.string.time_edits)) }
         OutlinedButton(onClick = { onAction(EditorAction.Split(current.id, offset)) },
             modifier = Modifier.spotlight("timeline.split"),
-            enabled = enabled && !state.playing && offset in 1 until current.lengthMs) { Text(stringResource(R.string.split)) }
+            enabled = enabled && !state.playing && current.canSplit(offset)) { Text(stringResource(R.string.split)) }
         OutlinedButton(onClick = { onAction(EditorAction.Join(current.id)) },
             modifier = Modifier.spotlight("timeline.join_next"),
             enabled = enabled && linked && index < project.clips.lastIndex) { Text(stringResource(R.string.join_next)) }
@@ -193,7 +201,7 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
     fun preview(cut: Junction, raw: Long) {
         val window = editWindow(cut.range, 0, state.zoom)
         val tolerance = if (state.snapping) ((window.last - window.first) / 50).coerceAtMost(150) else 0L
-        val delta = cut.snapShift(raw, playhead, tolerance).coerceIn(window)
+        val delta = cut.snapShift(raw, playhead, tolerance, window)
         if (delta != shift) {
             if (delta != raw && state.snapping) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             shift = delta
@@ -303,6 +311,10 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
                             style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (missing) stringResource(R.string.missing_clip) else preciseTime(clip.lengthMs),
                             style = MaterialTheme.typography.labelMedium)
+                        if (clip.spans.size == 1 && (clip.first.frozen || clip.first.speed != Speed.NORMAL)) {
+                            Text(stringResource(if (clip.first.frozen) R.string.freeze_frame else clip.first.speed.label()),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
                 if (i < clips.lastIndex) {

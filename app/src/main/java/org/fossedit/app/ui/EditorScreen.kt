@@ -179,6 +179,7 @@ fun EditorScreen(
         }
         if (nav.panel == Panel.PREVIEW) PreviewDialog(state, onAction) { nav.panel = null }
         if (nav.panel == Panel.FRAMING) FramingDialog(state, onAction)
+        if (nav.panel == Panel.SPEED || nav.panel == Panel.FREEZE) TimingDialog(state, onAction)
         if (nav.panel == Panel.RECOVERY) RecoveryDialog(state, onAction)
         if (nav.panel == Panel.OUTPUT || nav.panel == Panel.PROXY) OutputDialog(state, nav.panel == Panel.PROXY, onAction)
         nav.find?.let { FindDialog(it, state, onAction) }
@@ -303,7 +304,7 @@ private fun MessagePanel(message: UserMessage, dismiss: () -> Unit) {
                 Text(stringResource(R.string.export_saved, message.savedName))
             }
             Text(messageText(message))
-            if ((message.problem == Problem.PROXY_LOST || message.problem == Problem.FRAMING_PREVIEW) && message.code.isNotEmpty()) {
+            if (message.problem in setOf(Problem.PROXY_LOST, Problem.FRAMING_PREVIEW, Problem.TIMING_PREVIEW) && message.code.isNotEmpty()) {
                 Text(stringResource(R.string.proxy_player_code, message.code))
             }
             message.copiedVideo?.let { copied -> Text(stringResource(if (copied) R.string.video_copied else R.string.video_encoded)) }
@@ -352,6 +353,7 @@ private fun messageText(message: UserMessage): String {
             Problem.CACHE_CLEANUP -> R.string.error_cache_cleanup
             Problem.OUTPUT_SETTINGS -> R.string.output_unsupported
             Problem.FRAMING_PREVIEW -> R.string.framing_failed
+            Problem.TIMING_PREVIEW -> R.string.timing_failed
             Problem.HDR_VIDEO -> R.string.error_hdr
             Problem.BACKGROUND_START -> R.string.error_background
             Problem.TASK_TIMEOUT -> R.string.error_timeout

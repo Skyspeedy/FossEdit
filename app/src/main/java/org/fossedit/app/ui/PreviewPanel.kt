@@ -183,7 +183,7 @@ internal fun PreviewStrip(state: EditorState) {
     }
     if (state.proxies.isNotEmpty() || state.proxiesPaused) {
         val current = timeline.spans.getOrNull(timeline.position(state.positionMs).index)
-        val proxy = state.proxies[current?.media?.source]
+        val proxy = state.proxies[current?.media?.source]?.takeUnless { current?.frozen == true }
         val label = when {
             state.proxiesPaused -> stringResource(R.string.proxy_paused)
             proxy != null -> stringResource(R.string.proxy_active, proxy.size.width, proxy.size.height)
@@ -224,9 +224,9 @@ internal fun PreviewStrip(state: EditorState) {
             tile.bitmap?.let { FramePicture(it, timeline.canvas, timeline.layout(slice.span), Modifier.size(86.dp, 50.dp)) }
             Column(Modifier.weight(1f)) {
                 val interval = stringResource(R.string.tile_range, preciseTime(slice.timelineMs),
-                    preciseTime(slice.timelineMs + slice.lengthMs))
+                    preciseTime(slice.timelineMs + slice.playedMs))
                 Text(interval, style = MaterialTheme.typography.labelSmall)
-                if (tile.peaks.isEmpty()) Text(stringResource(if (slice.span.media.hasAudio) R.string.wave_unavailable else R.string.no_audio),
+                if (tile.peaks.isEmpty()) Text(stringResource(if (slice.span.hasAudio) R.string.wave_unavailable else R.string.no_audio),
                     style = MaterialTheme.typography.labelSmall)
                 else {
                     val color = MaterialTheme.colorScheme.primary
@@ -240,7 +240,7 @@ internal fun PreviewStrip(state: EditorState) {
                             val amplitude = (peak * mid / 127).coerceAtLeast(0.5f)
                             drawLine(color, Offset(at, mid - amplitude), Offset(at, mid + amplitude), step * 0.72f)
                         }
-                        val at = x(((state.positionMs - slice.timelineMs).toFloat() / slice.lengthMs).coerceIn(0f, 1f))
+                        val at = x(((state.positionMs - slice.timelineMs).toFloat() / slice.playedMs).coerceIn(0f, 1f))
                         drawLine(androidx.compose.ui.graphics.Color.White, Offset(at, 0f), Offset(at, size.height), 2.dp.toPx())
                     }
                 }

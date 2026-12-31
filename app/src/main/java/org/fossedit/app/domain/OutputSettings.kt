@@ -65,11 +65,21 @@ data class EncoderRange(val name: String, val codec: VideoCodec, val size: Dimen
 data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUri, SourceFormat>,
                          val encoders: List<EncoderRange>, val mp4Video: Set<VideoCodec>, val aac: Boolean) {
     val first = timeline.spans.first().media
-    private val maxRate = formats.values.mapNotNull { it.fps }.maxOrNull()
-    private val knownRates = formats.values.all { it.fps != null }
+    private val proxyRate = formats.values.mapNotNull { it.fps }.maxOrNull()
+    private val playedRates = timeline.spans.map { span ->
+        if (span.frozen) STILL_FPS.toDouble() else formats[span.media.source]?.fps?.times(span.speed.factor)
+    }
+    private val maxRate = playedRates.filterNotNull().maxOrNull()
+    /** Media3 can forward the first decoder's unedited rate as an encoder hint, even on a mixed timeline. */
+    fun editedRate(settings: OutputSettings): Float? {
+        if (!timeline.retimed || null in playedRates) return null
+        val maximum = maxRate?.toFloat() ?: return null
+        return settings.rate?.toFloat()?.coerceAtMost(maximum) ?: maximum
+    }
     private val maxBits = formats.values.mapNotNull { it.videoBps?.toLong() ?: it.fileBps }.maxOrNull()
     val sides = OutputSettings.sides.filter { it < timeline.canvas.shortSide }
-    val rates = OutputSettings.rates.filter { knownRates && maxRate != null && it < maxRate }
+    val rates = OutputSettings.rates.filter { null !in playedRates && maxRate != null && it < maxRate }
+    val proxyRates = OutputSettings.rates.filter { formats.values.all { f -> f.fps != null } && proxyRate != null && it < proxyRate }
     val bitrates = OutputSettings.bitrates.filter { maxBits != null && it <= maxBits }
     private val ranges = encoders.groupBy { it.size }
     private val previewSizes = OutputSettings.sides.filter { it <= 720 }.associateWith { side ->
@@ -85,14 +95,16 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
     }
 
     fun canCopyVideo(settings: OutputSettings): Boolean {
-        if (!settings.original || timeline.spans.size != 1 || timeline.framed) return false
+        if (!settings.original || timeline.spans.size != 1 || timeline.framed || timeline.retimed) return false
         val piece = timeline.spans.single()
         val original = formats.getValue(piece.media.source)
         return original.mime == settings.codec.mime && original.syncAtMs == piece.fromMs
     }
 
-    private fun valid(settings: OutputSettings) = settings.codec in mp4Video && (!timeline.hasAudio || aac) &&
-        (settings.rate == null || settings.rate in rates) && (settings.bitrate == null || settings.bitrate in bitrates)
+    private fun valid(settings: OutputSettings, proxy: Boolean = false) = settings.codec in mp4Video &&
+        (aac || !(if (proxy) formats.values.any { it.video.hasAudio } else timeline.hasAudio)) &&
+        (settings.rate == null || settings.rate in (if (proxy) proxyRates else rates)) &&
+        (settings.bitrate == null || settings.bitrate in bitrates)
 
     private fun matches(settings: OutputSettings, size: Dimensions, fps: Double?): List<EncoderRange> {
         val target = if (settings.rate != null && fps != null) minOf(settings.rate.toDouble(), fps) else fps
@@ -108,7 +120,7 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
         matches(settings, Dimensions(size.width, size.height), formats.getValue(video.source).fps).map { it.name }.distinct()
 
     fun supported(settings: OutputSettings, proxy: Boolean = false): Boolean {
-        if (!valid(settings)) return false
+        if (!valid(settings, proxy)) return false
         if (!proxy) return canCopyVideo(settings) || candidates(settings).isNotEmpty()
         if (settings.codec != VideoCodec.AVC || settings.side !in proxySides) return false
         val inputs = previewRequirements.getValue(requireNotNull(settings.side))
@@ -119,14 +131,14 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
     fun estimate(settings: OutputSettings, proxy: Boolean = false): Long? {
         if (!supported(settings, proxy)) return null
         var bytes = 0.0
-        fun add(format: SourceFormat, size: Dimensions, length: Long): Boolean {
+        fun add(format: SourceFormat, size: Dimensions, length: Long, fps: Double? = format.fps): Boolean {
             val hasAudio = if (proxy) format.video.hasAudio else timeline.hasAudio
             val audio = if (hasAudio) format.audioBps ?: 128000 else 0
             val video = settings.bitrate?.toDouble() ?: run {
                 val bits = format.videoBps?.toDouble() ?: format.fileBps?.minus(audio)?.takeIf { it > 0 }?.toDouble()
                     ?: return false
                 val pixels = size.width.toDouble() * size.height / format.video.width / format.video.height
-                val rate = if (settings.rate != null && format.fps != null) minOf(1.0, settings.rate / format.fps) else 1.0
+                val rate = if (settings.rate != null && fps != null) minOf(1.0, settings.rate / fps) else 1.0
                 bits * pixels * rate
             }
             bytes += (video + audio) * length / 8000.0
@@ -138,8 +150,12 @@ data class OutputCatalog(val timeline: Timeline, val formats: Map<LocalContentUr
             }
         } else {
             val size = settings.size(timeline.canvas)
-            for (piece in timeline.spans) if (!add(formats.getValue(piece.media.source), size, piece.lengthMs)) return null
+            for ((index, piece) in timeline.spans.withIndex()) {
+                if (!add(formats.getValue(piece.media.source), size, piece.lengthMs, playedRates[index])) return null
+            }
         }
         return if (bytes.isFinite() && bytes in 1.0..Long.MAX_VALUE.toDouble()) bytes.roundToLong() else null
     }
+
+    companion object { const val STILL_FPS = 24 }
 }
