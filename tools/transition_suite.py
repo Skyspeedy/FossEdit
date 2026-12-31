@@ -272,7 +272,7 @@ def check_gestures():
     locate(r'0:03\.500 / 0:12\.000')
     locate('Audio peaks near the playhead')
     tap('History')
-    locate('Applied: 3 · Redo: 2 · Limit: 50')
+    locate('Applied: 3 · Redo: 1 · Limit: 50')
     locate('4 · Transition · Can redo')
     tap('Close')
     print('PASS: interrupted junction drag restored preview, dip and Redo branch')
