@@ -92,7 +92,8 @@ class ReverseTest {
                 val pcm = ReverseAudio(file, 48_000, channels, 0, (frames * 1_000_000L + 24_000) / 48_000)
                 val source = ByteBuffer.allocate(frames * pcm.stride)
                 repeat(frames) { i -> repeat(channels) { source.putShort((i * 2 + it + 1).toShort()) } }
-                pcm.write(0, source.flip())
+                source.flip()
+                pcm.write(0, source)
                 val input = ReverseAacInput(pcm, true)
                 val result = ByteArrayOutputStream()
                 val block = ByteBuffer.allocate(1024 * pcm.stride)
