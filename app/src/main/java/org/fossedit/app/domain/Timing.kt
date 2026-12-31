@@ -109,6 +109,10 @@ internal fun Clip.replacePiece(index: Int, span: Span): Clip = if (spans[index] 
 
 /** Select the changed piece even on Redo after reopening a project. The delta contains both clocks. */
 internal fun Change.timeAnchor(previousMs: Long, next: Timeline, undo: Boolean): Long? {
+    if (action == TRANSITION_ACTION) {
+        val half = (next.fittedTransition(from)?.durationMs ?: 0L) / 2
+        return maxOf(next.startMs(from), next.startMs(from + 1) - half - 500)
+    }
     if (action != "timeline.speed" && action != "timeline.freeze" && action != "timeline.reverse") return null
     val original = before.singleOrNull() ?: return null
     if (from != to || from !in next.clips.indices) return null

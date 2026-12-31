@@ -11,6 +11,8 @@ import org.fossedit.app.domain.PreviewOptions
 import org.fossedit.app.domain.RecoveryQuality
 import org.fossedit.app.domain.Span
 import org.fossedit.app.domain.Speed
+import org.fossedit.app.domain.TRANSITION_ACTION
+import org.fossedit.app.domain.Transition
 
 /** A local provider grant, not a path to overwrite or a network URL. */
 @JvmInline
@@ -97,6 +99,9 @@ sealed interface EditorAction {
     }
 
     sealed interface Edit : EditorAction
+    data class SetTransition(val leftId: String, val rightId: String, val transition: Transition?) : Edit {
+        override val name = TRANSITION_ACTION
+    }
     data class SetReverse(val id: String, val piece: Int, val reversed: Boolean) : Edit {
         init { require(piece >= 0) }
         override val name = "timeline.reverse"

@@ -12,20 +12,27 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import org.fossedit.app.domain.Dimensions
+import org.fossedit.app.domain.DipClock
 import org.fossedit.app.domain.FrameLayout
+import org.fossedit.app.domain.Speed
 
 /** Same SDR pass in the player and exporter. No readback or per-frame bitmap allocation. */
 @OptIn(UnstableApi::class)
-internal class FramingEffect(private val layout: FrameLayout, private val size: Dimensions) : GlEffect {
+internal class FramingEffect(private val layout: FrameLayout, private val size: Dimensions,
+                            private val dip: DipClock? = null) : GlEffect {
+    fun forPlayer(offsetUs: Long, positionInWindowUs: Long, adjustmentUs: Long, speed: Speed) =
+        if (dip == null) this else FramingEffect(layout, size, dip.forPlayer(offsetUs, positionInWindowUs, adjustmentUs, speed))
+
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): BaseGlShaderProgram {
         if (useHdr) throw VideoFrameProcessingException("SDR framing only")
-        return try { FrameProgram(layout, size) }
+        return try { FrameProgram(layout, size, dip) }
         catch (e: GlUtil.GlException) { throw VideoFrameProcessingException(e) }
     }
 }
 
 @OptIn(UnstableApi::class)
-private class FrameProgram(layout: FrameLayout, private val output: Dimensions) : BaseGlShaderProgram(false, 1) {
+private class FrameProgram(layout: FrameLayout, private val output: Dimensions, private val dip: DipClock?) :
+    BaseGlShaderProgram(false, 1) {
     private val shader = GlProgram("""
         attribute vec2 position;
         attribute vec2 sampleAt;
@@ -38,7 +45,9 @@ private class FrameProgram(layout: FrameLayout, private val output: Dimensions) 
         precision mediump float;
         uniform sampler2D picture;
         varying highp vec2 uv;
-        void main() { gl_FragColor = texture2D(picture, uv); }
+        uniform float gain;
+        uniform float bias;
+        void main() { gl_FragColor = vec4(texture2D(picture, uv).rgb * gain + vec3(bias), 1.0); }
     """.trimIndent())
     private val red = (layout.background.rgb shr 16) / 255f
     private val green = (layout.background.rgb shr 8 and 255) / 255f
@@ -62,11 +71,16 @@ private class FrameProgram(layout: FrameLayout, private val output: Dimensions) 
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
         try {
-            GLES20.glClearColor(red, green, blue, 1f)
+            val opacity = dip?.opacity(presentationTimeUs) ?: 0f
+            val gain = 1f - kotlin.math.abs(opacity)
+            val bias = maxOf(0f, opacity)
+            GLES20.glClearColor(red * gain + bias, green * gain + bias, blue * gain + bias, 1f)
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
             GLES20.glClearColor(0f, 0f, 0f, 0f)
             shader.use()
             shader.setSamplerTexIdUniform("picture", inputTexId, 0)
+            shader.setFloatUniform("gain", gain)
+            shader.setFloatUniform("bias", bias)
             shader.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GlUtil.checkGlError()

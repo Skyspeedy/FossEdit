@@ -5,7 +5,7 @@ import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
 
-enum class Section { EDITOR, PROJECTS, CLIPS, HISTORY, PREVIEW, MISSING, LEGAL, SOURCES, OUTPUT, RECOVERY, FRAMING, TIMING }
+enum class Section { EDITOR, PROJECTS, CLIPS, HISTORY, PREVIEW, MISSING, LEGAL, SOURCES, OUTPUT, RECOVERY, FRAMING, TIMING, TRANSITIONS }
 enum class ResultOrder { ALPHABETICAL, RECENT }
 
 /** Only action keys and generated IDs go into recents; never persist a query, title or URI. */

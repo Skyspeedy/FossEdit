@@ -53,11 +53,12 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         val history = index.changes.map { key ->
             read(File(folder, "delta-$key"), DELTA, DELTA_VERSION) { version ->
                 Change(readUTF(), readInt(), readInt(), ids(2).map(::clip), ids(if (version >= 3) 3 else 2).map(::clip), key,
-                    if (version >= 2) readStyleChange() else null)
+                    if (version >= 2) readStyleChange() else null,
+                    if (version >= 5) readCuts(3) else emptyMap(), if (version >= 5) readCuts(1) else emptyMap())
             }
         }
         val project = Project(index.title, id, index.revision, index.order.map(::clip),
-            history, index.cursor, index.limit, index.keepCopies, index.recovery, index.style)
+            history, index.cursor, index.limit, index.keepCopies, index.recovery, index.style, index.transitions)
         // Reject inconsistent history now rather than silently discarding it on the next edit.
         project.validateHistory()
         validateProtection(project)
@@ -107,6 +108,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
                 writeUTF(change.action); writeInt(change.from); writeInt(change.to)
                 writeIds(change.before.map { it.id }); writeIds(change.after.map { it.id })
                 writeStyleChange(change.canvas)
+                writeCuts(change.removedCuts); writeCuts(change.addedCuts)
             }
         }
         syncDirectory(folder)
@@ -121,6 +123,7 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
                 writeUTF(copy.sourceHash); writeUTF(copy.storedHash)
             }
             writeStyle(next.style)
+            writeCuts(next.transitions)
         }
         // The switch is the commit point. If a directory sync fails, retain even the old
         // records: the app can reopen either revision after a sudden power loss.
@@ -161,9 +164,10 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
 
     private data class Index(val title: String, val revision: Long, val cursor: Int, val order: List<String>,
                              val changes: List<String>, val limit: Int, val keepCopies: Boolean, val recovery: List<RecoveryCopy>,
-                             val style: CanvasStyle)
+                             val style: CanvasStyle, val transitions: Map<Int, Transition>)
 
-    private fun Project.index() = Index(title, revision, cursor, clips.map { it.id }, history.map { it.id }, limit, keepCopies, recovery, style)
+    private fun Project.index() = Index(title, revision, cursor, clips.map { it.id }, history.map { it.id },
+        limit, keepCopies, recovery, style, transitions)
 
     private fun validateProtection(project: Project) {
         if (project.recovery.isEmpty()) return
@@ -196,7 +200,9 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
             RecoveryCopy(readVideo(), readVideo(), RecoveryQuality.valueOf(readUTF()), readUTF(), readUTF())
         }
         val style = if (version >= 5) readStyle() else CanvasStyle()
-        Index(title, revision, cursor, order, history, limit, copies, protected, style)
+        val cuts = if (version >= 8) readCuts(Timeline.MAX_SPANS - 1) else emptyMap()
+        require(cuts.keys.all { it in 0 until order.lastIndex })
+        Index(title, revision, cursor, order, history, limit, copies, protected, style, cuts)
     }
 
     private fun DataInputStream.count(max: Int) = readInt().also { require(it in 0..max) }
@@ -246,9 +252,9 @@ class ProjectStore(private val root: File, private val syncDirectory: (File) -> 
         private const val INDEX = 0x46454958 // FEIX
         private const val CLIP = 0x4645434c // FECL
         private const val DELTA = 0x4645444c // FEDL
-        private const val INDEX_VERSION = 7
+        private const val INDEX_VERSION = 8
         private const val CLIP_VERSION = 4
-        private const val DELTA_VERSION = 4
+        private const val DELTA_VERSION = 5
         private const val MAX_RECORD = 8 * 1024 * 1024
     }
 }

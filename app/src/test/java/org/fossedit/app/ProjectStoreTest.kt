@@ -8,10 +8,12 @@ import java.io.IOException
 import java.util.zip.CRC32
 import org.fossedit.app.actions.Edge
 import org.fossedit.app.actions.EditorAction
+import org.fossedit.app.domain.Dip
 import org.fossedit.app.domain.IncompatibleProject
 import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.ProjectStore
 import org.fossedit.app.domain.Span
+import org.fossedit.app.domain.Transition
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -266,6 +268,23 @@ class ProjectStoreTest {
         assertArrayEquals(bytes, original.readBytes())
     }
 
+    @Test fun frozenV8TransitionRedoRetainsBothOlderClipRecordsAndTheOriginalRequest() {
+        fixture(8)
+        val old = store.open(projectId)
+        val folder = temp.root.resolve(projectId)
+        val records = listOf(clipId, framedId).associate { "clip-$it" to folder.resolve("clip-$it").readBytes() }
+        assertEquals(Transition(Dip.BLACK, 1000), old.timeline.fittedTransition(0))
+        assertTrue(old.timeline.hasReverse)
+        val redo = old.edit(EditorAction.Redo)
+        assertEquals(Transition(Dip.WHITE, 2000), redo.timeline.fittedTransition(0))
+        store.commit(old, redo)
+        val opened = store.open(projectId)
+        assertEquals(redo, opened)
+        store.commit(opened, opened.edit(EditorAction.Undo))
+        assertEquals(old.transitions, store.open(projectId).transitions)
+        records.forEach { (name, bytes) -> assertArrayEquals(bytes, folder.resolve(name).readBytes()) }
+    }
+
     @Test fun deleteRequiresAnExactKnownVersionAndDoesNotTouchOtherProjects() {
         val one = Project("One").append(a)
         val two = Project("Two").append(a)
@@ -301,11 +320,13 @@ class ProjectStoreTest {
         }
         record("project.index") {
             writeBytes("FEIX"); writeInt(version); writeUTF("Frozen 2A"); writeLong(2); writeInt(0)
-            if (version in 5..7) { writeInt(1); writeUTF(clipId) } else writeInt(0)
+            if (version == 8) { writeInt(2); writeUTF(clipId); writeUTF(framedId) }
+            else if (version in 5..7) { writeInt(1); writeUTF(clipId) } else writeInt(0)
             writeInt(1); writeUTF(deltaId)
             if (version != 1) writeInt(20)
             if (version == 3 || version == 4) writeBoolean(true)
-            if (version in 5..7) { writeBoolean(false); writeInt(0); writeUTF("AUTO"); writeUTF("BLACK") }
+            if (version in 5..8) { writeBoolean(false); writeInt(0); writeUTF("AUTO"); writeUTF("BLACK") }
+            if (version == 8) { writeInt(1); writeInt(0); writeUTF("BLACK"); writeInt(1000) }
             if (version == 4) {
                 writeInt(1)
                 writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
@@ -321,14 +342,19 @@ class ProjectStoreTest {
             writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90)
             writeLong(1234567); writeLong(100); writeLong(4100)
         }
-        if (version == 7) {
+        if (version == 7 || version == 8) {
             record("clip-$framedId") {
                 writeBytes("FECL"); writeInt(4); writeInt(1)
                 writeUTF("content://example.documents/document/1"); writeUTF("Example 1")
                 writeLong(5000); writeInt(1920); writeInt(1080); writeBoolean(true); writeInt(90); writeLong(1234567)
                 writeLong(100); writeLong(4100); write(ByteArray(6)); writeUTF("NORMAL"); writeLong(0); writeByte(1)
             }
-            record("delta-$deltaId") {
+            if (version == 8) record("delta-$deltaId") {
+                writeBytes("FEDL"); writeInt(5); writeUTF("timeline.transition"); writeInt(0); writeInt(0)
+                repeat(2) { writeInt(2); writeUTF(clipId); writeUTF(framedId) }; writeBoolean(false)
+                writeInt(1); writeInt(0); writeUTF("BLACK"); writeInt(1000)
+                writeInt(1); writeInt(0); writeUTF("WHITE"); writeInt(2000)
+            } else record("delta-$deltaId") {
                 writeBytes("FEDL"); writeInt(4); writeUTF("timeline.reverse"); writeInt(0); writeInt(0)
                 writeInt(1); writeUTF(clipId); writeInt(1); writeUTF(framedId); writeBoolean(false)
             }

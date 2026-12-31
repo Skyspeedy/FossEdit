@@ -1,5 +1,10 @@
 # FossEdit public upload audit
 
+## Stage 6D — transitions
+
+- Reviewed the 6C acceptance record and 6D changes: typed action, sparse junction deltas, old and new records, recovery projection, per-piece clocks, shader and still overlay, cut controls, search, strings, synthetic tests, compatibility and phone instructions. Measurements use synthetic inputs and aggregate counters. No captured display, personal media, project data, raw logs, private probe code, signing files or credentials included.
+- Build changes are limited to version and stage labels and 6D distribution/report names. Same manual standard runner, pinned test-only signer, validation before signing and six-file distribution plus separate reports. No new dependencies, permissions or uploads.
+
 ## Stage 6C — bounded reverse
 
 - Reviewed three text files for the #21 retest: the synthetic playback measurements, progress and this audit. The focused emulator's chart colour and counter are checked in memory. Only numbers and fixed error categories are logged. Same two verified APK pins and manual standard runner; no device images, project data, credentials, media or signing changes.

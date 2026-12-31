@@ -64,11 +64,13 @@ import org.fossedit.app.R
 import org.fossedit.app.actions.Edge
 import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.domain.Clip
+import org.fossedit.app.domain.Dip
 import org.fossedit.app.domain.ExportPolicy
 import org.fossedit.app.domain.Project
 import org.fossedit.app.domain.Section
 import org.fossedit.app.domain.Speed
 import org.fossedit.app.domain.Junction
+import org.fossedit.app.domain.TRANSITION_ACTION
 import org.fossedit.app.domain.editWindow
 import org.fossedit.app.domain.snap
 import org.fossedit.app.domain.timeAt
@@ -191,9 +193,12 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
     var destination by remember(clips) { mutableIntStateOf(-1) }
     var finger by remember { mutableFloatStateOf(0f) }
     var chosenCut by remember(clips) { mutableIntStateOf(-1) }
-    val targetKey = LocalNavigation.current.target
+    val nav = LocalNavigation.current
+    val targetKey = nav.target
     LaunchedEffect(targetKey) {
-        if (targetKey == "timeline.roll" && clips.size > 1) chosenCut = selection.coerceIn(0, clips.lastIndex - 1)
+        if (targetKey == "timeline.roll" && clips.size > 1) {
+            chosenCut = nav.cutIndex.takeIf { it in 0 until clips.lastIndex } ?: selection.coerceIn(0, clips.lastIndex - 1)
+        }
     }
     var shift by remember(clips) { mutableStateOf<Long?>(null) }
     val junction = remember(clips, chosenCut) {
@@ -325,18 +330,40 @@ private fun ClipStrip(state: EditorState, project: Project, selection: Int, enab
                     }
                 }
                 if (i < clips.lastIndex) {
-                    val description = stringResource(R.string.adjust_cut, i + 1, i + 2)
+                    val description = stringResource(R.string.transition_cut, i + 1, i + 2)
+                    val request = project.transitions[i]
+                    val fitted = project.timeline.fittedTransition(i)
+                    val status = if (request == null) stringResource(R.string.no_transition) else transitionSummary(request, fitted)
+                    val symbol = when {
+                        request == null -> "↔"
+                        request != fitted -> "!"
+                        request.dip == Dip.BLACK -> "◐"
+                        else -> "◑"
+                    }
                     TextButton(modifier = Modifier.width(48.dp).heightIn(min = 64.dp).semantics {
-                        contentDescription = description; selected = chosenCut == i
+                        contentDescription = description; stateDescription = status; selected = chosenCut == i
                     }, enabled = enabled && linked, onClick = {
                         if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
-                        chosenCut = if (chosenCut == i) -1 else i
-                    }) { Text("↔", style = MaterialTheme.typography.titleLarge) }
+                        chosenCut = -1
+                        nav.cutIndex = i
+                        nav.target = ""
+                        nav.panel = Panel.TRANSITION
+                        onAction(EditorAction.Visit(TRANSITION_ACTION))
+                    }) { Text(symbol, style = MaterialTheme.typography.titleLarge) }
                 }
             }
         }
     }
     if (moving >= 0) Text(stringResource(R.string.moving_clip, moving + 1, destination + 1))
+    if (linked && project.transitions.isNotEmpty()) {
+        val first = if (junction != null) chosenCut else selection - 1
+        val last = if (junction != null) chosenCut else selection
+        for (i in first..last) project.transitions[i]?.let { request ->
+            val fitted = request.fitted(clips[i].last, clips[i + 1].first, shift ?: 0L)
+            Text(stringResource(R.string.dip_summary, i + 1, i + 2, transitionSummary(request, fitted)),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+    }
     if (linked && junction != null) {
         val label = stringResource(R.string.adjust_cut, chosenCut + 1, chosenCut + 2)
         val at = preciseTime(junction.timeMs + (shift ?: 0L))

@@ -79,14 +79,14 @@ data class Clip(val spans: List<Span>, val id: String = newId()) {
 data class PlayPosition(val index: Int, val localMs: Long)
 
 /** Shared ordered cuts. Saved timelines reference originals; recovery is an explicit session projection. */
-class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
+class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle(), val transitions: Map<Int, Transition> = emptyMap()) {
     init {
         // Check counts before flattening references from a restored project.
         require(clips.size <= MAX_SPANS && clips.sumOf { it.spans.size.toLong() } <= MAX_SPANS)
         require(clips.distinctBy { it.id }.size == clips.size)
+        require(transitions.keys.all { it in 0 until clips.lastIndex })
     }
     val spans = clips.flatMap { it.spans }
-    val framed = style != CanvasStyle() || spans.any { it.framing != Framing() }
     val canvas: Dimensions get() = style.aspect.size(spans.first())
     fun layout(span: Span) = FrameLayout(span.media.dimensions(), span.framing, canvas, style.background)
     val durationMs = spans.fold(0L) { sum, span -> Math.addExact(sum, span.lengthMs) }
@@ -102,6 +102,10 @@ class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
     init {
         require(durationMs <= Long.MAX_VALUE / 1000)
     }
+
+    internal val curves = dipCurves()
+    val framed = curves.isNotEmpty() || style != CanvasStyle() || spans.any { it.framing != Framing() }
+    fun fittedTransition(index: Int) = transitions[index]?.fitted(clips[index].last, clips[index + 1].first)
 
     fun startMs(index: Int) = clipStarts[index]
 
@@ -167,8 +171,12 @@ class Timeline(val clips: List<Clip>, val style: CanvasStyle = CanvasStyle()) {
 data class Change(
     val action: String, val from: Int, val to: Int, val before: List<Clip>, val after: List<Clip>,
     val id: String = newId(), val canvas: CanvasChange? = null,
+    val removedCuts: Map<Int, Transition> = emptyMap(), val addedCuts: Map<Int, Transition> = emptyMap(),
 ) {
-    init { require(validId(id) && from >= 0 && to >= 0 && before.size <= 2 && after.size <= 3) }
+    init {
+        require(validId(id) && from in 0..Timeline.MAX_SPANS && to in 0..Timeline.MAX_SPANS && before.size <= 2 && after.size <= 3)
+        validateCuts()
+    }
 
     fun applyTo(clips: List<Clip>, forward: Boolean): List<Clip> {
         val start = if (forward) from else to
@@ -197,6 +205,7 @@ data class Project(
     val keepCopies: Boolean = false,
     val recovery: List<RecoveryCopy> = emptyList(),
     val style: CanvasStyle = CanvasStyle(),
+    val transitions: Map<Int, Transition> = emptyMap(),
 ) {
     internal val protectionBySource = recovery.associateBy { it.original.source }
 
@@ -206,7 +215,7 @@ data class Project(
         require(recovery.size <= Timeline.MAX_SPANS && protectionBySource.size == recovery.size &&
             recovery.distinctBy { it.stored.source }.size == recovery.size)
     }
-    val timeline = Timeline(clips, style)
+    val timeline = Timeline(clips, style, transitions)
     val canUndo get() = cursor > 0
     val canRedo get() = cursor < history.size
     val entry get() = ProjectEntry(id, title)
@@ -237,19 +246,25 @@ data class Project(
             val before = replace(change.before)
             val after = replace(change.after)
             if (before == change.before && after == change.after) change
-            else Change(change.action, change.from, change.to, before, after, canvas = change.canvas)
+            else change.copy(id = newId(), before = before, after = after)
         })
     }
 
     fun validateHistory() {
-        fun verify(clips: List<Clip>, delta: Change, forward: Boolean) = delta.applyTo(clips, forward).also { list ->
-            require(list.sumOf { it.spans.size } <= Timeline.MAX_SPANS && list.distinctBy { it.id }.size == list.size)
-            require(list.fold(0L) { ms, clip -> Math.addExact(ms, clip.lengthMs) } <= Long.MAX_VALUE / 1000)
+        fun verify(branch: List<Change>, forward: Boolean) {
+            var list = clips
+            var cuts = transitions
+            var canvas = style
+            for (delta in branch) {
+                list = delta.applyTo(list, forward)
+                require(list.sumOf { it.spans.size } <= Timeline.MAX_SPANS && list.distinctBy { it.id }.size == list.size)
+                require(list.fold(0L) { ms, clip -> Math.addExact(ms, clip.lengthMs) } <= Long.MAX_VALUE / 1000)
+                canvas = delta.canvas?.apply(canvas, forward) ?: canvas
+                cuts = delta.applyCuts(cuts, forward, list.size)
+            }
         }
-        history.take(cursor).asReversed().fold(clips) { list, delta -> verify(list, delta, false) }
-        history.drop(cursor).fold(clips) { list, delta -> verify(list, delta, true) }
-        history.take(cursor).asReversed().fold(style) { current, delta -> delta.canvas?.apply(current, false) ?: current }
-        history.drop(cursor).fold(style) { current, delta -> delta.canvas?.apply(current, true) ?: current }
+        verify(history.take(cursor).asReversed(), false)
+        verify(history.drop(cursor), true)
     }
 
     fun append(media: VideoInfo): Project = record(Change(EditorAction.ImportVideo(media.source).name,
@@ -258,15 +273,11 @@ data class Project(
     fun edit(action: EditorAction.Edit): Project = when (action) {
         EditorAction.Undo -> {
             require(canUndo)
-            val delta = history[cursor - 1]
-            copy(revision = revision + 1, clips = delta.applyTo(clips, false), cursor = cursor - 1,
-                style = delta.canvas?.apply(style, false) ?: style)
+            applyChange(history[cursor - 1], false, history, cursor - 1)
         }
         EditorAction.Redo -> {
             require(canRedo)
-            val delta = history[cursor]
-            copy(revision = revision + 1, clips = delta.applyTo(clips, true), cursor = cursor + 1,
-                style = delta.canvas?.apply(style, true) ?: style)
+            applyChange(history[cursor], true, history, cursor + 1)
         }
         EditorAction.ClearHistory -> copy(revision = revision + 1, history = emptyList(), cursor = 0)
         is EditorAction.LimitHistory -> {
@@ -275,6 +286,16 @@ data class Project(
             val start = (cursor - action.count).coerceAtLeast(0)
             copy(revision = revision + 1, history = history.drop(start).take(action.count),
                 cursor = cursor - start, limit = action.count)
+        }
+        is EditorAction.SetTransition -> {
+            val i = index(action.leftId)
+            require(i < clips.lastIndex && clips[i + 1].id == action.rightId)
+            val previous = transitions[i]
+            if (previous == action.transition) this else {
+                val pair = listOf(clips[i], clips[i + 1])
+                fun request(value: Transition?) = if (value == null) emptyMap() else mapOf(i to value)
+                record(Change(action.name, i, i, pair, pair, removedCuts = request(previous), addedCuts = request(action.transition)))
+            }
         }
         is EditorAction.SetReverse -> splice(action.id, action.name) { clip ->
             require(action.piece in clip.spans.indices)
@@ -336,10 +357,17 @@ data class Project(
         return if (before == after) this else record(Change(name, i, i, before, after))
     }
 
-    private fun record(change: Change): Project {
+    private fun record(edit: Change): Project {
+        val change = edit.withLostCuts(transitions)
         val journal = (history.take(cursor) + change).takeLast(limit)
-        return copy(revision = revision + 1, clips = change.applyTo(clips, true), history = journal, cursor = journal.size,
-            style = change.canvas?.apply(style, true) ?: style)
+        return applyChange(change, true, journal, journal.size)
+    }
+
+    private fun applyChange(change: Change, forward: Boolean, journal: List<Change>, position: Int): Project {
+        val result = change.applyTo(clips, forward)
+        return copy(revision = revision + 1, clips = result, history = journal, cursor = position,
+            style = change.canvas?.apply(style, forward) ?: style,
+            transitions = change.applyCuts(transitions, forward, result.size))
     }
 
     companion object {

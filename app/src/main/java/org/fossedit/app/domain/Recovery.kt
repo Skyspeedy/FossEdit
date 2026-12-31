@@ -89,5 +89,5 @@ fun Timeline.withRecovery(active: List<RecoveryCopy>): Timeline {
             val recovery = replacements[span.media.source]
             if (recovery == null) span else span.copy(media = recovery.playback)
         })
-    }, style)
+    }, style, transitions)
 }

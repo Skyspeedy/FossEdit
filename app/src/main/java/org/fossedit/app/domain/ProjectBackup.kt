@@ -18,7 +18,7 @@ data class BackupOptions(val media: Boolean, val history: Boolean = false)
 object ProjectBackup {
     const val MISSING = "content://unlinked.fossedit/"
     private const val MAGIC = 0x46454241 // FEBA
-    private const val VERSION = 4
+    private const val VERSION = 5
     private const val CHUNK = 128 * 1024
     private const val MAX_RECORDS = Timeline.MAX_SPANS + 3 * Project.MAX_HISTORY
     private const val MAX_PIECES = 65536
@@ -43,6 +43,7 @@ object ProjectBackup {
         data.writeUTF(snapshot.title); data.writeInt(snapshot.limit); data.writeInt(snapshot.cursor)
         data.writeBoolean(options.media); data.writeBoolean(snapshot.keepCopies)
         data.writeStyle(snapshot.style)
+        data.writeCuts(snapshot.transitions)
         data.writeInt(originals.size)
         for (m in originals) {
             data.writeUTF(m.displayName.take(256)); data.writeLong(m.durationMs)
@@ -66,6 +67,7 @@ object ProjectBackup {
             data.writeUTF(delta.action); data.writeInt(delta.from); data.writeInt(delta.to)
             refs(delta.before); refs(delta.after)
             data.writeStyleChange(delta.canvas)
+            data.writeCuts(delta.removedCuts); data.writeCuts(delta.addedCuts)
         }
         if (options.media) {
             val buffer = ByteArray(CHUNK)
@@ -114,6 +116,7 @@ object ProjectBackup {
         val media = flag()
         val keepCopies = flag()
         val style = if (version >= 2) data.readStyle() else CanvasStyle()
+        val transitions = if (version >= 5) data.readCuts(Timeline.MAX_SPANS - 1) else emptyMap()
         val originals = List(count(MAX_RECORDS)) {
             cancel()
             val label = data.readUTF().also { require(it.length <= 256) }
@@ -137,10 +140,12 @@ object ProjectBackup {
         val history = List(count(limit)) {
             val key = data.readUTF().also { require(action.matches(it)) }
             Change(key, count(Timeline.MAX_SPANS), count(Timeline.MAX_SPANS), refs(2), refs(if (version >= 3) 3 else 2),
-                canvas = if (version >= 2) data.readStyleChange() else null)
+                canvas = if (version >= 2) data.readStyleChange() else null,
+                removedCuts = if (version >= 5) data.readCuts(3) else emptyMap(),
+                addedCuts = if (version >= 5) data.readCuts(1) else emptyMap())
         }
         val project = Project(title, clips = live, history = history, cursor = cursor,
-            limit = limit, keepCopies = keepCopies || media, style = style)
+            limit = limit, keepCopies = keepCopies || media, style = style, transitions = transitions)
         project.validateHistory()
         require(project.allClips().count() == clips.size && project.allMedia().size == originals.size)
         val replacements = mutableMapOf<LocalContentUri, VideoInfo>()

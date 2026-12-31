@@ -49,13 +49,14 @@ import org.fossedit.app.actions.EditorAction
 import org.fossedit.app.domain.ResultOrder
 import org.fossedit.app.domain.SearchItem
 import org.fossedit.app.domain.Section
+import org.fossedit.app.domain.TRANSITION_ACTION
 import org.fossedit.app.domain.protectableMedia
 import org.fossedit.app.domain.recoveryFor
 import org.fossedit.app.domain.recoverySelection
 import org.fossedit.app.domain.search
 import org.fossedit.app.model.EditorState
 
-internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY, FRAMING, SPEED, FREEZE, REVERSE }
+internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY, FRAMING, SPEED, FREEZE, REVERSE, TRANSITION }
 
 /** Shared destinations: finding an edit reveals the control; it never performs the edit. */
 internal class Navigation {
@@ -63,8 +64,10 @@ internal class Navigation {
     var panel by mutableStateOf<Panel?>(null)
     var target by mutableStateOf("")
     var sourceIndex by mutableStateOf(-1)
+    var cutIndex by mutableStateOf(-1)
 
     fun open(item: SearchItem, dispatch: (EditorAction) -> Unit) {
+        if (panel != Panel.TRANSITION) cutIndex = -1
         find = null
         panel = null
         target = item.key
@@ -107,6 +110,7 @@ internal class Navigation {
                 Section.PREVIEW -> panel = Panel.PREVIEW
                 Section.FRAMING -> panel = Panel.FRAMING
                 Section.TIMING -> panel = Panel.SPEED
+                Section.TRANSITIONS -> panel = Panel.TRANSITION
                 Section.OUTPUT -> { sourceIndex = item.sourceIndex; panel = Panel.OUTPUT }
                 Section.LEGAL -> panel = Panel.LEGAL
                 Section.EDITOR -> Unit
@@ -142,6 +146,7 @@ internal fun historyTitle(key: String) = when (key) {
     "timeline.speed" -> R.string.speed
     "timeline.freeze" -> R.string.freeze_frame
     "timeline.reverse" -> R.string.reverse
+    TRANSITION_ACTION -> R.string.transition
     "timeline.delete" -> R.string.delete_clip
     else -> R.string.history_change
 }
@@ -159,6 +164,7 @@ private fun Section.label() = when (this) {
     Section.OUTPUT -> R.string.export_settings
     Section.FRAMING -> R.string.framing
     Section.TIMING -> R.string.time_edits
+    Section.TRANSITIONS -> R.string.transition
 }
 
 internal val notices = mapOf("legal.notice" to "NOTICE.md", "legal.gpl" to "LICENSE", "legal.apache" to "APACHE-2.0.txt")
@@ -252,7 +258,14 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
         tool("timeline.trim", R.string.history_trim, R.string.find_trim)
         tool("timeline.join_next", R.string.join_next, R.string.find_join)
         tool("timeline.duplicate", R.string.duplicate, R.string.find_duplicate)
-        if (p.clips.size > 1) tool("timeline.roll", R.string.history_roll, R.string.find_roll)
+        if (p.clips.size > 1) {
+            tool("timeline.roll", R.string.history_roll, R.string.find_roll)
+            tool(TRANSITION_ACTION, R.string.transition, R.string.find_transition, Section.TRANSITIONS)
+            tool("transition.black", R.string.dip_black, R.string.find_transition, Section.TRANSITIONS)
+            tool("transition.white", R.string.dip_white, R.string.find_transition, Section.TRANSITIONS)
+            tool("transition.off", R.string.no_transition, R.string.find_no_transition, Section.TRANSITIONS)
+            tool("transition.duration", R.string.transition_duration, R.string.find_duration, Section.TRANSITIONS)
+        }
         tool("preview.set_playing", R.string.play, R.string.find_play)
         tool("preview.seek", R.string.seek_description, R.string.find_seek)
         tool("export.mp4", R.string.export_mp4, R.string.find_export)
@@ -303,7 +316,8 @@ internal fun FindDialog(section: Section, state: EditorState, dispatch: (EditorA
         val index = entries ?: return@produceState
         val scope = when {
             global -> Section.entries.toSet()
-            section == Section.EDITOR -> setOf(Section.EDITOR, Section.CLIPS, Section.MISSING, Section.PROJECTS, Section.TIMING)
+            section == Section.EDITOR -> setOf(Section.EDITOR, Section.CLIPS, Section.MISSING, Section.PROJECTS,
+                Section.TIMING, Section.TRANSITIONS)
             section == Section.CLIPS -> setOf(Section.CLIPS, Section.MISSING)
             else -> setOf(section)
         }

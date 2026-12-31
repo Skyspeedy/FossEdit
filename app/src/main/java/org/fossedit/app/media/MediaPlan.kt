@@ -14,6 +14,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import org.fossedit.app.domain.Dimensions
+import org.fossedit.app.domain.DipClock
 import org.fossedit.app.domain.OutputCatalog
 import org.fossedit.app.domain.OutputSettings
 import org.fossedit.app.domain.PreviewQuality
@@ -22,6 +23,7 @@ import org.fossedit.app.domain.ProxyMap
 import org.fossedit.app.domain.ProxySize
 import org.fossedit.app.domain.ReverseInputs
 import org.fossedit.app.domain.Speed
+import org.fossedit.app.domain.playedUs
 import org.fossedit.app.domain.previewCanvas
 import org.fossedit.app.domain.reverseRange
 import org.fossedit.app.model.VideoInfo
@@ -51,7 +53,10 @@ internal class MediaPlan(private val timeline: Timeline, private val reverse: Re
             .setStartPositionMs(span.fromMs).setEndPositionMs(span.untilMs).build())
     }
 
-    private fun framing(index: Int, size: Dimensions) = FramingEffect(timeline.layout(timeline.spans[index]), size)
+    private fun framing(index: Int, size: Dimensions, startUs: Long, scrub: Boolean = false): FramingEffect {
+        val dip = if (scrub) null else timeline.curves[index]?.let { DipClock(it, startUs) }
+        return FramingEffect(timeline.layout(timeline.spans[index]), size, dip)
+    }
 
     /** Only playback may use proxies. Keep one preview canvas across cuts, including full-file scrubs. */
     fun preview(proxies: ProxyMap, quality: PreviewQuality, scrub: Int? = null): List<MediaItem> {
@@ -60,18 +65,18 @@ internal class MediaPlan(private val timeline: Timeline, private val reverse: Re
         return indices.map { index ->
             val span = timeline.spans[index]
             val builder = if (scrub == null || span.frozen) cut(index, proxies, preview = true) else item(index, proxies)
-            val factor = if (scrub == null) span.speed.factor else 1f
+            val speed = if (scrub == null) span.speed else Speed.NORMAL
             // Cadence sees decoder time, so e.g. a 15 fps preview at 2× admits 7.5 source frames per second.
-            val rate = if (scrub == null) quality.rate / factor else 0f
+            val rate = if (scrub == null) quality.rate / speed.factor else 0f
             if (timeline.framed || timeline.retimed || quality.effects) builder.setTag(PieceEffects(buildList {
-                if (timeline.framed) add(framing(index, size))
+                if (timeline.framed) add(framing(index, size, 0, scrub != null))
                 else if (quality.side > 0) {
                     // Unframed PlayerView already fits each source into the canvas. Preserve its aspect here.
                     val proxy = proxies[span.media.source]?.size.takeUnless { span.reversed }
                     val side = minOf(proxy?.width ?: span.media.width, proxy?.height ?: span.media.height)
                     if (quality.side < side) add(Presentation.createForShortSide(quality.side))
                 }
-            }, rate, factor))
+            }, rate, speed))
             builder.build()
         }
     }
@@ -80,6 +85,9 @@ internal class MediaPlan(private val timeline: Timeline, private val reverse: Re
         require(!copyVideo || (!timeline.framed && !timeline.retimed))
         val items = timeline.spans.indices.map { cut(it, emptyMap(), preview = false).build() }
         val size = settings.size(canvas)
+        // The Transformer graph adds the played duration of every preceding item to its timestamps.
+        // Accumulate in microseconds; don't add one extra 500 µs per odd-length 2× cut.
+        var playedUs = 0L
         val edited = items.mapIndexed { index, item ->
             val span = timeline.spans[index]
             // Only an exact, independently verified sync sample can skip start-of-cut decoding.
@@ -97,13 +105,14 @@ internal class MediaPlan(private val timeline: Timeline, private val reverse: Re
                 })
             }
             if (timeline.framed) {
-                builder.setEffects(Effects(emptyList(), listOf(framing(index, size))))
+                builder.setEffects(Effects(emptyList(), listOf(framing(index, size, playedUs))))
             } else if (items.size > 1 || settings.side != null) {
                 // As in the preview, fit inside the first clip's displayed rectangle, never crop.
                 val fit = Presentation.createForWidthAndHeight(size.width, size.height,
                     Presentation.LAYOUT_SCALE_TO_FIT)
                 builder.setEffects(Effects(emptyList(), listOf(fit)))
             }
+            playedUs += span.playedUs
             builder.build()
         }
         val sequence = if (timeline.hasAudio) EditedMediaItemSequence.withAudioAndVideoFrom(edited)

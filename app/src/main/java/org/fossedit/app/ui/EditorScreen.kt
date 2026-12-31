@@ -96,7 +96,8 @@ fun EditorScreen(
         val nav = LocalNavigation.current
         LaunchedEffect(nav.target) { if (nav.target.isNotEmpty()) { delay(3000); nav.target = "" } }
         val editable = state.task == null && !state.trimming
-        val canvas = state.playback?.takeIf { it.spans.isNotEmpty() }?.canvas
+        val timeline = state.playback?.takeIf { it.spans.isNotEmpty() }
+        val canvas = timeline?.canvas
         val linked = state.unavailable.isEmpty()
         val scroll = rememberScrollState()
         LaunchedEffect(project?.id, linked) { scroll.scrollTo(0) }
@@ -143,6 +144,7 @@ fun EditorScreen(
                                     it.resizeMode = if (state.playback?.framed == true) AspectRatioFrameLayout.RESIZE_MODE_FILL
                                         else AspectRatioFrameLayout.RESIZE_MODE_FIT
                                 })
+                            if (!state.trimming) StillDip(player, timeline, Modifier.aspectRatio(canvas.width.toFloat() / canvas.height))
                         }
                     }
                     PreviewControls(state, onAction)
@@ -181,6 +183,7 @@ fun EditorScreen(
         if (nav.panel == Panel.FRAMING) FramingDialog(state, onAction)
         if (nav.panel == Panel.SPEED || nav.panel == Panel.FREEZE) TimingDialog(state, onAction)
         if (nav.panel == Panel.REVERSE) ReverseDialog(state, onAction)
+        if (nav.panel == Panel.TRANSITION) TransitionDialog(state, onAction)
         if (nav.panel == Panel.RECOVERY) RecoveryDialog(state, onAction)
         if (nav.panel == Panel.OUTPUT || nav.panel == Panel.PROXY) OutputDialog(state, nav.panel == Panel.PROXY, onAction)
         nav.find?.let { FindDialog(it, state, onAction) }

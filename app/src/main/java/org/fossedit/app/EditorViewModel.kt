@@ -733,7 +733,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 updateProgress(TaskProgress(TaskStep.WRITING_EDIT, cancellable = false))
             }
             save(old, next)
-            if (old.clips == next.clips && old.style == next.style) {
+            if (old.clips == next.clips && old.style == next.style && old.transitions == next.transitions) {
                 mutableState.update { it.copy(project = next) }
                 return@runTask null
             }
@@ -887,7 +887,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             player.seekTo(index, 0L)
             return
         }
-        if (trimPiece == null && player.currentMediaItemIndex == index) {
+        // A dip would hide the frame under a bracket. Scrub the unfaded input during this gesture.
+        if (trimPiece == null && index !in timeline.curves && player.currentMediaItemIndex == index) {
             val local = timeline.seekWithin(index, source, time)
             if (local != null && player.mediaItemCount > 0) {
                 player.seekTo(local)

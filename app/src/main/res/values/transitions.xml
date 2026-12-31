@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="transition">Transition</string>
+    <string name="transition_cut">Transition %1$d / %2$d</string>
+    <string name="transition_duration">Total duration</string>
+    <string name="no_transition">No transition</string>
+    <string name="dip_black">Dip to black</string>
+    <string name="dip_white">Dip to white</string>
+    <string name="dip_seconds">%1$d s</string>
+    <string name="dip_length">%1$s · %2$s</string>
+    <string name="dip_short">%1$s · Shortened to %2$s from %3$s</string>
+    <string name="dip_suspended">%1$s · Inactive · %2$s needs longer pieces</string>
+    <string name="dip_summary">%1$d / %2$d · %3$s</string>
+    <string name="dip_refit">Each side needs at least 0.2 seconds. An existing transition shortens or pauses until both pieces are long enough again. The requested duration is saved.</string>
+    <string name="dip_help">The picture fades to the chosen colour at the cut and back out, half the time on each side. Sound and project length stay the same. Breaking the junction removes its transition. Undo restores it.</string>
+    <string name="find_transition">transitions junction fade colour color dip flash dark light</string>
+    <string name="find_no_transition">off hard cut remove clear transition</string>
+    <string name="find_duration">fade duration transition length time</string>
+</resources>

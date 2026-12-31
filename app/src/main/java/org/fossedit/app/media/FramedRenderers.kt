@@ -27,9 +27,16 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.video.VideoSink
 import java.nio.ByteBuffer
 import org.fossedit.app.domain.PreviewCadence
+import org.fossedit.app.domain.Speed
 
 @OptIn(UnstableApi::class)
-internal class PieceEffects(val effects: List<Effect>, val rate: Float, val speed: Float)
+internal class PieceEffects(private val effects: List<Effect>, val rate: Float, private val ratio: Speed) {
+    val speed get() = ratio.factor
+
+    fun atStream(offsetUs: Long, positionInWindowUs: Long, adjustmentUs: Long) = effects.map {
+        if (it is FramingEffect) it.forPlayer(offsetUs, positionInWindowUs, adjustmentUs, ratio) else it
+    }
+}
 
 @OptIn(UnstableApi::class)
 private fun Timeline.piece(id: MediaSource.MediaPeriodId): PieceEffects {
@@ -109,21 +116,25 @@ internal class FramedRenderers(context: Context, private val timed: Boolean, pri
 private class PieceRenderer(builder: Builder) : MediaCodecVideoRenderer(builder) {
     // Input can advance while the decoder still has frames from a previous cut. Match output using
     // renderer time, not URI or source offset (both may be identical for two halves of a split).
-    private val pieces = mutableMapOf<Long, PieceEffects>()
+    private class Stream(val piece: PieceEffects, val positionInWindowUs: Long)
+    private val pieces = mutableMapOf<Long, Stream>()
     private val cadence = PreviewCadence()
 
     override fun onStreamChanged(formats: Array<Format>, startPositionUs: Long, offsetUs: Long,
                                  mediaPeriodId: MediaSource.MediaPeriodId) {
-        pieces[startPositionUs] = timeline.piece(mediaPeriodId)
+        val period = timeline.getPeriodByUid(mediaPeriodId.periodUid, Timeline.Period())
+        pieces[startPositionUs] = Stream(timeline.piece(mediaPeriodId), period.positionInWindowUs)
         super.onStreamChanged(formats, startPositionUs, offsetUs, mediaPeriodId)
     }
 
     override fun changeVideoSinkInputStream(videoSink: VideoSink, inputType: Int, format: Format,
                                             firstFrameReleaseInstruction: Int) {
         val start = outputStreamStartPositionUs
-        val piece = pieces.getValue(start)
+        val stream = pieces.getValue(start)
         pieces.keys.removeAll { it < start }
-        videoSink.onInputStreamChanged(inputType, format, start, firstFrameReleaseInstruction, piece.effects)
+        // The first decoded buffer after a seek is not necessarily the first frame of its cut.
+        val effects = stream.piece.atStream(outputStreamOffsetUs, stream.positionInWindowUs, bufferTimestampAdjustmentUs)
+        videoSink.onInputStreamChanged(inputType, format, start, firstFrameReleaseInstruction, effects)
     }
 
     override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
@@ -139,7 +150,7 @@ private class PieceRenderer(builder: Builder) : MediaCodecVideoRenderer(builder)
         // Skip early, before registration, rather than dropping a texture after it has been counted.
         val start = outputStreamStartPositionUs
         if (!isDecodeOnlyBuffer && codec != null && !cadence.keep(start, bufferPresentationTimeUs,
-                pieces.getValue(start).rate, isLastBuffer)) {
+                pieces.getValue(start).piece.rate, isLastBuffer)) {
             skipOutputBuffer(codec, bufferIndex, bufferPresentationTimeUs - outputStreamOffsetUs)
             return true
         }

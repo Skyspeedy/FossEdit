@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="framing">Crop and rotate</string>
-    <string name="framing_failed">Preview stopped while showing your framing. Tap Check videos, try a smaller Preview size or Undo the edit. FossEdit cannot show an unedited substitute.</string>
+    <string name="framing_failed">Preview stopped while showing your framing or transition. Tap Check videos, try a smaller Preview size or Undo the edit. FossEdit cannot show an unedited substitute.</string>
     <string name="draft_picture">Framing preview at the playhead</string>
     <string name="draft_unavailable">Still unavailable. Apply to check in playback, then Undo to change it.</string>
     <string name="framing_summary">Canvas: %1$d × %2$d · Rotation: %3$d°</string>

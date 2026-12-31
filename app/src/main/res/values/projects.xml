@@ -32,7 +32,7 @@
     <string name="clip_label">%1$d · %2$s</string>
     <string name="joined_name">%1$s + %2$d</string>
     <string name="moving_clip">Move clip %1$d to position %2$d</string>
-    <string name="clip_help">Hold and drag a clip to reorder. Drag a bracket to trim. Hold and drag ↔ between clips to roll a cut, or tap it for a slider. Zoom in for finer adjustments.</string>
+    <string name="clip_help">Tap between clips for a transition or the roll slider. Hold and drag the junction to roll the cut, or the clip to reorder. Drag a bracket to trim. Zoom in for finer adjustments.</string>
     <string name="duplicate">Duplicate</string>
     <string name="zoom_in">Zoom timeline in</string>
     <string name="zoom_out">Zoom timeline out</string>
