@@ -34,6 +34,7 @@
 
 ## Android 15 update check
 
+- Reviewed #14 digest and run pin, #11 → #14 test selection, build evidence and phone notes. Failure diagnostics also report numeric source lines for a fixed list of rendering classes from the disposable emulator. No raw logs, media or private data.
 - Reviewed the #13 APK digest and run pin, #11 → #13 framing selection, public results and phone-test links. Reuse the same chart, sampling checks and manual runner. The upload contains only this test selection and documentation.
 - Reviewed the 6A focus guard: check the active UI root and the sole focused window against the exact test package. Inspect Android window state only in memory. Diagnostics expose a boolean and numeric test layout bounds only. Same signed pair and manual workflow.
 - Framing suite: reviewed #11 → #12 pins, synthetic colour chart, stage choice, pixel tests, fixed diagnostics and test links. Only on the disposable Actions emulator, with FossEdit focused, sample the preview using an in-memory display capture piped to FFmpeg. Keep images in memory and generated files on the runner; print fixed test milestones and failing sample indices only. No signing, upload, new runner permissions or personal inputs.
