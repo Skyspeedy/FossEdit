@@ -177,7 +177,10 @@ def play_to_end(seconds, *, sample_hold=False, sample_motion=None):
     locate(end + ' / ' + end, timeout=55)
     elapsed = time.monotonic() - start
     print('Timing: wall seconds until final playhead, target:', round(elapsed, 2), seconds)
-    if not seconds - .5 <= elapsed <= seconds + 3.7:
+    # The pixel observer deliberately blocks while reading several screenshots. Its frame-counter
+    # and timestamp checks validate the same clock directly, so wall time is only meaningful when
+    # no expensive observer is sampling the playing surface.
+    if sample_motion is None and not seconds - .5 <= elapsed <= seconds + 3.7:
         raise RuntimeError('Unexpected preview duration')
     locate('Play')
 
