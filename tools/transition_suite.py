@@ -162,9 +162,17 @@ def slider(label, fraction):
     shell('input', 'swipe', start, y, end, y, 500)
 
 
+def seek_slider(label, fraction):
+    rows = locate(label, snapshot=True)
+    left, top, right, bottom = bounds(rows, label, description=True)
+    if right - left < 900 or not 0 <= fraction <= 1:
+        raise RuntimeError('Unexpected preview slider width or target')
+    shell('input', 'tap', round(left + fraction * (right - left)), (top + bottom) // 2)
+
+
 def paused(target, square=False):
     duration = 17 if square else 12
-    slider('Preview position', target / duration)
+    seek_slider('Preview position', target / duration)
     still = square and 3 <= target < 5
     ready = 'No audio track' if still else 'Audio peaks near the playhead'
     rows = locate(ready, snapshot=True)

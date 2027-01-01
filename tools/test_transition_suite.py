@@ -49,6 +49,16 @@ class LongPressDragChecks(unittest.TestCase):
             transition_suite.slider('Roll cut 1 / 2', .999)
         self.assertEqual(events, [('input', 'swipe', 117, 130, 1009, 130, 500)])
 
+    def test_preview_seek_taps_the_requested_position(self):
+        events = []
+        rows = [{'package': transition_suite.PACKAGE, 'content-desc': 'Preview position',
+                 'bounds': '[70,100,1010,160]', 'enabled': 'true'}]
+        with patch.object(transition_suite, 'locate', return_value=rows), \
+                patch.object(transition_suite, 'bounds', return_value=(70, 100, 1010, 160)), \
+                patch.object(transition_suite, 'shell', side_effect=lambda *args: events.append(args)):
+            transition_suite.seek_slider('Preview position', 5 / 12)
+        self.assertEqual(events, [('input', 'tap', 462, 130)])
+
 
 if __name__ == "__main__":
     unittest.main()
