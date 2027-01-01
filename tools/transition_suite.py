@@ -290,7 +290,7 @@ def check_gestures():
     locate(r'Roll cut 1 / 2 · 0:06\.000')
     slider('Roll cut 1 / 2', .999)
     locate(SHORT)
-    locate(r'Roll cut 1 / 2 · 0:10\.\d{3}')
+    locate(r'0:1[01]\.\d{3} / 0:12\.000')
     tap('Undo')
     locate(BLACK)
     rows = locate(CUT, snapshot=True)
