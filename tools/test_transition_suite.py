@@ -47,7 +47,7 @@ class LongPressDragChecks(unittest.TestCase):
                 patch.object(transition_suite, 'bounds', return_value=(70, 100, 1010, 160)), \
                 patch.object(transition_suite, 'shell', side_effect=lambda *args: events.append(args)):
             transition_suite.slider('Roll cut 1 / 2', .999)
-        self.assertEqual(events, [('input', 'swipe', 540, 130, 1009, 130, 500)])
+        self.assertEqual(events, [('input', 'swipe', 117, 130, 1009, 130, 500)])
 
 
 if __name__ == "__main__":

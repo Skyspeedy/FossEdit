@@ -157,7 +157,7 @@ def slider(label, fraction):
     if right - left < 900 or not 0 <= fraction <= 1:
         raise RuntimeError('Unexpected slider width or tap')
     y = (top + bottom) // 2
-    start = (left + right) // 2
+    start = round(left + .05 * (right - left))
     end = round(left + fraction * (right - left))
     shell('input', 'swipe', start, y, end, y, 500)
 
