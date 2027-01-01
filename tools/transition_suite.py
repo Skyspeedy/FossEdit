@@ -151,17 +151,6 @@ def bounds(rows, label, *, description=False):
     raise RuntimeError('Missing or out-of-bounds test gesture target')
 
 
-def slider(label, fraction):
-    rows = locate(label, snapshot=True)
-    left, top, right, bottom = bounds(rows, label, description=True)
-    if right - left < 900 or not 0 <= fraction <= 1:
-        raise RuntimeError('Unexpected slider width or tap')
-    y = (top + bottom) // 2
-    start = round(left + .05 * (right - left))
-    end = round(left + fraction * (right - left))
-    shell('input', 'swipe', start, y, end, y, 500)
-
-
 def seek_slider(label, fraction):
     rows = locate(label, snapshot=True)
     left, top, right, bottom = bounds(rows, label, description=True)
@@ -190,14 +179,24 @@ def paused(target, square=False):
         raise RuntimeError('Wrong paused dip on picture or background')
 
 
-def motion(rows, start):
-    # Infer elapsed time from the source picture itself. A black screen cannot identify a frame.
-    samples = [[], []]
-    for offset in (4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5):
-        time.sleep(max(0, start + offset - time.monotonic()))
+def moving_samples(rows, start, *, square):
+    # Keep a time budget for observing the final playhead, even on a busy runner.
+    first, last = (3, 8) if square else (4, 10)
+    for i in range(1 + 4 * (last - first)):
+        time.sleep(max(0, start + first + i / 4 - time.monotonic()))
         before = time.monotonic() - start
-        pixels = patches(player_pixels(None, rows), 100, False)
-        after = time.monotonic() - start
+        if before > last + .25:
+            break
+        pixels = patches(player_pixels(None, rows, square=square, fast=True), 100, square)
+        yield before, time.monotonic() - start, pixels
+
+
+def check_motion(samples):
+    # Infer elapsed time from the source picture itself. A black screen cannot identify a frame.
+    sides = [False, False]
+    previous = -1
+    first_seen_end = 0
+    for before, after, pixels in samples:
         level = max(pixels[0])
         if level < 42:
             continue
@@ -205,15 +204,27 @@ def motion(rows, start):
         t = n / 24
         if not before - 2.75 <= t <= after + .5 or not 0 <= n < 288:
             raise RuntimeError('Unexpected picture number during fade playback')
-        peak = error(pixels[0], expected(n, fade(t, False), False)[0])
-        print('Measurements: active dip counter, target darkness percent and channel error:',
-              n, round(-100 * fade(t, False)), peak)
+        peak = max(error(a, b) for a, b in zip(pixels, expected(n, fade(t, False), False), strict=True))
+        print('Measurements: sample start/end ms, counter, target darkness percent and channel error:',
+              round(before * 1000), round(after * 1000), n, round(-100 * fade(t, False)), peak)
         if peak > 35:
             raise RuntimeError('Playback did not fade at the displayed picture time')
+        # A second read of one displayed frame is not evidence of movement. Require a later
+        # counter beyond the fade, keep the time bounds above and reject sustained repeats.
+        if n < previous or (n == previous and before - first_seen_end > .5):
+            raise RuntimeError('Backward or stalled picture during fade playback')
+        if n == previous:
+            continue
+        previous, first_seen_end = n, after
         if .2 < -fade(t, False) < .84:
-            samples[int(n >= 144)].append(n)
-    if any(not side or side != sorted(set(side)) for side in samples):
-        raise RuntimeError('Missing moving transition samples on one or both sides')
+            sides[int(n >= 144)] = True
+        if n >= 192 and all(sides):
+            return
+    raise RuntimeError('Missing moving transition samples before, after or through the dip')
+
+
+def motion(rows, start):
+    check_motion(moving_samples(rows, start, square=False))
     measure('playing through dip')
 
 
@@ -221,11 +232,7 @@ def hold_motion(rows, start):
     # The held picture is yellow (red+green) against cyan. Black reduces green, white adds blue.
     # Only count observations where the nine counter patches also identify the frozen frame.
     samples = []
-    for i in range(17):
-        time.sleep(max(0, start + 3 + i * .30 - time.monotonic()))
-        before = time.monotonic() - start
-        pixels = patches(player_pixels(None, rows, square=True), 100, True)
-        after = time.monotonic() - start
+    for before, after, pixels in moving_samples(rows, start, square=True):
         _, green, blue = pixels[0]
         opacity = (green + blue) / 255 - 1
         if not .1 < abs(opacity) < .87:
@@ -247,6 +254,7 @@ def hold_motion(rows, start):
 CUT = 'Transition 1 / 2'
 BLACK = r'1 / 2 · Dip to black · 0:04\.000'
 SHORT = r'1 / 2 · Dip to black · Shortened to 0:0[0-3]\.\d00 from 0:04\.000'
+INACTIVE = r'1 / 2 · Dip to black · Inactive · 0:04\.000 needs longer pieces'
 
 
 def hold_drag(x, y, end, held, moved, *, cancel=False):
@@ -258,8 +266,9 @@ def hold_drag(x, y, end, held, moved, *, cancel=False):
     release = 'CANCEL'
     shell('input', 'motionevent', 'DOWN', x, y)
     try:
-        locate(held, timeout=8)
-        print('PASS: editor recognized the stationary long press')
+        if held is not None:
+            locate(held, timeout=8)
+            print('PASS: editor recognized the stationary long press')
         for i in range(1, 9):
             current = x + (end - x) * i // 8
             shell('input', 'motionevent', 'MOVE', current, y)
@@ -271,12 +280,40 @@ def hold_drag(x, y, end, held, moved, *, cancel=False):
         shell('input', 'motionevent', release, current, y)
 
 
+def check_shortened(rows):
+    # The committed roll selects the right clip and puts the playhead at its start.
+    pattern = re.compile(r'0:(\d{2})\.(\d{3}) / 0:12\.000')
+    labels = [node.get('text', '') for node in rows if node.get('package') == PACKAGE]
+    clock = next((m for label in labels if (m := pattern.fullmatch(label))), None)
+    if not clock or 'Clip 2 of 2' not in labels:
+        raise RuntimeError('Missing committed cut position or selection')
+    cut = int(clock[1]) * 1000 + int(clock[2])
+    fitted = (12000 - cut) // 100 * 100
+    if not 200 <= fitted < 4000 or (
+            f'1 / 2 · Dip to black · Shortened to 0:0{fitted // 1000}.{fitted % 1000:03d} from 0:04.000'
+            not in labels):
+        raise RuntimeError('Shortened duration disagrees with the committed cut')
+    print('PASS: cut and fitted black dip ms:', cut, fitted)
+
+
+def roll_slider():
+    label = 'Roll cut 1 / 2'
+    left, top, right, bottom = bounds(locate(label, snapshot=True), label, description=True)
+    if right - left < 900:
+        raise RuntimeError('Unexpected roll slider width')
+    # This slider starts centred on a 6 s cut. Observe the shortened draft before lifting.
+    hold_drag((left + right) // 2, (top + bottom) // 2, left + (right - left) * 4 // 5, None, SHORT)
+
+
 def check_gestures():
-    def roll(cancel):
+    def roll(cancel, endpoint=False):
         rows = locate(CUT, snapshot=True)
         l, t, r, b = bounds(rows, CUT, description=True)
         x, y = (l + r) // 2, (t + b) // 2
-        hold_drag(x, y, x + 135, r'Roll cut 1 / 2 · 0:06\.000', SHORT, cancel=cancel)
+        # The full 280 dp edit window is 490 px at the test density. Pass its half-width
+        # to clamp the cut to the final legal millisecond regardless of motion coalescing.
+        hold_drag(x, y, x + (270 if endpoint else 135), r'Roll cut 1 / 2 · 0:06\.000',
+                  INACTIVE if endpoint else SHORT, cancel=cancel)
 
     roll(cancel=True)
     locate(BLACK)
@@ -288,19 +325,23 @@ def check_gestures():
     tap('Close')
     print('PASS: interrupted junction drag restored preview, dip and Redo branch')
     roll(cancel=False)
-    locate(SHORT)
-    locate(r'0:0[89]\.\d{3} / 0:12\.000')
+    check_shortened(locate('Clip 2 of 2', snapshot=True))
     tap('Undo')
     locate(BLACK)
     print('PASS: long-press junction roll shortened the dip, retained length and Undo restored it')
     tap(CUT)
     tap('Roll cut 1 / 2')
     locate(r'Roll cut 1 / 2 · 0:06\.000')
-    slider('Roll cut 1 / 2', .999)
-    locate(SHORT)
-    locate(r'0:1[01]\.\d{3} / 0:12\.000')
+    roll_slider()
+    check_shortened(locate('Clip 2 of 2', snapshot=True))
     tap('Undo')
     locate(BLACK)
+    roll(cancel=False, endpoint=True)
+    locate(r'0:11\.999 / 0:12\.000')
+    locate(INACTIVE)
+    tap('Undo')
+    locate(BLACK)
+    print('PASS: original four-second request went inactive at 11999 ms and returned on Undo')
     rows = locate(CUT, snapshot=True)
     l, t, r, b = bounds(rows, '1 · FossEditChart.*')
     left, _, right, _ = bounds(rows, '2 · FossEditChart.*')
@@ -314,7 +355,7 @@ def check_gestures():
     tap('Cancel')
     tap('Undo')
     locate(BLACK)
-    print('PASS: rolling slider, inactive dip, independent clip reorder and restored neighbours')
+    print('PASS: independent clip reorder and restored neighbours')
 
 
 def check_transitions(root, previous, number):

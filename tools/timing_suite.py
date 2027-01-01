@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import struct
 import subprocess as sp
 import time
 from device_update import (DEVICE_MOVIE, PACKAGE, REPO, SERIAL, editor_focused, export_summary, import_chart,
@@ -117,7 +118,23 @@ def measure(stage):
     print('Measurements:', stage, 'PSS and cache in KiB:', int(pss[1]), int(disk[1]))
 
 
-def player_pixels(ready, layout=None, *, square=False):
+def raw_player(image, x, top, width):
+    # Android 15 screencap writes width, height, pixel format and colour space, then packed rows.
+    # Sample the centres of 100 x 100 cells in the player only. The chart patches are solid here.
+    if len(image) != 16 + 1080 * 2400 * 4 or struct.unpack_from('<III', image) not in (
+            (1080, 2400, 1), (1080, 2400, 2)):  # RGBA_8888 or RGBX_8888
+        raise RuntimeError('Unexpected emulator framebuffer')
+    columns = [x + (2 * i + 1) * width // 200 for i in range(100)]
+    pixels = bytearray()
+    for j in range(100):
+        row = top + (2 * j + 1) * 357 // 200
+        for col in columns:
+            at = 16 + (row * 1080 + col) * 4
+            pixels.extend(image[at:at + 3])
+    return pixels
+
+
+def player_pixels(ready, layout=None, *, square=False, fast=False):
     # No device recording. Only sample the focused synthetic player on the disposable emulator.
     if (os.getenv('GITHUB_ACTIONS'), os.getenv('GITHUB_REPOSITORY'), os.getenv('GITHUB_EVENT_NAME')) != (
             'true', REPO, 'workflow_dispatch') or not any(shell('getprop', name) == '1' for name in
@@ -142,6 +159,11 @@ def player_pixels(ready, layout=None, *, square=False):
         raise RuntimeError('Missing timing preview')
     if not 0 <= top <= 500:
         raise RuntimeError('Unexpected timing preview layout')
+    if fast:
+        # Avoid blocking the short dip on PNG compression and starting a decoder for every sample.
+        image = sp.run(['adb', '-s', SERIAL, 'exec-out', 'screencap'], capture_output=True,
+                       timeout=15, check=True).stdout
+        return raw_player(image, x, top, width)
     image = sp.run(['adb', '-s', SERIAL, 'exec-out', 'screencap', '-p'], capture_output=True,
                    timeout=15, check=True).stdout
     return rgb_frame(['-i', 'pipe:0'], f'crop={width}:357:{x}:{top},', image)
@@ -177,10 +199,7 @@ def play_to_end(seconds, *, sample_hold=False, sample_motion=None):
     locate(end + ' / ' + end, timeout=55)
     elapsed = time.monotonic() - start
     print('Timing: wall seconds until final playhead, target:', round(elapsed, 2), seconds)
-    # The pixel observer deliberately blocks while reading several screenshots. Its frame-counter
-    # and timestamp checks validate the same clock directly, so wall time is only meaningful when
-    # no expensive observer is sampling the playing surface.
-    if sample_motion is None and not seconds - .5 <= elapsed <= seconds + 3.7:
+    if not seconds - .5 <= elapsed <= seconds + 3.7:
         raise RuntimeError('Unexpected preview duration')
     locate('Play')
 
