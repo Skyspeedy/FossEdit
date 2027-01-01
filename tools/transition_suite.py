@@ -156,7 +156,10 @@ def slider(label, fraction):
     left, top, right, bottom = bounds(rows, label, description=True)
     if right - left < 900 or not 0 <= fraction <= 1:
         raise RuntimeError('Unexpected slider width or tap')
-    shell('input', 'tap', round(left + fraction * (right - left)), (top + bottom) // 2)
+    y = (top + bottom) // 2
+    start = (left + right) // 2
+    end = round(left + fraction * (right - left))
+    shell('input', 'swipe', start, y, end, y, 500)
 
 
 def paused(target, square=False):
@@ -285,7 +288,7 @@ def check_gestures():
     tap(CUT)
     tap('Roll cut 1 / 2')
     locate(r'Roll cut 1 / 2 · 0:06\.000')
-    slider('Roll cut 1 / 2', .985)
+    slider('Roll cut 1 / 2', .999)
     locate(r'1 / 2 · Dip to black · Inactive · 0:04\.000 needs longer pieces')
     locate(r'0:11\.[89]\d\d / 0:12\.000')
     tap('Undo')

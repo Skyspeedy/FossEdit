@@ -39,6 +39,16 @@ class LongPressDragChecks(unittest.TestCase):
         self.assertEqual(self.run_drag(failure='held'), ['DOWN', 'held', 'CANCEL'])
         self.assertEqual(self.run_drag(failure='draft')[-1], 'CANCEL')
 
+    def test_roll_slider_uses_a_drag_to_reach_the_edge(self):
+        events = []
+        rows = [{'package': transition_suite.PACKAGE, 'content-desc': 'Roll cut 1 / 2',
+                 'bounds': '[70,100,1010,160]', 'enabled': 'true'}]
+        with patch.object(transition_suite, 'locate', return_value=rows), \
+                patch.object(transition_suite, 'bounds', return_value=(70, 100, 1010, 160)), \
+                patch.object(transition_suite, 'shell', side_effect=lambda *args: events.append(args)):
+            transition_suite.slider('Roll cut 1 / 2', .999)
+        self.assertEqual(events, [('input', 'swipe', 540, 130, 1009, 130, 500)])
+
 
 if __name__ == "__main__":
     unittest.main()
