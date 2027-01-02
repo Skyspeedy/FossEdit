@@ -43,7 +43,10 @@ class EditorLayoutChecks(unittest.TestCase):
     def test_result_taps_use_the_enabled_parent_button(self):
         node = ET.fromstring('<node package="'+PACKAGE+'" enabled="true" clickable="true" bounds="[16,230][344,298]">'
                              '<node text="Trim" bounds="[28,240][59,260]"/></node>')
-        self.assertEqual(result_button([node], 'Trim'), (16, 230, 344, 298))
+        field = ET.fromstring('<node package="'+PACKAGE+'" enabled="true" clickable="true" bounds="[16,100][344,180]">'
+                              '<node class="android.widget.EditText" text="trim"/></node>')
+        self.assertEqual(result_button([field, node], 'Trim'), (16, 230, 344, 298))
+        self.assertIsNone(result_button([field], 'Trim'))
         node.set('enabled', 'false')
         self.assertIsNone(result_button([node], 'Trim'))
         node.set('enabled', 'true')

@@ -50,6 +50,7 @@ internal enum class EditorSymbol(val drawing: String) {
     PROJECTS("M2,6 L2,20 L22,20 L22,6 L12,6 L9,3 L2,3 Z"),
     INFO("M12,3 A9,9 0,1 1,11.99 3 M12,11 L12,17 M12,7 L12,8"),
     SETTINGS("M3,6 L21,6 M3,18 L21,18 M3,12 L21,12 M8,3 L8,9 M16,9 L16,15 M9,15 L9,21"),
+    CLOSE("M5,5 L19,19 M19,5 L5,19"),
     PLAY("M7,3 L21,12 L7,21 Z"),
     PAUSE("M7,3 L7,21 M17,3 L17,21"),
     ADD("M12,3 L12,21 M3,12 L21,12"),

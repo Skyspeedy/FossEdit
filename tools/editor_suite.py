@@ -48,6 +48,8 @@ def result_button(rows, label):
     for node in rows:
         if node.get('package') != PACKAGE or node.get('enabled') != 'true' or node.get('clickable') != 'true':
             continue
+        if any(child.get('class') == 'android.widget.EditText' for child in node.iter('node')):
+            continue
         if any(re.fullmatch(label, child.get('text', ''), re.I) for child in node.iter('node')):
             values = re.findall(r'-?\d+', node.get('bounds', ''))
             if len(values) == 4:

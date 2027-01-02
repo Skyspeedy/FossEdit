@@ -3,9 +3,13 @@ package org.fossedit.app.ui
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -36,6 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -337,20 +344,37 @@ internal fun FindDialog(section: Section, state: EditorState, dispatch: (EditorA
     val list = rememberLazyListState()
     LaunchedEffect(query, order, global, section) { list.scrollToItem(0) }
     Dialog(onDismissRequest = { nav.find = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Keyboard and focus belong to this dialog window.
+        val keyboard = LocalSoftwareKeyboardController.current
+        val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val focus = LocalFocusManager.current
+        fun leaveSearch() {
+            keyboard?.hide()
+            focus.clearFocus(force = true)
+            nav.find = null
+        }
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(section.label()), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = { nav.find = null }) { Text(stringResource(R.string.close)) }
+                if (!keyboardVisible) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(section.label()), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TextButton(onClick = { leaveSearch() }) { Text(stringResource(R.string.close)) }
                 }
-                OutlinedTextField(query, { query = it.take(120) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(if (global) R.string.find_everywhere else R.string.find_here)) })
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(query, { query = it.take(120) }, singleLine = true, modifier = Modifier.weight(1f),
+                        label = { Text(stringResource(if (global) R.string.find_everywhere else R.string.find_here)) })
+                    if (keyboardVisible) EditorIconButton(R.string.close, EditorSymbol.CLOSE) { leaveSearch() }
+                }
+                if (!keyboardVisible) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(global, { global = !global }, label = { Text(stringResource(R.string.whole_app)) })
                     val recent = order == ResultOrder.RECENT
                     FilterChip(recent, { order = if (recent) ResultOrder.ALPHABETICAL else ResultOrder.RECENT },
                         label = { Text(stringResource(if (recent) R.string.last_used else R.string.alphabetical)) })
+                    TextButton(onClick = { dispatch(EditorAction.ClearUsage) }, enabled = state.usage.keys.isNotEmpty()) {
+                        Text(stringResource(R.string.clear_usage), maxLines = 1)
+                    }
                 }
                 val rows = results
                 if (rows == null) Text(stringResource(R.string.searching))
@@ -358,7 +382,10 @@ internal fun FindDialog(section: Section, state: EditorState, dispatch: (EditorA
                 LazyColumn(modifier = Modifier.weight(1f), state = list) {
                     items(rows.orEmpty(), key = { it.key }) { item ->
                         HorizontalDivider()
-                        TextButton(onClick = { nav.open(item, dispatch) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        TextButton(onClick = {
+                            leaveSearch()
+                            nav.open(item, dispatch)
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                             Column(Modifier.fillMaxWidth()) {
                                 Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(item.detail, style = MaterialTheme.typography.bodySmall, maxLines = 1,
@@ -366,9 +393,6 @@ internal fun FindDialog(section: Section, state: EditorState, dispatch: (EditorA
                             }
                         }
                     }
-                }
-                TextButton(onClick = { dispatch(EditorAction.ClearUsage) }, enabled = state.usage.keys.isNotEmpty()) {
-                    Text(stringResource(R.string.clear_usage))
                 }
             }
         }

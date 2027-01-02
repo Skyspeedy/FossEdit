@@ -16,7 +16,7 @@ For the full update test, start with [**2A build #1**](https://github.com/Skyspe
 
 ## Current editor controls
 
-From 7A onward, Projects is the folder icon at the top. Find is the magnifying glass. **Export** stays in the header. The bottom tray scrolls sideways and contains Split, Trim, Sound effects, Crop and rotate, Speed and freeze, Reverse, Duplicate, Join next, movement, Delete clip, Export settings and Help and privacy when applicable. Undo and Redo are arrows above the clip strip. Preview settings is the sliders icon beside the time counter. **Trim** opens the Start/End brackets in a bottom sheet. Earlier test instructions use these same controls in their previous positions.
+From 7A onward, Projects is the folder icon at the top. Find is the magnifying glass. **Export** stays in the header. The bottom tray scrolls sideways and contains Split, Trim, Sound effects, Crop and rotate, Speed and freeze, Reverse, Duplicate, Join next, movement, Delete clip, Export settings and Help and privacy when applicable. Undo and Redo are arrows above the clip strip. Preview settings is the sliders icon beside the time counter. **Trim** opens the Start/End brackets in a bottom sheet. Earlier test instructions use these same controls in their previous positions. While typing in Find, the header compacts to leave room for results. Close the keyboard to show the scope/order filters and recent-use clearing again; that strip scrolls sideways.
 
 ## Test stage 7A — editor layout and sound previews
 
