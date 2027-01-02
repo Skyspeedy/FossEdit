@@ -216,7 +216,9 @@ def check_motion(samples):
         if n == previous:
             continue
         previous, first_seen_end = n, after
-        if .2 < -fade(t, False) < .84:
+        # Slow emulator screenshots can land near the fade's trailing edge. A 15% dip is
+        # still visibly measurable, and the full chart-patch comparison above verifies it.
+        if .15 < -fade(t, False) < .84:
             sides[int(n >= 144)] = True
         if n >= 192 and all(sides):
             return

@@ -109,6 +109,7 @@ class PlaybackChecks(unittest.TestCase):
         a, b, c, d = [self.sample(n) for n in (112, 130, 164, 193)]
         with patch('builtins.print'):
             transition_suite.check_motion([a, b, c, self.sample(164, .8), d])
+            transition_suite.check_motion([self.sample(120), self.sample(183), self.sample(199)])
             for sequence in ([a, b, c, c], [c, d], [a, d], [b, a, c, d], [a, b, c, self.sample(164, 1.4), d],
                              [a, b, self.sample(164, 3), d], [a, b, self.sample(164, fade=0), d]):
                 with self.assertRaises(RuntimeError):
