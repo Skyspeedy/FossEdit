@@ -122,6 +122,18 @@ class PlaybackChecks(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'duration'):
                 timing_suite.play_to_end(12, sample_motion=lambda *_: None)
 
+    def test_square_hold_requires_timed_black_to_white_progression(self):
+        dark = transition_suite.expected(144, -.5, True)
+        light = transition_suite.expected(144, .5, True)
+        with patch.object(transition_suite, 'moving_samples', return_value=[(2.8, 3.2, dark),
+                                                                             (3.4, 4.1, light)]), \
+                patch.object(transition_suite, 'measure'), patch('builtins.print'):
+            transition_suite.hold_motion([], 0)
+        with patch.object(transition_suite, 'moving_samples', return_value=[(3.4, 4.0, light)]), \
+                patch.object(transition_suite, 'measure'), patch('builtins.print'):
+            with self.assertRaisesRegex(RuntimeError, 'progression'):
+                transition_suite.hold_motion([], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
