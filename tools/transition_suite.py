@@ -181,7 +181,7 @@ def paused(target, square=False):
 
 def moving_samples(rows, start, *, square):
     # Keep a time budget for observing the final playhead, even on a busy runner.
-    first, last = (3, 8) if square else (4, 11.5)
+    first, last = (3, 8) if square else (4, 11)
     for i in range(1 + 4 * (last - first)):
         time.sleep(max(0, start + first + i / 4 - time.monotonic()))
         before = time.monotonic() - start
