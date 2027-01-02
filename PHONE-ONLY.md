@@ -10,6 +10,22 @@ For the full update test, start with [**2A build #1**](https://github.com/Skyspe
 4. **Only for the change from stage 1 #3 to 2A:** Android may refuse the new signature. If you know you still have the old *stage-1* FossEdit (test), uninstall that old test app once, then tap the new APK again. Stage 1 had no projects. **Once you have 2A, install future builds as updates.** If an update fails, stop and report the message. Uninstalling or clearing app storage erases projects, history and file grants.
 5. Open **FossEdit (test)**. Look for the stage and build number in the header. Android 15 should not request library-wide storage, microphone or camera access. Android 8–9 alone need the legacy storage permission to export.
 
+## Current editor controls
+
+From 7A onward, Projects is the folder icon at the top. Find is the magnifying glass. **Export** stays in the header. The bottom tray scrolls sideways and contains Split, Trim, Sound effects, Crop and rotate, Speed and freeze, Reverse, Duplicate, Join next, movement, Delete clip, Export settings and Help and privacy when applicable. Undo and Redo are arrows above the clip strip. Preview settings is the sliders icon beside the time counter. **Trim** opens the Start/End brackets in a bottom sheet. Earlier test instructions use these same controls in their previous positions.
+
+## Test stage 7A — editor layout and sound previews
+
+Install the newest successful 7A test APK as an update. Keep saved projects and the current app installed. Check the build number against its successful Actions run and the matching download.
+
+1. Open a saved project with an available original and a redo step. Check its title, preview, clip order, Undo, Redo and History. Seek, split, undo, and open Trim to adjust both brackets. Close the sheet, undo and restart. Confirm the original project and its history still open.
+2. Keep the preview visible while using the timeline. Scroll the bottom tray to Crop and rotate, Speed and freeze, Reverse, Duplicate, Join next, movement and Delete clip. Test only disposable edits, then undo. Find trim, split, sound and export settings. Opening a search result should reveal the control. Only a subsequent edit should alter the timeline.
+3. Rotate the phone and increase Android font size. Check the header, preview, timeline and tray stay usable. Try TalkBack with the labeled icons. If you use an RTL language, check layout direction, scrolling, seeking and the earlier/later controls. Restore your preferred phone settings afterward.
+4. Open Sound effects. Preview the offline sounds at a comfortable system media volume. These are synthetic approximations. Mark favorites, switch filters, close and reopen, then restart FossEdit. Favorites and recently previewed sounds should persist. Start a preview, close the sheet or switch apps and confirm it stops. Check headset unplugging and audio interruptions if convenient. Sounds cannot be inserted into the timeline yet.
+5. Open Export settings from the tray or Find. Export with the header button. Compare the new MP4 with preview for cuts, picture, sound and sync. Check a second export can be cancelled, existing exports stay intact and original files are unchanged. Keep personal media on the phone.
+
+Record physical-phone results separately from hosted Android 15 emulator checks. Stage 7 insertion, mixing, voiceover, imported audio, manual bleep and noise reduction have separate implementation and test work remaining.
+
 ## Test 2A on the RMX3834
 
 Use two short local SDR videos you can edit. Use throwaway copies for the missing-file test. Keep all videos on the phone.

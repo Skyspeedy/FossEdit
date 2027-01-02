@@ -3,7 +3,7 @@
 <resources>
     <string name="app_name">FossEdit (test)</string>
     <string name="title">FossEdit</string>
-    <string name="stage_label">FossEdit · 6D test · %1$d</string>
+    <string name="stage_label">FossEdit · 7A test · %1$d</string>
     <string name="intro">Import a local video to start a project, or open one from this phone. Your originals stay unchanged.</string>
     <string name="import_video">Import video</string>
     <string name="export_mp4">Export a new MP4</string>
@@ -51,5 +51,32 @@
     <string name="legacy_cleanup_notice">Removed unfinished temporary files from an interrupted task. Open the project to retry.</string>
     <string name="legal_summary">Copyright © 2026 FossEdit contributors. GPL-3.0-or-later. No warranty. You may share and modify this free software under its license.</string>
     <string name="licenses">Licenses and source</string>
+    <string name="sound_effects">Sound effects</string>
+    <string name="find_sound_effects">audio sound effects soundboard beep whoosh pop click ding buzzer scratch drum roll boom applause laugh</string>
+    <string name="sound_effects_generated">Offline synthetic previews. Adding these sounds to edits is still in development.</string>
+    <string name="sound_effect_duration">%1$d ms</string>
+    <string name="sound_effects_all">All sounds</string>
+    <string name="sound_effects_favorites">Favorites</string>
+    <string name="sound_effects_recent">Recent</string>
+    <string name="sound_effects_empty">No sounds match these filters.</string>
+    <string name="sound_favorite">Favorite</string>
+    <string name="sound_preview_unavailable">Sound preview could not start.</string>
+    <string name="preview_sound">Preview</string>
+    <string name="sound_censor_beep">Censor beep</string>
+    <string name="sound_whoosh">Whoosh</string>
+    <string name="sound_pop">Pop</string>
+    <string name="sound_click">Click</string>
+    <string name="sound_ding">Ding</string>
+    <string name="sound_buzzer">Buzzer</string>
+    <string name="sound_record_scratch">Record scratch</string>
+    <string name="sound_drum_roll">Drum roll</string>
+    <string name="sound_boom">Boom</string>
+    <string name="sound_applause">Applause</string>
+    <string name="sound_laugh">Laugh</string>
+    <string name="export_short">Export</string>
+    <string name="editor_help">Help and privacy</string>
+    <string name="find_editor_help">help guide privacy storage originals videos links</string>
+    <string name="trim_sheet_help">Drag a bracket to preview the cut. Release to save it. Undo remains available in the timeline after closing this sheet.</string>
+    <string name="stop_sound">Stop</string>
     <string name="close">Close</string>
 </resources>

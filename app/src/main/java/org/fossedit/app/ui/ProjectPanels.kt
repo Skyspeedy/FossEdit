@@ -41,10 +41,10 @@ import org.fossedit.app.model.EditorState
 internal fun ProjectMenu(state: EditorState, enabled: Boolean, onAction: (EditorAction) -> Unit) {
     val nav = LocalNavigation.current
     val project = state.project
-    TextButton(onClick = {
+    EditorIconButton(R.string.projects, EditorSymbol.PROJECTS, enabled, onClick = {
         if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
         nav.find = Section.PROJECTS
-    }, enabled = enabled) { Text(stringResource(R.string.projects)) }
+    })
     StorageDialogs(state, onAction)
     val current = nav.panel
     val title = stringResource(when (current) {

@@ -16,16 +16,23 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -61,6 +68,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
@@ -82,7 +92,6 @@ import org.fossedit.app.model.EditorState
 
 internal fun preciseTime(ms: Long) = ExportPolicy.formatTime(ms) + "." + (ms % 1000).toString().padStart(3, '0')
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TimelinePanel(state: EditorState, project: Project, onAction: (EditorAction) -> Unit, onImport: () -> Unit) {
     val nav = LocalNavigation.current
@@ -90,8 +99,19 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
     val linked = state.unavailable.isEmpty()
     val current = state.selected
     val index = if (current != null) project.index(current.id) else -1
-    if (current != null) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        if (current != null && linked) EditorIconButton(R.string.add_video, EditorSymbol.ADD, enabled,
+            Modifier.spotlight("media.import"), onImport)
+        EditorIconButton(R.string.undo, EditorSymbol.UNDO, enabled && project.canUndo,
+            Modifier.spotlight("history.undo")) { onAction(EditorAction.Undo) }
+        EditorIconButton(R.string.redo, EditorSymbol.REDO, enabled && project.canRedo,
+            Modifier.spotlight("history.redo")) { onAction(EditorAction.Redo) }
+        TextButton(onClick = {
+            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+            nav.panel = Panel.HISTORY
+        }, enabled = enabled, modifier = Modifier.spotlight("history.show")) { Text(stringResource(R.string.history)) }
+        if (current != null) {
+            FindButton(Section.CLIPS, enabled) { if (state.playing) onAction(EditorAction.SetPreviewPlaying(false)) }
             Row(Modifier.spotlight("timeline.set_zoom"), verticalAlignment = Alignment.CenterVertically) {
                 val less = stringResource(R.string.zoom_out)
                 val more = stringResource(R.string.zoom_in)
@@ -105,85 +125,112 @@ internal fun TimelinePanel(state: EditorState, project: Project, onAction: (Edit
                     Text("+", style = MaterialTheme.typography.titleLarge)
                 }
             }
-            FindButton(Section.CLIPS, enabled) { if (state.playing) onAction(EditorAction.SetPreviewPlaying(false)) }
-            Row(Modifier.spotlight("timeline.set_snapping"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.spotlight("timeline.set_snapping"), verticalAlignment = Alignment.CenterVertically) {
                 val snapping = stringResource(R.string.snapping)
                 Text(snapping)
                 Switch(checked = state.snapping, enabled = enabled, onCheckedChange = { onAction(EditorAction.SetSnapping(it)) },
                     modifier = Modifier.semantics { contentDescription = snapping })
             }
         }
-        ClipStrip(state, project, index, enabled, onAction)
-    }
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        if (current != null && linked) TextButton(onClick = onImport, enabled = enabled, modifier = Modifier.spotlight("media.import")) {
-            Text(stringResource(R.string.add_video))
-        }
-        TextButton(onClick = { onAction(EditorAction.Undo) }, enabled = enabled && project.canUndo, modifier = Modifier.spotlight("history.undo")) {
-            Text(stringResource(R.string.undo))
-        }
-        TextButton(onClick = { onAction(EditorAction.Redo) }, enabled = enabled && project.canRedo, modifier = Modifier.spotlight("history.redo")) {
-            Text(stringResource(R.string.redo))
-        }
-        TextButton(onClick = {
-            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
-            nav.panel = Panel.HISTORY
-        }, enabled = enabled) { Text(stringResource(R.string.history)) }
     }
     if (nav.panel == Panel.HISTORY) HistoryDialog(project, onAction) { nav.panel = null }
-    if (current == null) return
-    Text(stringResource(R.string.clip_number, index + 1, project.clips.size),
-        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-    if (linked) {
-        Column(Modifier.spotlight("timeline.trim")) {
-            if (!current.first.frozen) TrimHandle(current, Edge.START, state, project, onAction)
-            if (!current.last.frozen) TrimHandle(current, Edge.END, state, project, onAction)
-            if (current.first.frozen || current.last.frozen) Text(stringResource(R.string.freeze_handle), style = MaterialTheme.typography.bodySmall)
-        }
-        if (current.spans.size > 1) Text(stringResource(R.string.trim_joined_note), style = MaterialTheme.typography.bodySmall)
+    if (current != null && index >= 0) {
+        ClipStrip(state, project, index, enabled, onAction)
+        Text(stringResource(R.string.clip_number, index + 1, project.clips.size),
+            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
     }
-    val offset = state.positionMs - project.timeline.startMs(index)
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = {
-            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
-            onAction(EditorAction.Visit("timeline.framing"))
-            nav.panel = Panel.FRAMING
-        }, enabled = enabled && linked, modifier = Modifier.spotlight("timeline.framing")) { Text(stringResource(R.string.framing)) }
-        OutlinedButton(onClick = {
-            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
-            val frozen = project.timeline.spans[project.timeline.position(state.positionMs).index].frozen
-            onAction(EditorAction.Visit(if (frozen) "timeline.freeze" else "timeline.speed"))
-            nav.panel = if (frozen) Panel.FREEZE else Panel.SPEED
-        }, enabled = enabled && linked) { Text(stringResource(R.string.time_edits)) }
-        OutlinedButton(onClick = {
-            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
-            onAction(EditorAction.Visit("timeline.reverse"))
-            nav.panel = Panel.REVERSE
-        }, enabled = enabled && linked, modifier = Modifier.spotlight("timeline.reverse")) { Text(stringResource(R.string.reverse)) }
-        OutlinedButton(onClick = { onAction(EditorAction.Split(current.id, offset)) },
-            modifier = Modifier.spotlight("timeline.split"),
-            enabled = enabled && !state.playing && current.canSplit(offset)) { Text(stringResource(R.string.split)) }
-        OutlinedButton(onClick = { onAction(EditorAction.Join(current.id)) },
-            modifier = Modifier.spotlight("timeline.join_next"),
-            enabled = enabled && linked && index < project.clips.lastIndex) { Text(stringResource(R.string.join_next)) }
-        OutlinedButton(onClick = { onAction(EditorAction.Duplicate(current.id)) }, enabled = enabled && linked,
-            modifier = Modifier.spotlight("timeline.duplicate")) {
-            Text(stringResource(R.string.duplicate))
-        }
-        TextButton(onClick = { onAction(EditorAction.Delete(current.id)) }, enabled = enabled, modifier = Modifier.spotlight("timeline.delete")) {
-            Text(stringResource(R.string.delete_clip), color = MaterialTheme.colorScheme.error)
-        }
-        if (project.clips.size > 1) {
-            TextButton(onClick = { onAction(EditorAction.Move(current.id, index - 1)) }, enabled = enabled && index > 0,
-                modifier = Modifier.spotlight("timeline.move")) {
-                Text(stringResource(R.string.move_earlier))
+}
+
+@Composable
+internal fun ClipToolTray(state: EditorState, onAction: (EditorAction) -> Unit) {
+    val project = state.project
+    val current = state.selected
+    val index = if (current != null && project != null) project.index(current.id) else -1
+    val nav = LocalNavigation.current
+    val enabled = state.task == null && !state.trimming
+    val linked = state.unavailable.isEmpty()
+    fun open(panel: Panel, key: String) {
+        if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+        onAction(EditorAction.Visit(key))
+        nav.sourceIndex = -1
+        nav.panel = panel
+    }
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (current != null && project != null && index >= 0) {
+                val offset = state.positionMs - project.timeline.startMs(index)
+                EditorToolButton(R.string.split, EditorSymbol.SPLIT,
+                    enabled && !state.playing && current.canSplit(offset), Modifier.spotlight("timeline.split")) {
+                    onAction(EditorAction.Split(current.id, offset))
+                }
+                EditorToolButton(R.string.history_trim, EditorSymbol.TRIM, enabled && linked,
+                    Modifier.spotlight("timeline.trim")) { open(Panel.TRIM, "timeline.trim") }
             }
-            TextButton(onClick = { onAction(EditorAction.Move(current.id, index + 1)) },
-                enabled = enabled && index < project.clips.lastIndex) { Text(stringResource(R.string.move_later)) }
+            EditorToolButton(R.string.sound_effects, EditorSymbol.SOUND, enabled,
+                Modifier.spotlight("audio.sounds")) { open(Panel.AUDIO, "audio.sounds") }
+            if (current != null && project != null && index >= 0) {
+                EditorToolButton(R.string.framing, EditorSymbol.CROP, enabled && linked,
+                    Modifier.spotlight("timeline.framing")) { open(Panel.FRAMING, "timeline.framing") }
+                EditorToolButton(R.string.time_edits, EditorSymbol.TIME, enabled && linked,
+                    Modifier.spotlight("timeline.speed").spotlight("timeline.freeze")) {
+                    val frozen = project.timeline.spans[project.timeline.position(state.positionMs).index].frozen
+                    open(if (frozen) Panel.FREEZE else Panel.SPEED, if (frozen) "timeline.freeze" else "timeline.speed")
+                }
+                EditorToolButton(R.string.reverse, EditorSymbol.REVERSE, enabled && linked,
+                    Modifier.spotlight("timeline.reverse")) { open(Panel.REVERSE, "timeline.reverse") }
+                EditorToolButton(R.string.duplicate, EditorSymbol.COPY, enabled && linked,
+                    Modifier.spotlight("timeline.duplicate")) { onAction(EditorAction.Duplicate(current.id)) }
+                EditorToolButton(R.string.join_next, EditorSymbol.JOIN, enabled && linked && index < project.clips.lastIndex,
+                    Modifier.spotlight("timeline.join_next")) { onAction(EditorAction.Join(current.id)) }
+                if (project.clips.size > 1) {
+                    EditorToolButton(R.string.move_earlier, EditorSymbol.EARLIER, enabled && index > 0,
+                        Modifier.spotlight("timeline.move")) { onAction(EditorAction.Move(current.id, index - 1)) }
+                    EditorToolButton(R.string.move_later, EditorSymbol.LATER, enabled && index < project.clips.lastIndex) {
+                        onAction(EditorAction.Move(current.id, index + 1))
+                    }
+                }
+                EditorToolButton(R.string.delete_clip, EditorSymbol.DELETE, enabled,
+                    Modifier.spotlight("timeline.delete")) { onAction(EditorAction.Delete(current.id)) }
+                EditorToolButton(R.string.export_settings, EditorSymbol.SETTINGS, enabled && linked,
+                    Modifier.spotlight("export.settings")) { open(Panel.OUTPUT, "export.settings") }
+            }
+            EditorToolButton(R.string.editor_help, EditorSymbol.INFO, enabled,
+                Modifier.spotlight("editor.info")) { open(Panel.INFO, "editor.info") }
         }
     }
-    Text(stringResource(R.string.clip_help), style = MaterialTheme.typography.bodySmall)
-    Text(stringResource(R.string.split_help), style = MaterialTheme.typography.bodySmall)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TrimSheet(state: EditorState, onAction: (EditorAction) -> Unit, dismiss: () -> Unit) {
+    val project = state.project ?: return
+    val clip = state.selected ?: return
+    val nav = LocalNavigation.current
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f).padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.history_trim), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = dismiss) { Text(stringResource(R.string.close)) }
+            }
+            HorizontalDivider()
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.clip_number, project.index(clip.id) + 1, project.clips.size),
+                    style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.spotlight("timeline.trim")) {
+                    if (!clip.first.frozen) TrimHandle(clip, Edge.START, state, project, onAction)
+                    if (!clip.last.frozen) TrimHandle(clip, Edge.END, state, project, onAction)
+                }
+                if (clip.first.frozen || clip.last.frozen) {
+                    Text(stringResource(R.string.freeze_handle), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { nav.panel = Panel.FREEZE }) { Text(stringResource(R.string.freeze_frame)) }
+                }
+                if (clip.spans.size > 1) Text(stringResource(R.string.trim_joined_note), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.trim_sheet_help), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
 }
 
 @Composable
@@ -409,7 +456,12 @@ private fun TrimHandle(clip: Clip, edge: Edge, state: EditorState, project: Proj
             dispatch(EditorAction.CancelTrim)
         }
     }
-    DisposableEffect(clip.id) { onDispose { cancel() } }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(clip.id, lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) cancel() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); cancel() }
+    }
     LaunchedEffect(interaction) {
         interaction.interactions.collect { if (it is DragInteraction.Cancel) cancel() }
     }

@@ -24,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -177,18 +179,20 @@ internal fun RecoveryFallback(state: EditorState, enabled: Boolean, dispatch: (E
 }
 
 @Composable
-internal fun ExportButton(state: EditorState, enabled: Boolean, dispatch: (EditorAction) -> Unit) {
+internal fun ExportButton(state: EditorState, enabled: Boolean, dispatch: (EditorAction) -> Unit,
+                          modifier: Modifier = Modifier) {
     val project = state.project ?: return
     val session = state.recovered
     val export = EditorAction.ExportMp4(project.id, project.revision, state.output, session?.id)
     var confirm by remember(export) { mutableStateOf(false) }
+    val description = stringResource(R.string.export_mp4)
     Button(onClick = {
         if (session?.low == true) {
             if (state.playing) dispatch(EditorAction.SetPreviewPlaying(false))
             confirm = true
         } else dispatch(export)
-    }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).spotlight("export.mp4")) {
-        Text(stringResource(R.string.export_mp4))
+    }, enabled = enabled, modifier = modifier.heightIn(min = 48.dp).spotlight("export.mp4").semantics { contentDescription = description }) {
+        Text(stringResource(R.string.export_short))
     }
     if (confirm && session?.low == true) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text(stringResource(R.string.recovery_export_title)) }, text = {

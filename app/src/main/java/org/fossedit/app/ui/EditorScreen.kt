@@ -6,16 +6,16 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.sizeIn
@@ -26,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -97,88 +98,68 @@ fun EditorScreen(
         LaunchedEffect(nav.target) { if (nav.target.isNotEmpty()) { delay(3000); nav.target = "" } }
         val editable = state.task == null && !state.trimming
         val timeline = state.playback?.takeIf { it.spans.isNotEmpty() }
-        val canvas = timeline?.canvas
         val linked = state.unavailable.isEmpty()
-        val scroll = rememberScrollState()
-        LaunchedEffect(project?.id, linked) { scroll.scrollTo(0) }
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.stage_label, buildNumber), style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary)
-                        Text(project?.title ?: stringResource(R.string.title), maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-                    }
-                    FindButton(Section.EDITOR, editable) { if (state.playing) onAction(EditorAction.SetPreviewPlaying(false)) }
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     ProjectMenu(state, editable, onAction)
+                    Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                        Text(project?.title ?: stringResource(R.string.title), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.stage_label, buildNumber), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    EditorIconButton(R.string.find, EditorSymbol.SEARCH, editable) {
+                        if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+                        nav.find = Section.EDITOR
+                    }
+                    if (timeline != null) ExportButton(state, editable && linked && state.previewReady, onAction)
                 }
-                if (canvas == null) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(if (project == null) R.string.intro else R.string.empty_preview),
-                        style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = onImport, enabled = editable, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).spotlight("media.import")) {
-                        Text(stringResource(R.string.import_video))
-                    }
-                    if (project == null && state.projects.isNotEmpty()) {
-                        OutlinedButton(onClick = { nav.find = Section.PROJECTS }, enabled = editable, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.open_project))
+                HorizontalDivider()
+                if (timeline != null && linked) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        // Keep both work areas visible. Each area can scroll independently at large font sizes.
+                        if (maxWidth >= 600.dp && maxWidth > maxHeight) {
+                            Row(Modifier.fillMaxSize()) {
+                                PreviewPane(state, player, onAction, Modifier.weight(1f).fillMaxHeight())
+                                TimelineWorkspace(state, onAction, onImport, Modifier.weight(1f).fillMaxHeight())
+                            }
+                        } else {
+                            Column(Modifier.fillMaxSize()) {
+                                PreviewPane(state, player, onAction, Modifier.weight(1.15f).fillMaxWidth())
+                                TimelineWorkspace(state, onAction, onImport, Modifier.weight(1f).fillMaxWidth())
+                            }
                         }
                     }
-                } else if (linked) {
-                    state.recovered?.let { RecoveryBanner(it) }
-                    val description = stringResource(R.string.preview_description)
-                    Box(Modifier.fillMaxWidth().height(204.dp).background(Color.Black), contentAlignment = Alignment.Center) {
-                        // A replacement video graph gets a new SurfaceView and buffer queue.
-                        key(player) {
-                            AndroidView(factory = { context -> PlayerView(context).apply {
-                                useController = false
-                                this.player = player
-                            } }, modifier = Modifier.aspectRatio(canvas.width.toFloat() / canvas.height),
-                                onReset = null, onRelease = { it.player = null },
-                                update = {
-                                    it.contentDescription = description
-                                    // Compose sizes the edited canvas. Don't fit it to the source again.
-                                    it.resizeMode = if (state.playback?.framed == true) AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                        else AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                })
-                            if (!state.trimming) StillDip(player, timeline, Modifier.aspectRatio(canvas.width.toFloat() / canvas.height))
-                        }
-                    }
-                    PreviewControls(state, onAction)
-                    PreviewStrip(state)
                 } else {
-                    MissingSources(state, editable, onImport, onAction)
-                }
-                if (project != null) {
-                    TimelinePanel(state, project, onAction, onImport)
-                    if (canvas != null) {
-                        ExportButton(state, editable && linked && state.previewReady, onAction)
-                        if (linked) OutlinedButton(onClick = {
-                            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
-                            onAction(EditorAction.Visit("export.settings"))
-                            nav.sourceIndex = -1
-                            nav.panel = Panel.OUTPUT
-                        }, enabled = editable, modifier = Modifier.fillMaxWidth().spotlight("export.settings")) {
-                            Text(stringResource(R.string.export_settings))
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (!linked) MissingSources(state, editable, onImport, onAction)
+                        else {
+                            Text(stringResource(if (project == null) R.string.intro else R.string.empty_preview),
+                                style = MaterialTheme.typography.titleLarge)
+                            Button(onClick = onImport, enabled = editable,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).spotlight("media.import")) {
+                                Text(stringResource(R.string.import_video))
+                            }
+                            if (state.projects.isNotEmpty()) {
+                                OutlinedButton(onClick = { nav.find = Section.PROJECTS }, enabled = editable,
+                                    modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_project)) }
+                            }
                         }
-                        Text(stringResource(if (state.recovered == null) R.string.output_hint else R.string.recovered_output_hint,
-                            outputLabel(state.output)), style = MaterialTheme.typography.bodySmall)
-                        if (linked) OutlinedButton(onClick = { onAction(EditorAction.CheckSources) }, enabled = editable,
-                            modifier = Modifier.spotlight("project.check_sources")) {
-                            Text(stringResource(R.string.check_links))
-                        }
+                        project?.let { TimelinePanel(state, it, onAction, onImport) }
+                        PreviewButton(state, onAction)
                     }
                 }
-                if (canvas == null || !linked) PreviewButton(state, onAction)
-                Text(stringResource(R.string.project_note), style = MaterialTheme.typography.bodySmall)
-                Text(stringResource(R.string.privacy_warning), style = MaterialTheme.typography.bodySmall)
-                LegalNotice()
-                Spacer(Modifier.height(8.dp))
+                HorizontalDivider()
+                ClipToolTray(state, onAction)
             }
         }
+        if (nav.panel == Panel.TRIM) TrimSheet(state, onAction) { nav.panel = null }
+        if (nav.panel == Panel.INFO) EditorInfo(state, editable, onAction)
+        LegalNotice(showSummary = false)
         if (nav.panel == Panel.PREVIEW) PreviewDialog(state, onAction) { nav.panel = null }
         if (nav.panel == Panel.FRAMING) FramingDialog(state, onAction)
         if (nav.panel == Panel.SPEED || nav.panel == Panel.FREEZE) TimingDialog(state, onAction)
@@ -186,6 +167,7 @@ fun EditorScreen(
         if (nav.panel == Panel.TRANSITION) TransitionDialog(state, onAction)
         if (nav.panel == Panel.RECOVERY) RecoveryDialog(state, onAction)
         if (nav.panel == Panel.OUTPUT || nav.panel == Panel.PROXY) OutputDialog(state, nav.panel == Panel.PROXY, onAction)
+        if (nav.panel == Panel.AUDIO) AudioEffectsDialog { nav.panel = null }
         nav.find?.let { FindDialog(it, state, onAction) }
         val task = state.task
         if (task != null) {
@@ -201,6 +183,71 @@ fun EditorScreen(
             Dialog(onDismissRequest = dismiss) { MessagePanel(message, dismiss) }
         }
     }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun PreviewPane(state: EditorState, player: Player, onAction: (EditorAction) -> Unit, modifier: Modifier) {
+    val timeline = state.playback ?: return
+    val canvas = timeline.canvas
+    val description = stringResource(R.string.preview_description)
+    BoxWithConstraints(modifier) {
+        val controlsHeight = minOf(172.dp, maxHeight * 0.55f)
+        Column(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
+                val ratio = canvas.width.toFloat() / canvas.height
+                val width = minOf(maxWidth, maxHeight * ratio)
+                val picture = Modifier.size(width, width / ratio)
+                // A replacement video graph gets a new SurfaceView and buffer queue.
+                key(player) {
+                    AndroidView(factory = { context -> PlayerView(context).apply {
+                        useController = false
+                        this.player = player
+                    } }, modifier = picture, onReset = null, onRelease = { it.player = null }, update = {
+                        it.contentDescription = description
+                        it.resizeMode = if (timeline.framed) AspectRatioFrameLayout.RESIZE_MODE_FILL
+                            else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    })
+                    if (!state.trimming) StillDip(player, timeline, picture)
+                }
+            }
+            Column(Modifier.fillMaxWidth().heightIn(max = controlsHeight).verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp)) { PreviewControls(state, onAction) }
+        }
+    }
+}
+
+@Composable
+private fun TimelineWorkspace(state: EditorState, onAction: (EditorAction) -> Unit, onImport: () -> Unit, modifier: Modifier) {
+    val project = state.project ?: return
+    val scroll = rememberScrollState()
+    LaunchedEffect(project.id) { scroll.scrollTo(0) }
+    Column(modifier.verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        state.recovered?.let { RecoveryBanner(it) }
+        TimelinePanel(state, project, onAction, onImport)
+        PreviewStrip(state)
+    }
+}
+
+@Composable
+private fun EditorInfo(state: EditorState, enabled: Boolean, onAction: (EditorAction) -> Unit) {
+    val nav = LocalNavigation.current
+    AlertDialog(onDismissRequest = { nav.panel = null }, title = { Text(stringResource(R.string.editor_help)) }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.clip_help))
+            Text(stringResource(R.string.split_help))
+            Text(stringResource(R.string.project_note))
+            Text(stringResource(R.string.privacy_warning))
+            Text(stringResource(if (state.recovered == null) R.string.output_hint else R.string.recovered_output_hint,
+                outputLabel(state.output)))
+            if (state.project != null) OutlinedButton(onClick = {
+                nav.panel = null
+                onAction(EditorAction.CheckSources)
+            }, enabled = enabled, modifier = Modifier.spotlight("project.check_sources")) { Text(stringResource(R.string.check_links)) }
+            TextButton(onClick = { nav.panel = Panel.LEGAL }) { Text(stringResource(R.string.licenses)) }
+        }
+    }, confirmButton = { TextButton(onClick = { nav.panel = null }) { Text(stringResource(R.string.close)) } })
 }
 
 @Composable
@@ -221,13 +268,20 @@ private fun PreviewControls(state: EditorState, onAction: (EditorAction) -> Unit
             modifier = Modifier.spotlight("preview.reverse")) { Text(stringResource(R.string.prepare_reverse)) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        OutlinedButton(onClick = { onAction(EditorAction.SetPreviewPlaying(!state.playing)) },
-            enabled = state.task == null && state.previewReady, modifier = Modifier.sizeIn(minHeight = 48.dp).spotlight("preview.set_playing")) {
-            Text(stringResource(if (state.playing) R.string.pause else R.string.play))
+        EditorIconButton(if (state.playing) R.string.pause else R.string.play,
+            if (state.playing) EditorSymbol.PAUSE else EditorSymbol.PLAY,
+            state.task == null && state.previewReady, Modifier.spotlight("preview.set_playing")) {
+            onAction(EditorAction.SetPreviewPlaying(!state.playing))
         }
         Text(stringResource(R.string.position_text, elapsed, total),
             modifier = Modifier.weight(1f))
-        PreviewButton(state, onAction)
+        val nav = LocalNavigation.current
+        EditorIconButton(R.string.preview_settings, EditorSymbol.SETTINGS, state.task == null && !state.trimming,
+            Modifier.spotlight("preview.options")) {
+            if (state.playing) onAction(EditorAction.SetPreviewPlaying(false))
+            onAction(EditorAction.Visit("preview.options"))
+            nav.panel = Panel.PREVIEW
+        }
     }
     if (state.zoom > 1) {
         Text(stringResource(R.string.visible_range, state.zoom, preciseTime(project.timeline.playedPositionMs(window.first)),
@@ -401,13 +455,15 @@ private fun messageText(message: UserMessage): String {
 }
 
 @Composable
-private fun LegalNotice() {
+private fun LegalNotice(showSummary: Boolean = true) {
     val nav = LocalNavigation.current
     var text by remember { mutableStateOf("") }
     val context = LocalContext.current
-    Text(stringResource(R.string.legal_summary), style = MaterialTheme.typography.bodySmall)
-    TextButton(onClick = { nav.panel = Panel.LEGAL }, modifier = Modifier.sizeIn(minHeight = 48.dp)) {
-        Text(stringResource(R.string.licenses))
+    if (showSummary) {
+        Text(stringResource(R.string.legal_summary), style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { nav.panel = Panel.LEGAL }, modifier = Modifier.sizeIn(minHeight = 48.dp)) {
+            Text(stringResource(R.string.licenses))
+        }
     }
     if (nav.panel == Panel.LEGAL) {
         var file by remember { mutableStateOf(notices[nav.target]) }

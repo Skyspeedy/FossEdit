@@ -56,7 +56,7 @@ import org.fossedit.app.domain.recoverySelection
 import org.fossedit.app.domain.search
 import org.fossedit.app.model.EditorState
 
-internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY, FRAMING, SPEED, FREEZE, REVERSE, TRANSITION }
+internal enum class Panel { NEW, SAVE, HISTORY, PREVIEW, LEGAL, COPY, BACKUP, RESTORE, DELETE, RELINK, CLEAN, OUTPUT, PROXY, RECOVERY, FRAMING, SPEED, FREEZE, REVERSE, TRANSITION, AUDIO, TRIM, INFO }
 
 /** Shared destinations: finding an edit reveals the control; it never performs the edit. */
 internal class Navigation {
@@ -68,6 +68,7 @@ internal class Navigation {
 
     fun open(item: SearchItem, dispatch: (EditorAction) -> Unit) {
         if (panel != Panel.TRANSITION) cutIndex = -1
+        dispatch(EditorAction.SetPreviewPlaying(false))
         find = null
         panel = null
         target = item.key
@@ -87,6 +88,7 @@ internal class Navigation {
             "project.open" -> find = Section.PROJECTS
             "timeline.select" -> find = Section.CLIPS
             "timeline.framing" -> panel = Panel.FRAMING
+            "timeline.trim" -> panel = Panel.TRIM
             "timeline.speed" -> panel = Panel.SPEED
             "timeline.freeze" -> panel = Panel.FREEZE
             "timeline.reverse" -> panel = Panel.REVERSE
@@ -94,6 +96,8 @@ internal class Navigation {
             "preview.options" -> panel = Panel.PREVIEW
             "preview.proxy_settings" -> panel = Panel.PROXY
             "export.settings" -> { sourceIndex = -1; panel = Panel.OUTPUT }
+            "audio.sounds" -> panel = Panel.AUDIO
+            "project.check_sources", "editor.info" -> panel = Panel.INFO
             "legal.show" -> panel = Panel.LEGAL
             else -> when (item.section) {
                 Section.PROJECTS -> dispatch(EditorAction.OpenProject(item.key.substringAfter('.')))
@@ -209,6 +213,7 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
     tool("project.open", R.string.open_project, R.string.find_open)
     tool("media.import", if (linked) R.string.import_video else R.string.grant_again, R.string.find_import)
     tool("preview.options", R.string.preview_settings, R.string.find_preview)
+    tool("audio.sounds", R.string.sound_effects, R.string.find_sound_effects)
     if (state.recovered == null) {
         tool("preview.proxies", if (state.proxiesPaused) R.string.proxy_resume else R.string.proxy_make, R.string.find_proxies, Section.PREVIEW)
         tool("preview.originals", R.string.proxy_original, R.string.find_original, Section.PREVIEW)
@@ -217,6 +222,7 @@ private fun Context.directory(state: EditorState): List<SearchItem> = buildList 
     tool("preview.rate", R.string.preview_rate, R.string.find_rate, Section.PREVIEW)
     tool("preview.cache", R.string.preview_cache, R.string.find_cache, Section.PREVIEW)
     tool("preview.measure", R.string.measurements, R.string.find_measure, Section.PREVIEW)
+    tool("editor.info", R.string.editor_help, R.string.find_editor_help)
     tool("legal.show", R.string.licenses, R.string.find_legal)
     for ((key, file) in notices) add(SearchItem(key, Section.LEGAL, file, getString(R.string.licenses),
         runCatching { assets.open(file).bufferedReader().use { it.readText() } }.getOrDefault("")))

@@ -1,5 +1,12 @@
 # FossEdit public upload audit
 
+## Stage 7A — editor layout and offline sound previews
+
+- Reviewed the 22 changed or new text files for the editor update. Kotlin changes cover the fixed header, adaptive preview/timeline arrangement, labeled horizontal tool tray, restored trim sheet, search destinations, original line icons, and eleven procedural sound previews. Preferences stay private. Playback has transient focus and releases tracks on completion, errors, lifecycle changes, headset disconnection and sheet disposal. Existing edit actions, media access, project/history formats and signing identity are preserved.
+- Tests use generated numeric data and synthetic footage. The new editor emulator harness keeps display samples and XML in memory, logs fixed labels and aggregate values, and checks upgrade/history, display sizes, large text, RTL, trim, favorites/recents, focus and an independently decoded MP4. The device workflow remains read-only, manual and limited to the disposable standard-hosted emulator. Wiring its new suite will follow the signed APK and checksum verification.
+- Build changes are the 7A version/labels and distribution/report names. The existing manual standard GitHub runner, restricted test-only signer, APK permission checks and six-file distribution remain in place. No new runtime library, Internet/microphone permission, third-party media or sound recording. No private inputs, transcript, local tools, signing material, project records or generated files are included.
+- Reviewed accompanying specification, progress, phone installation/test guidance, README and license notices. The sound browser is explicitly limited to previews. Stage 7 audio insertion and mixing remain unfinished, and physical RMX3834 results remain pending. Exact filenames and source content are fingerprinted by the source preflight before committing and pushing under the owner’s standing approval.
+
 ## Stage 6D — transitions
 
 - Reviewed five text files for #21 → #23: verified APK pin, numeric diagnostics, interruption and history checks, mocked gesture tests, progress and this record. The read-only device workflow uses generated test media on a disposable standard runner. No signing, artifacts, session notes or private inputs. Display samples stay in memory; only fixed labels and numbers are logged.
