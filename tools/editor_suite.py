@@ -113,6 +113,22 @@ def check_blue_picture(box):
         raise RuntimeError('Preview failed to show the generated blue source')
 
 
+def picture_diagnostics(box, width, height):
+    # Only fixed labels and numeric measurements from the generated chart are logged.
+    rows = ui()
+    current = rectangle(rows, 'Video preview', width, height)
+    print('Editor diagnostic: configured and current preview bounds:', box, current)
+    for node in rows:
+        if node.get('package') != PACKAGE:
+            continue
+        match = re.fullmatch(r'0:(\d{2})\.(\d{3}) / 0:12\.000', node.get('text', ''))
+        if match:
+            print('Editor diagnostic: generated playhead ms:', int(match[1]) * 1000 + int(match[2]))
+    pixels = picture_pixels(current)
+    offset = 3 * (50 * 100 + 10)
+    print('Editor diagnostic: generated source patch RGB:', list(pixels[offset:offset + 3]))
+
+
 def configure(width, height, font, rtl, number):
     shell('am', 'force-stop', PACKAGE)
     shell('wm', 'size', f'{width}x{height}')
@@ -201,6 +217,7 @@ def check_editor(root, previous, number):
                 break
             except RuntimeError:
                 if time.monotonic() >= end:
+                    picture_diagnostics(picture, width, height)
                     raise
         find_tool('trim', 'Trim')
         locate('Start of FossEditChart.*')
