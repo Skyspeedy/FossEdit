@@ -246,6 +246,20 @@ def locate(pattern, *, tap=False, timeout=32, required=True, bottom=False, check
                     if match:
                         values = [int(v) for v in match.groups()]
                         print('Test layout:', label, values[0] * 1000 + values[1] if label.endswith('ms') else values)
+        if os.getenv('FOSSEDIT_SUITE') == 'editor':
+            for node in rows:
+                if node.get('package') != PACKAGE:
+                    continue
+                text, description = node.get('text', ''), node.get('content-desc', '')
+                kind = text if text in {'Trim', 'Start', 'End', 'Close', 'Clip 1 of 1', 'All sounds',
+                                        'Censor beep', 'Favorites', 'Recent', 'Split', 'Export'} else None
+                if description.startswith('Start of '): kind = 'start slider'
+                if description.startswith('End of '): kind = 'end slider'
+                if kind:
+                    print('Editor diagnostic:', kind, re.findall(r'-?\d+', node.get('bounds', '')),
+                          node.get('class', '').rsplit('.', 1)[-1], node.get('scrollable'))
+            keyboard = shell('dumpsys', 'input_method')
+            print('Editor diagnostic: keyboard shown:', bool(re.search(r'mInputShown=true|isInputViewShown=true', keyboard)))
         if rows:
             category = {PACKAGE: 'editor', 'com.android.launcher3': 'launcher', 'com.android.systemui': 'system UI',
                         'com.android.permissioncontroller': 'permission', 'android': 'system dialog'}
