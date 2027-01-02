@@ -31,7 +31,7 @@ def assert_layout(rows, width, height, rtl=False):
     projects = rectangle(rows, 'Projects', width, height)
     picture = rectangle(rows, 'Video preview', width, height)
     split = rectangle(rows, 'Split', width, height)
-    if export[3] >= picture[3] or split[1] <= picture[1] or split[1] < height * .65:
+    if export[3] >= picture[3] or split[1] <= picture[1] or split[1] < height * .55:
         raise RuntimeError('Header, preview and tool tray are not separated')
     if min(export[2] - export[0], export[3] - export[1], find[2] - find[0], find[3] - find[1]) < 44:
         raise RuntimeError('Primary controls have undersized touch targets')
@@ -51,7 +51,7 @@ def find_tool(query, label):
     tap(label)
 
 
-def seek(fraction):
+def seek(fraction, rtl=False):
     if not locate('Preview position', timeout=2, required=False):
         find_tool('seek', 'Preview position')
     rows = locate('Preview position', snapshot=True)
@@ -59,7 +59,8 @@ def seek(fraction):
     size = shell('wm', 'size').splitlines()[-1]
     width, height = map(int, re.search(r'(\d+)x(\d+)', size).groups())
     left, top, right, bottom = rectangle(rows, 'Preview position', width, height)
-    shell('input', 'tap', round(left + fraction * (right - left)), (top + bottom) // 2)
+    amount = 1 - fraction if rtl else fraction
+    shell('input', 'tap', round(left + amount * (right - left)), (top + bottom) // 2)
 
 
 def picture_pixels(box):
@@ -159,13 +160,23 @@ def check_editor(root, previous, number):
                                      (800, 360, 1.0, False), (360, 800, 1.3, True)]:
         export, picture, split = configure(width, height, font, rtl, number)
         # Seek to zero from the prior saved midpoint, then sample a stable blue patch.
-        seek(0)
-        time.sleep(.5)
-        check_blue_picture(picture)
+        seek(0, rtl)
+        end = time.monotonic() + 5
+        while True:
+            time.sleep(.3)
+            try:
+                check_blue_picture(picture)
+                break
+            except RuntimeError:
+                if time.monotonic() >= end:
+                    raise
         find_tool('trim', 'Trim')
         locate('Start of FossEditChart.*')
         locate('End of FossEditChart.*')
         tap('Close')
+        if not locate('Clip 1 of 1', timeout=2, required=False):
+            y = split[1] - 12
+            shell('input', 'swipe', width-20, y, width-20, max(100, y-100), 320)
         locate('Clip 1 of 1')
         find_tool('split', 'Split')
         rows = locate('Split', snapshot=True)

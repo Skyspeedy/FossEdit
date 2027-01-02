@@ -2,6 +2,10 @@
 
 For the full update test, start with [**2A build #1**](https://github.com/Skyspeedy/FossEdit/actions/runs/52791727886/artifacts/18257348488) (version code 20001, ZIP expires January 13, 2027). See [PROGRESS.md](PROGRESS.md) for the latest verified build. The green stage-1 run #3 is the earlier single-video app. Its disposable signature differs from the new stable test signer.
 
+## Latest verified download
+
+[Download 7A build #24](https://github.com/Skyspeedy/FossEdit/actions/runs/53288184091/artifacts/18461509460), version 20024 / 0.7.0.24-debug. This ZIP expires January 16, 2027. Extract it and install FossEdit-7A-test.apk over the current test app. Keep projects and the app installed. The signed build, checksum and package checks passed. Its new editor emulator check is pending. See the [7A phone checklist](#test-stage-7a--editor-layout-and-sound-previews).
+
 ## Install a successful test build
 
 1. Sign in to GitHub in your phone browser. Open the successful **FossEdit test APK** run. If needed, go to [Actions](https://github.com/Skyspeedy/FossEdit/actions) and choose a green run for the reviewed `main` commit. Try the browser’s **Desktop site** option if a control is hidden.

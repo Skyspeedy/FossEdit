@@ -8,7 +8,7 @@ on:
         description: "Which signed update path to check"
         required: true
         type: choice
-        default: transitions
+        default: editor
         options:
           - timeline
           - storage
@@ -20,6 +20,7 @@ on:
           - timing
           - reverse
           - transitions
+          - editor
       confirm_device_test:
         description: "Install the verified test APKs on a temporary Android 15 emulator"
         required: true
