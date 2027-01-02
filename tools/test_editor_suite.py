@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Checks that the synthetic editor suite rejects missing, clipped and reversed layouts."""
 import unittest
-from editor_suite import assert_layout, rectangle
+import xml.etree.ElementTree as ET
+from editor_suite import assert_layout, rectangle, result_button
 from device_update import PACKAGE
 
 
@@ -38,6 +39,16 @@ class EditorLayoutChecks(unittest.TestCase):
             rows[index]['bounds'] = bounds
             with self.assertRaises(RuntimeError):
                 assert_layout(rows, 360, 800)
+
+    def test_result_taps_use_the_enabled_parent_button(self):
+        node = ET.fromstring('<node package="'+PACKAGE+'" enabled="true" clickable="true" bounds="[16,230][344,298]">'
+                             '<node text="Trim" bounds="[28,240][59,260]"/></node>')
+        self.assertEqual(result_button([node], 'Trim'), (16, 230, 344, 298))
+        node.set('enabled', 'false')
+        self.assertIsNone(result_button([node], 'Trim'))
+        node.set('enabled', 'true')
+        node.set('package', 'other')
+        self.assertIsNone(result_button([node], 'Trim'))
 
     def test_other_apps_and_malformed_bounds_do_not_satisfy_checks(self):
         for change in ({'package': 'other'}, {'bounds': 'invalid'}, {'bounds': '[0,0][0,0]'}):

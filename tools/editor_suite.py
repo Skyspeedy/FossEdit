@@ -44,11 +44,41 @@ def assert_layout(rows, width, height, rtl=False):
     return export, picture, split
 
 
+def result_button(rows, label):
+    for node in rows:
+        if node.get('package') != PACKAGE or node.get('enabled') != 'true' or node.get('clickable') != 'true':
+            continue
+        if any(re.fullmatch(label, child.get('text', ''), re.I) for child in node.iter('node')):
+            values = re.findall(r'-?\d+', node.get('bounds', ''))
+            if len(values) == 4:
+                left, top, right, bottom = map(int, values)
+                if right > left and bottom > top:
+                    return left, top, right, bottom
+    return None
+
+
 def find_tool(query, label):
     tap('Find')
     tap('Search here')
     shell('input', 'text', query)
-    tap(label)
+    # Search results, the keyboard and the lazy-list reset can settle in different frames.
+    # Observe a stable enabled parent button before injecting the tap.
+    previous = None
+    end = time.monotonic() + 25
+    while time.monotonic() < end:
+        rows = ui()
+        current = result_button(rows, label)
+        if current is not None and current == previous:
+            left, top, right, bottom = current
+            shell('input', 'tap', (left + right) // 2, (top + bottom) // 2)
+            # A real selection dismisses the search window before exposing the destination.
+            if not locate('Search here', timeout=3, required=False):
+                return
+            previous = None
+        else:
+            previous = current
+        time.sleep(.3)
+    raise RuntimeError('Search result did not open ' + label)
 
 
 def seek(fraction, rtl=False):
