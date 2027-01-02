@@ -38,6 +38,7 @@ BUILDS = [
     (22, '6D', 52912158589, '8a2952bdbb62f229d921229c8f5dbc8e57773674a5177aa3390a7fb11cc3ac61'),
     (23, '6D', 52938900889, '7d90d0aeb720744998e7e1ede5c79de67fa07015dadd99523f854e77ecdb10bb'),
     (24, '7A', 53288184091, '8ead8c982f645b2de0490652fee963a27b54763990eb7477cfd5618ae554cde9'),
+    (25, '7A', 53290957097, '29e6021f20f140588388b9fd8bdadb127033d3f1ce16a5def991173d36cf2a85'),
 ]
 PACKAGE = 'org.fossedit.app.debug'
 REPO = 'Skyspeedy/FossEdit'
@@ -728,7 +729,7 @@ def main():
     # Build #20 produced no APK. Select by run number, never by position in the pin list.
     numbers = {'timeline': (1, 2, 3, 4), 'storage': (4, 5), 'proxies': (5, 6), 'quality': (6, 8),
                'background': (8, 10), 'recovery': (10, 11), 'framing': (11, 16),
-               'timing': (16, 18), 'reverse': (18, 21), 'transitions': (21, 23), 'editor': (23, 24)}[suite]
+               'timing': (16, 18), 'reverse': (18, 21), 'transitions': (21, 23), 'editor': (23, 25)}[suite]
     builds = [build for build in BUILDS if build[0] in numbers]
     if tuple(build[0] for build in builds) != numbers:
         sys.exit('Test build pair not yet pinned')

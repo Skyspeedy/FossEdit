@@ -4,7 +4,7 @@ For the full update test, start with [**2A build #1**](https://github.com/Skyspe
 
 ## Latest verified download
 
-[Download 7A build #24](https://github.com/Skyspeedy/FossEdit/actions/runs/53288184091/artifacts/18461509460), version 20024 / 0.7.0.24-debug. This ZIP expires January 16, 2027. Extract it and install FossEdit-7A-test.apk over the current test app. Keep projects and the app installed. The signed build, checksum and package checks passed. Its new editor emulator check is pending. See the [7A phone checklist](#test-stage-7a--editor-layout-and-sound-previews).
+[Download 7A build #25](https://github.com/Skyspeedy/FossEdit/actions/runs/53290957097/artifacts/18462268498), version 20025 / 0.7.0.25-debug. This ZIP expires January 16, 2027. Extract it and install FossEdit-7A-test.apk over the current test app. Keep projects and the app installed. The signed build, checksum and package checks passed. Its editor emulator check is pending. See the [7A phone checklist](#test-stage-7a--editor-layout-and-sound-previews).
 
 ## Install a successful test build
 
